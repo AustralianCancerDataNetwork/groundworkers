@@ -31,6 +31,7 @@ from groundworkers.adapters._omop_graph_ancestry import (
     q_ancestor_rows,
     q_descendant_count,
     q_descendant_rows,
+    q_has_ancestor,
 )
 from groundworkers.base.concept_payload import serialise_concept_view
 from groundworkers.base.domain_names import DomainNameResolver
@@ -197,6 +198,14 @@ class OmopGraphAdapter:
     # ------------------------------------------------------------------
     # Hierarchy primitives
     # ------------------------------------------------------------------
+
+    def has_ancestor(self, concept_id: int, ancestor_id: int) -> bool:
+        """Check a single pair in the vocabulary's stored ancestry."""
+        try:
+            with self._cdm_session_factory() as session:
+                return bool(session.scalar(q_has_ancestor(concept_id, ancestor_id)))
+        except Exception as exc:
+            raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
 
     def validate_ancestor_constraints(
         self,

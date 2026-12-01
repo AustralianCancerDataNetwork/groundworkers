@@ -132,6 +132,10 @@ class GraphService:
     # Hierarchy traversal
     # ------------------------------------------------------------------
 
+    def has_ancestor(self, concept_id: int, ancestor_id: int) -> bool:
+        """Check a single pair in the vocabulary's stored ancestry."""
+        return self._adapter.has_ancestor(concept_id, ancestor_id)
+
     def get_stored_ancestor_maps(
         self, concept_ids: Sequence[int], max_depth: int
     ) -> dict[int, dict[int, dict[str, Any]]]:

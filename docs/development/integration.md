@@ -104,6 +104,20 @@ Messages are safe to log and surface: provider and database failures are transla
 
 Do not derive standardness from omop-graph's `ConceptView.standard_concept`: that field is a single boolean covering both `'S'` and `'C'`. Groundworkers reads the raw flag at its adapter boundary so callers get the distinction.
 
+## Read vocabulary facts
+
+These methods query the configured vocabulary role on PostgreSQL or DuckDB. They perform exact, read-only lookups.
+
+| Method | Result |
+| --- | --- |
+| `services.vocab.concept_facts(concept_ids)` | A dictionary keyed by concept ID with the recorded domain, active flag, and standard flag. Unknown IDs are absent. Inactive IDs retain their recorded facts. |
+| `services.vocab.reverse_relationship_concept_id(concept_id)` | The reverse relationship's concept ID from `relationship`, or `None` when it is missing. |
+| `services.vocab.domain_concept_id(domain_id)` | The concept ID from `domain`, or `None` when it is missing. |
+| `services.vocab.answer_concept_ids(question_concept_id)` | All targets of active outbound `Has Answer` relationships, as a frozen set. An empty set means the lookup found no such relationships. It does not determine whether the answer list is closed. |
+| `services.graph.has_ancestor(concept_id, ancestor_id)` | Whether the pair is stored in `concept_ancestor`, including a self-pair when present. |
+
+A failed vocabulary query raises `GroundworkersError`. The `omop_semantic_projection` adapter in the separate `gw-plugins/omop-semantic-projection` repository uses these methods for projection checks and reports an unavailable answer-list lookup as deferred. Its `build_projection_oracle` factory always audits the registry, using the default registry unless the caller passes one. It logs the audit summary at WARNING and each affected ID at INFO.
+
 ## Writing configuration
 
 Configuration writes are a local console concern, not part of the integration surface. If you are embedding the setup console in another host application, drive `GroundworkersConfigMutationService` through Groundskeeping's `ConfigWizardController`:
