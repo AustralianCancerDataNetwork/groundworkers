@@ -139,7 +139,7 @@ These HTTP examples listen on the local machine. See [Integrations](usage/integr
 
 Installed Groundworkers plugins can add tools, prompts, resources, and setup pages. Install them into the same Python environment as Groundworkers, then reopen the console or restart the service. Use `--describe` to check what was registered; plugins with readiness support also report configuration or dependency problems in the console.
 
-For prompt packs, see [Working with prompts](usage/prompt-handling.md). Bundled knowledge packs are available without a separate plugin; local knowledge-pack paths and the optional `semantic_projection_enabled` setting are described in [Configuration](usage/configuration.md).
+For prompt packs, see [Working with prompts](usage/prompt-handling.md). Groundworkers includes bundled knowledge packs. See [Configuration](usage/configuration.md) to add local knowledge packs.
 
 ## Configuration managed elsewhere
 

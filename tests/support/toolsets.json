@@ -10,7 +10,6 @@
     "llm": "Language-model text helpers.",
     "source": "Source-file planning.",
     "knowledge": "Convention packs.",
-    "semantic": "Semantic projection (optional).",
     "offline": "Evaluation and diagnostics, not intended for agents."
   },
   "tools": {
@@ -130,9 +129,6 @@
     ],
     "knowledge_pack": [
       "knowledge"
-    ],
-    "semantic_project": [
-      "semantic"
     ],
     "embedding_encode": [
       "offline"

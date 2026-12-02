@@ -120,9 +120,6 @@ source_planning_llm_assisted_enabled = true
 # Knowledge packs: unset uses the packs shipped in the installed package.
 # knowledge_packs_root = "/absolute/path/to/packs"
 
-# Semantic projection tools are opt-in.
-semantic_projection_enabled = false
-
 # Groundworkers launches omop-emb for managed population runs. oa-configurator
 # gives each package its own typed tool section; both packages share the actual
 # CDM, model, and vector-store entries by naming the same resources here.

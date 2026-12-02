@@ -49,7 +49,7 @@ Shared resources have their own entries so several packages can use the same con
 | Model provider endpoints and credentials | `[providers.*]` |
 | Model identity and capabilities | `[models.*]` |
 | Vector-store backend and its database | `[vector_stores.*]` |
-| Which of those entries Groundworkers uses, plus MCP/REST defaults, grounding policy, source-planning, knowledge-pack, and semantic-projection settings | `[tools.groundworkers]` |
+| Which of those entries Groundworkers uses, plus MCP/REST defaults and settings for grounding, source planning, and knowledge packs | `[tools.groundworkers]` |
 
 Groundworkers references these entries **by name** and resolves them through `oa-configurator`. Its core runtime reads `[tools.groundworkers]` and the shared entries it names. Maintenance commands and installed plugins use their own package sections, as described below.
 
@@ -323,21 +323,6 @@ my-knowledge/
 
 Relative paths resolve against the TOML file's directory; `~` is expanded. A configured pack with the same `layer` and `name` replaces the bundled copy. Other bundled packs remain available. These knowledge packs are separate from prompt workflows supplied by plugins; see [Working with prompts](prompt-handling.md).
 
-<a id="semantic_projection"></a>
-
-### Semantic projection (`semantic_projection_*`)
-
-| Field | Type | Default |
-|---|---|---|
-| `semantic_projection_enabled` | `bool` | `false` |
-
-Enable this to expose the `semantic_project` MCP tool. Projection uses a grounded concept and source context to produce CDM rows; it needs no embedding or chat model.
-
-```toml
-[tools.groundworkers]
-semantic_projection_enabled = true
-```
-
 ## What becomes available at runtime
 
 Configuration determines which tools are registered. Registration does not establish that a database, model endpoint, or store is ready: check connections, model compatibility, and coverage separately in the console.
@@ -376,10 +361,6 @@ A `LEGACY_REGISTRY` error means the store layout is incompatible. Groundworkers 
 ### With `groundworkers.llm_model_name` configured
 
 Text preparation and domain classification tools are registered. Assisted source planning is also available when `source_planning_llm_assisted_enabled = true`. The embedding model is independent of this choice.
-
-### With `semantic_projection_enabled = true`
-
-The `semantic_project` MCP tool is registered. Projection is deterministic and uses no model. See [Semantic projection](../tools/semantic_projection.md) for its inputs and results.
 
 ## Plugin configuration
 

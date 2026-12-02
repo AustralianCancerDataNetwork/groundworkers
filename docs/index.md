@@ -56,7 +56,7 @@ flowchart TD
 
 ## Before assuming a capability is available
 
-Availability follows configuration. A CDM database enables the core vocabulary and mapping services. An embedding model plus vector store enables embedding operations. A chat model enables text preprocessing, domain classification, and assisted source planning. Semantic projection is separately opt-in.
+Availability follows configuration. A CDM database enables the core vocabulary and mapping services. An embedding model plus vector store enables embedding operations. A chat model enables text preprocessing, domain classification, and assisted source planning.
 
 Run this before integrating against an environment:
 

@@ -14,10 +14,6 @@ from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import build_app_config_from_stack
 from groundworkers.server import create_server
 from groundworkers.server_instructions import build_instructions
-from groundworkers.services.semantic_projection.service import SemanticProjectionService
-from groundworkers.tools.semantic_projection_tools import (
-    register_semantic_projection_tools,
-)
 from groundworkers.toolsets import TOOLSET_DESCRIPTIONS, ToolMeta, Toolset, select_tools
 from tests.support.agent_surface import collect_surface, diff_surfaces, reference_server
 from tests.support.stack_config import build_cdm_stack
@@ -53,9 +49,8 @@ def test_every_builtin_tool_declares_exactly_its_known_toolsets():
     assert dict(TOOLSET_DESCRIPTIONS) == TAXONOMY["toolsets"]
     assert set(Toolset) == set(TAXONOMY["toolsets"])
     with reference_server() as server:
-        register_semantic_projection_tools(server, SemanticProjectionService())
         described = server.describe_tools()
-    assert len(described) == 40
+    assert len(described) == 39
     assert {name: item["toolsets"] for name, item in described.items()} == {
         name: sorted(tags) for name, tags in TOOL_TOOLSETS.items()
     }

@@ -6,14 +6,12 @@ MCP, REST, and Python are different ways to call the same runtime. Where a servi
 
 ## The main workflow
 
-Mapping usually starts with source text or fields. Text preparation or domain classification can help narrow the search. Retrieval finds candidate concepts; grounding tries to resolve the input using ranked rules. Mapping brings the candidates, evidence, and graph context together for a caller or reviewer to choose a mapping. Optional semantic projection then uses the grounded concept and source context to produce CDM rows.
+Mapping usually starts with source text or fields. Text preparation or domain classification can help narrow the search. Retrieval finds candidate concepts, and grounding tries to resolve the input using ranked rules. Mapping brings the candidates, evidence, and graph context together for a caller or reviewer to choose a mapping.
 
 ```mermaid
 flowchart TD
     SOURCE["Source text or fields"] -->|Retrieval and grounding| CANDIDATES["Candidate concepts and evidence"]
     CANDIDATES -->|Caller or reviewer chooses| SELECTED["Selected concept or concepts"]
-    SELECTED -. Optional semantic projection .-> ROWS["CDM rows"]
-    SOURCE -. Source context .-> ROWS
 ```
 
 ## Grounding, mapping, and retrieval
@@ -72,7 +70,6 @@ Most vocabulary and graph operations run without an LLM. Some text preparation a
 | Structured-field domain classification | No | Configured chat model |
 | Assisted source planning | Deterministic pipeline plus optional model fallback | LLM only when the assisted path is selected and configured |
 | Source planning without assistance | Yes | Source content and any format-specific optional extra |
-| Semantic projection | Yes | No database, embedding model, or LLM |
 
 An embedding model and a chat model are separate configuration references. A deployment can use embeddings without enabling chat, chat without embeddings, or neither.
 
@@ -90,10 +87,6 @@ An agent can use workflow prompts to organise a task and elicitation prompts to 
 
 See [Working with prompts](usage/prompt-handling.md) for choosing guidance, handling unanswered questions, and requesting more explanation when needed.
 
-## Semantic projection
-
-Grounding answers “which concept does this source item refer to?” Projection answers “given that concept and this source context, which CDM row or rows should be emitted?” It is useful for sibling-field modifiers, value-carried family history, deterministic suppression, and multi-row output definitions. Projection never chooses the concept and never calls an LLM. It must be enabled explicitly to expose the definition catalogue.
-
 ## Choose an interface
 
 | Choose | When it fits |
@@ -102,7 +95,7 @@ Grounding answers “which concept does this source item refer to?” Projection
 | REST | An application wants a conventional HTTP contract for the curated candidate-bundle and assisted source-planning workflows. REST is not a mirror of every MCP tool. |
 | Direct Python | A Python process already owns orchestration, batching, evaluation, or review logic and should call services without a transport hop. |
 
-Use `groundworkers --describe` to inspect the active MCP tools, prompts, resources, and redacted runtime description. This is especially useful when optional embeddings, chat, knowledge packs, or semantic projection change what is available.
+Use `groundworkers --describe` to inspect the active MCP tools, prompts, resources, and redacted runtime description.
 
 ## Relationship to companion packages
 
@@ -111,7 +104,6 @@ Groundworkers uses these packages:
 - `omop-alchemy` provides OMOP CDM models and database configuration;
 - `omop-graph` provides graph-backed concept traversal and resolver primitives;
 - `omop-emb` provides embedding stores, indexes, and model-backed query encoding;
-- `omop-semantics` provides the generic output-definition runtime used by semantic projection;
 - `omop-llm` provides provider-neutral model backends;
 - `oa-configurator` resolves the shared stack configuration;
 - `groundcrew` owns stateful orchestration and job lifecycle, while Groundworkers provides reusable stateless capabilities.

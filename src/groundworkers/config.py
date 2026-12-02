@@ -167,17 +167,6 @@ class GroundworkersConfig(PackageConfigBase):
         ),
     )
 
-    # -- Semantic projection -------------------------------------------------
-
-    semantic_projection_enabled: bool = Field(
-        default=False,
-        description=(
-            "Whether the semantic projection tools are registered. Deterministic "
-            "and dependency-free, but opt-in while downstream review and export "
-            "surfaces adopt semantic projections."
-        ),
-    )
-
     @field_validator("rest_base_path")
     @classmethod
     def validate_rest_base_path(cls, value: str) -> str:
