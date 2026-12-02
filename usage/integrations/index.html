@@ -1176,34 +1176,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../tools/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1448,34 +1420,6 @@
     
   
     Domain Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
   
 
     
@@ -2254,7 +2198,7 @@
 <p>The older <code>sse</code> transport is also accepted. <code>--describe</code> loads the selected configuration, builds the runtime, and prints the active tools, prompts, resources, and redacted configuration without starting a server:</p>
 <div class="highlight"><pre><span></span><code>groundworkers<span class="w"> </span>--describe
 </code></pre></div>
-<p>The available tool surface depends on configuration. For example, embedding tools need an embedding store, text and domain tools need a chat model, knowledge tools need a packs root, and semantic projection is explicitly opt-in.</p>
+<p>The available tools depend on configuration. Embedding tools need an embedding store, text and domain tools need a chat model, and knowledge tools use the bundled or configured packs.</p>
 <h3 id="call-a-tool">Call a tool</h3>
 <p>The exact client code depends on the MCP SDK. A representative structured call is:</p>
 <div class="highlight"><pre><span></span><code><span class="n">bundle</span> <span class="o">=</span> <span class="n">mcp_client</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span>
@@ -2316,11 +2260,6 @@
 </code></pre></div>
 <p>Use <code>app.services.vocab</code> for lexical retrieval, <code>app.services.graph</code> for deterministic concept operations, <code>app.services.grounding</code> for tiered free-text grounding, <code>app.services.mapping</code> for review-oriented workflows, <code>app.services.text</code> and <code>app.services.domain</code> for model-assisted preprocessing, and <code>app.services.source_planning</code> for stateless source analysis. Optional services are <code>None</code> when their prerequisites are absent.</p>
 <p>Direct services return normal Python values or typed models. They raise <code>GroundworkersError</code> or <code>ValueError</code>; they do not return MCP error dictionaries. The transport boundary is responsible for serialization and error translation.</p>
-<p><code>SemanticProjectionService</code> is constructed directly because it needs no database, embedding store, or model:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">groundworkers.services.semantic_projection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SemanticProjectionService</span>
-
-<span class="n">projector</span> <span class="o">=</span> <span class="n">SemanticProjectionService</span><span class="p">()</span>
-</code></pre></div>
 <p>Build the runtime once and reuse it. Adapters own connection pools and lazy backend state; repeatedly constructing applications can create unnecessary resources.</p>
 <h2 id="relationship-to-groundcrew">Relationship to groundcrew</h2>
 <p><code>groundcrew</code> normally consumes Groundworkers over MCP. It owns session state, job lifecycle, and orchestration policy; Groundworkers owns reusable, stateless domain capabilities. A Python application can use the worker services directly when it does not need a remote tool boundary.</p>

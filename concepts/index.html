@@ -526,17 +526,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#semantic-projection" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Semantic projection
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#choose-an-interface" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1192,34 +1181,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tools/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1464,34 +1425,6 @@
     
   
     Domain Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../services/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
   
 
     
@@ -2147,17 +2080,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#semantic-projection" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Semantic projection
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#choose-an-interface" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2251,12 +2173,10 @@
 <p>Groundworkers provides read-only tools for working with OMOP vocabularies and source metadata. It combines deterministic vocabulary and graph operations with optional retrieval and model-assisted steps, available through MCP, REST, or direct Python.</p>
 <p>MCP, REST, and Python are different ways to call the same runtime. Where a service exists, they share its implementation.</p>
 <h2 id="the-main-workflow">The main workflow</h2>
-<p>Mapping usually starts with source text or fields. Text preparation or domain classification can help narrow the search. Retrieval finds candidate concepts; grounding tries to resolve the input using ranked rules. Mapping brings the candidates, evidence, and graph context together for a caller or reviewer to choose a mapping. Optional semantic projection then uses the grounded concept and source context to produce CDM rows.</p>
+<p>Mapping usually starts with source text or fields. Text preparation or domain classification can help narrow the search. Retrieval finds candidate concepts, and grounding tries to resolve the input using ranked rules. Mapping brings the candidates, evidence, and graph context together for a caller or reviewer to choose a mapping.</p>
 <div  class="mermaid">flowchart TD
     SOURCE["Source text or fields"] -->|Retrieval and grounding| CANDIDATES["Candidate concepts and evidence"]
     CANDIDATES -->|Caller or reviewer chooses| SELECTED["Selected concept or concepts"]
-    SELECTED -. Optional semantic projection .-> ROWS["CDM rows"]
-    SOURCE -. Source context .-> ROWS
 </div>
 <h2 id="grounding-mapping-and-retrieval">Grounding, mapping, and retrieval</h2>
 <h3 id="retrieval">Retrieval</h3>
@@ -2339,11 +2259,6 @@
 <td style="text-align: right;">Yes</td>
 <td>Source content and any format-specific optional extra</td>
 </tr>
-<tr>
-<td>Semantic projection</td>
-<td style="text-align: right;">Yes</td>
-<td>No database, embedding model, or LLM</td>
-</tr>
 </tbody>
 </table>
 <p>An embedding model and a chat model are separate configuration references. A deployment can use embeddings without enabling chat, chat without embeddings, or neither.</p>
@@ -2354,8 +2269,6 @@
 <h2 id="prompt-guidance-and-user-decisions">Prompt guidance and user decisions</h2>
 <p>An agent can use workflow prompts to organise a task and elicitation prompts to ask for missing information. Domain rules and tool results help it assess the answers. Answering a question may resolve one decision while leaving other work open.</p>
 <p>See <a href="../usage/prompt-handling/">Working with prompts</a> for choosing guidance, handling unanswered questions, and requesting more explanation when needed.</p>
-<h2 id="semantic-projection">Semantic projection</h2>
-<p>Grounding answers “which concept does this source item refer to?” Projection answers “given that concept and this source context, which CDM row or rows should be emitted?” It is useful for sibling-field modifiers, value-carried family history, deterministic suppression, and multi-row output definitions. Projection never chooses the concept and never calls an LLM. It must be enabled explicitly to expose the definition catalogue.</p>
 <h2 id="choose-an-interface">Choose an interface</h2>
 <table>
 <thead>
@@ -2379,14 +2292,13 @@
 </tr>
 </tbody>
 </table>
-<p>Use <code>groundworkers --describe</code> to inspect the active MCP tools, prompts, resources, and redacted runtime description. This is especially useful when optional embeddings, chat, knowledge packs, or semantic projection change what is available.</p>
+<p>Use <code>groundworkers --describe</code> to inspect the active MCP tools, prompts, resources, and redacted runtime description.</p>
 <h2 id="relationship-to-companion-packages">Relationship to companion packages</h2>
 <p>Groundworkers uses these packages:</p>
 <ul>
 <li><code>omop-alchemy</code> provides OMOP CDM models and database configuration;</li>
 <li><code>omop-graph</code> provides graph-backed concept traversal and resolver primitives;</li>
 <li><code>omop-emb</code> provides embedding stores, indexes, and model-backed query encoding;</li>
-<li><code>omop-semantics</code> provides the generic output-definition runtime used by semantic projection;</li>
 <li><code>omop-llm</code> provides provider-neutral model backends;</li>
 <li><code>oa-configurator</code> resolves the shared stack configuration;</li>
 <li><code>groundcrew</code> owns stateful orchestration and job lifecycle, while Groundworkers provides reusable stateless capabilities.</li>

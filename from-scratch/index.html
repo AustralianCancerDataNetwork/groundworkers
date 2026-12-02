@@ -1186,34 +1186,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tools/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1458,34 +1430,6 @@
     
   
     Domain Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../services/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
   
 
     
@@ -2316,7 +2260,7 @@ and use the supplied vocabulary and model metadata when configuring them.</p>
 <p>These HTTP examples listen on the local machine. See <a href="../usage/integrations/">Integrations</a> for client setup and the available interfaces. Restart a running service after changing its configuration or installed plugins.</p>
 <h2 id="optional-plugins-and-guidance">Optional plugins and guidance</h2>
 <p>Installed Groundworkers plugins can add tools, prompts, resources, and setup pages. Install them into the same Python environment as Groundworkers, then reopen the console or restart the service. Use <code>--describe</code> to check what was registered; plugins with readiness support also report configuration or dependency problems in the console.</p>
-<p>For prompt packs, see <a href="../usage/prompt-handling/">Working with prompts</a>. Bundled knowledge packs are available without a separate plugin; local knowledge-pack paths and the optional <code>semantic_projection_enabled</code> setting are described in <a href="../usage/configuration/">Configuration</a>.</p>
+<p>For prompt packs, see <a href="../usage/prompt-handling/">Working with prompts</a>. Groundworkers includes bundled knowledge packs. See <a href="../usage/configuration/">Configuration</a> to add local knowledge packs.</p>
 <h2 id="configuration-managed-elsewhere">Configuration managed elsewhere</h2>
 <p>To inspect a deployment-managed or copied configuration without editing it:</p>
 <div class="highlight"><pre><span></span><code>groundworkers<span class="w"> </span>tui<span class="w"> </span><span class="se">\</span>

@@ -1018,34 +1018,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../tools/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1303,34 +1275,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1552,6 +1496,17 @@
     <span class="md-ellipsis">
       
         Concept flag contract
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#read-vocabulary-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read vocabulary facts
       
     </span>
   </a>
@@ -2081,6 +2036,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#read-vocabulary-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read vocabulary facts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#writing-configuration" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2278,6 +2244,39 @@
 </tbody>
 </table>
 <p>Do not derive standardness from omop-graph's <code>ConceptView.standard_concept</code>: that field is a single boolean covering both <code>'S'</code> and <code>'C'</code>. Groundworkers reads the raw flag at its adapter boundary so callers get the distinction.</p>
+<h2 id="read-vocabulary-facts">Read vocabulary facts</h2>
+<p>These methods query the configured vocabulary role on PostgreSQL or DuckDB. They perform exact, read-only lookups.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>services.vocab.concept_facts(concept_ids)</code></td>
+<td>A dictionary keyed by concept ID with the recorded domain, active flag, and standard flag. Unknown IDs are absent. Inactive IDs retain their recorded facts.</td>
+</tr>
+<tr>
+<td><code>services.vocab.reverse_relationship_concept_id(concept_id)</code></td>
+<td>The reverse relationship's concept ID from <code>relationship</code>, or <code>None</code> when it is missing.</td>
+</tr>
+<tr>
+<td><code>services.vocab.domain_concept_id(domain_id)</code></td>
+<td>The concept ID from <code>domain</code>, or <code>None</code> when it is missing.</td>
+</tr>
+<tr>
+<td><code>services.vocab.answer_concept_ids(question_concept_id)</code></td>
+<td>All targets of active outbound <code>Has Answer</code> relationships, as a frozen set. An empty set means the lookup found no such relationships. It does not determine whether the answer list is closed.</td>
+</tr>
+<tr>
+<td><code>services.graph.has_ancestor(concept_id, ancestor_id)</code></td>
+<td>Whether the pair is stored in <code>concept_ancestor</code>, including a self-pair when present.</td>
+</tr>
+</tbody>
+</table>
+<p>A failed vocabulary query raises <code>GroundworkersError</code>. The <code>omop_semantic_projection</code> adapter in the separate <code>gw-plugins/omop-semantic-projection</code> repository uses these methods for projection checks and reports an unavailable answer-list lookup as deferred. Its <code>build_projection_oracle</code> factory always audits the registry, using the default registry unless the caller passes one. It logs the audit summary at WARNING and each affected ID at INFO.</p>
 <h2 id="writing-configuration">Writing configuration</h2>
 <p>Configuration writes are a local console concern, not part of the integration surface. If you are embedding the setup console in another host application, drive <code>GroundworkersConfigMutationService</code> through Groundskeeping's <code>ConfigWizardController</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">groundskeeping.configurator</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigWizardController</span><span class="p">,</span> <span class="n">MutationOperation</span>

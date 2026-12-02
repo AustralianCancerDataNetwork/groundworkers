@@ -865,17 +865,6 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#semantic-projection-semantic_projection_" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Semantic projection (semantic_projection_*)
-      
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
   
@@ -931,17 +920,6 @@
     <span class="md-ellipsis">
       
         With groundworkers.llm_model_name configured
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#with-semantic_projection_enabled-true" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        With semantic_projection_enabled = true
       
     </span>
   </a>
@@ -1392,34 +1370,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../tools/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1664,34 +1614,6 @@
     
   
     Domain Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
   
 
     
@@ -2458,17 +2380,6 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#semantic-projection-semantic_projection_" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Semantic projection (semantic_projection_*)
-      
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
   
@@ -2524,17 +2435,6 @@
     <span class="md-ellipsis">
       
         With groundworkers.llm_model_name configured
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#with-semantic_projection_enabled-true" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        With semantic_projection_enabled = true
       
     </span>
   </a>
@@ -2702,7 +2602,7 @@ groundworkers<span class="w"> </span>--config-path<span class="w"> </span>/path/
 <td><code>[vector_stores.*]</code></td>
 </tr>
 <tr>
-<td>Which of those entries Groundworkers uses, plus MCP/REST defaults, grounding policy, source-planning, knowledge-pack, and semantic-projection settings</td>
+<td>Which of those entries Groundworkers uses, plus MCP/REST defaults and settings for grounding, source planning, and knowledge packs</td>
 <td><code>[tools.groundworkers]</code></td>
 </tr>
 </tbody>
@@ -3074,28 +2974,6 @@ required <a href="../installation/#optional-extras">installation extras</a> for 
         guidance.md
 </code></pre></div>
 <p>Relative paths resolve against the TOML file's directory; <code>~</code> is expanded. A configured pack with the same <code>layer</code> and <code>name</code> replaces the bundled copy. Other bundled packs remain available. These knowledge packs are separate from prompt workflows supplied by plugins; see <a href="../prompt-handling/">Working with prompts</a>.</p>
-<p><a id="semantic_projection"></a></p>
-<h3 id="semantic-projection-semantic_projection_">Semantic projection (<code>semantic_projection_*</code>)</h3>
-<table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Type</th>
-<th>Default</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>semantic_projection_enabled</code></td>
-<td><code>bool</code></td>
-<td><code>false</code></td>
-</tr>
-</tbody>
-</table>
-<p>Enable this to expose the <code>semantic_project</code> MCP tool. Projection uses a grounded concept and source context to produce CDM rows; it needs no embedding or chat model.</p>
-<div class="highlight"><pre><span></span><code><span class="k">[tools.groundworkers]</span>
-<span class="n">semantic_projection_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</code></pre></div>
 <h2 id="what-becomes-available-at-runtime">What becomes available at runtime</h2>
 <p>Configuration determines which tools are registered. Registration does not establish that a database, model endpoint, or store is ready: check connections, model compatibility, and coverage separately in the console.</p>
 <h3 id="with-cdm_db-alone">With <code>cdm_db</code> alone</h3>
@@ -3118,8 +2996,6 @@ configuring an existing asset.</p>
 <p>A <code>LEGACY_REGISTRY</code> error means the store layout is incompatible. Groundworkers does not migrate legacy stores automatically; inspect the diagnostic and use the migration guidance for your installed storage package. Avoid treating a registry error as an empty store.</p>
 <h3 id="with-groundworkersllm_model_name-configured">With <code>groundworkers.llm_model_name</code> configured</h3>
 <p>Text preparation and domain classification tools are registered. Assisted source planning is also available when <code>source_planning_llm_assisted_enabled = true</code>. The embedding model is independent of this choice.</p>
-<h3 id="with-semantic_projection_enabled-true">With <code>semantic_projection_enabled = true</code></h3>
-<p>The <code>semantic_project</code> MCP tool is registered. Projection is deterministic and uses no model. See <a href="../../tools/semantic_projection/">Semantic projection</a> for its inputs and results.</p>
 <h2 id="plugin-configuration">Plugin configuration</h2>
 <p>Installed plugins can have their own <code>[tools.&lt;plugin_name&gt;]</code> settings and references to shared resources. They may provide console configuration pages or additional setup steps. Install plugins in the Groundworkers environment, follow their configuration guide, and restart the host after installation or configuration changes.</p>
 <p>Use <code>groundworkers --describe</code> to check which plugins and tools were registered. Plugins that provide readiness checks can report missing configuration or dependencies in the console. Plugin settings belong to the plugin; they are not additional fields in <code>[tools.groundworkers]</code>.</p>

@@ -1018,34 +1018,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../tools/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1257,6 +1229,17 @@
     <span class="md-ellipsis">
       
         search_exact
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#match_within" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        match_within
       
     </span>
   </a>
@@ -1520,34 +1503,6 @@
     
   
     Domain Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
   
 
     
@@ -2143,6 +2098,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#match_within" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        match_within
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#search_normalized" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2386,6 +2352,9 @@
 </code></pre></div>
 <p>Case-insensitive exact match of <code>query</code> against <code>concept_name</code> and (when <code>include_synonyms=True</code>) <code>concept_synonym_name</code>. Name matches are returned before synonym matches. Concepts that match both their name and a synonym appear only once, under <code>"name"</code>.</p>
 <p><code>standard_only</code> defaults to <code>False</code>. Non-standard concepts often have better lexical coverage (trade names, source codes, regional synonyms) than their standard equivalents; filtering them out in the search step loses those signals. Use <code>navigate_to_standard</code> afterward to resolve non-standard results.</p>
+<h3 id="match_within"><code>match_within</code></h3>
+<p>Pass an explicit set of concept IDs in <code>ConceptFilter.concept_ids</code>. The service reads the eligible concepts and their synonyms in one query, then checks for an exact code, an exact name, an exact synonym, and a normalised name or synonym in that order. The result gives the first matching step and its matched terms. It also carries the full eligible set for callers that need to show the available choices.</p>
+<p><code>normalize_label_for_matching()</code> is the normaliser for names and synonyms. Compared with the default <code>NormalizationProfile.VERBATIM</code> settings, it keeps words such as Unknown and Other, joins letters separated by punctuation, and preserves signs and numbers. For example, <code>Non-reactive</code> becomes <code>nonreactive</code> and <code>-1.25</code> stays <code>-1.25</code>. Codes are compared as written.</p>
 <h3 id="search_normalized"><code>search_normalized</code></h3>
 <div class="highlight"><pre><span></span><code><span class="n">vocab</span><span class="o">.</span><span class="n">search_normalized</span><span class="p">(</span>
     <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>

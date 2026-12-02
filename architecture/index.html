@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://AustralianCancerDataNetwork.github.io/groundworkers/architecture/">
       
       
-        <link rel="prev" href="../services/semantic_projection/">
+        <link rel="prev" href="../services/domain/">
       
       
         <link rel="next" href="../development/integration/">
@@ -1018,34 +1018,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tools/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1290,34 +1262,6 @@
     
   
     Domain Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../services/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
   
 
     
@@ -2377,8 +2321,6 @@
 <li><code>TextService</code> for LLM-backed text preprocessing</li>
 <li><code>DomainService</code> for LLM-backed structured-field domain hints</li>
 <li><code>SourcePlanningService</code> for stateless source-planning pipelines</li>
-<li><code>SemanticProjectionService</code> for deterministic output-definition projection
-  over <code>omop-semantics</code> — grounded concept in, one or more CDM rows out</li>
 </ul>
 <p>If the logic is something a Python caller would reasonably want without going through MCP, it probably belongs in a service.</p>
 <p>Some services also depend on other services or optional adapters as part of the assembled runtime:</p>
@@ -2389,7 +2331,6 @@
 <li><code>SourcePlanningService</code> is always present and can be LLM-assisted when that
   adapter is configured</li>
 </ul>
-<p><code>SemanticProjectionService</code> is the one exception to the <code>Services</code>/adapter composition described above: it needs no adapter (no database, no LLM — the same properties that make <code>omop-semantics</code> itself portable), so it is not part of <code>app.services</code>. It's constructed directly and registered behind its own config flag, the same way <code>KnowledgeCatalogue</code> is. See <a href="../services/semantic_projection/">SemanticProjectionService</a>.</p>
 <h3 id="transport-layers">Transport layers</h3>
 <p><code>groundworkers</code> exposes two transport styles over the same runtime:</p>
 <ul>

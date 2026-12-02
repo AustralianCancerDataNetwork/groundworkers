@@ -1120,34 +1120,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1392,34 +1364,6 @@
     
   
     Domain Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
   
 
     
@@ -2106,7 +2050,7 @@
 <h1 id="tools-overview">Tools overview</h1>
 <p>Text tools document model-requested limits and model-reported fields; mapping tools clarify identity traversal and evaluation inputs.</p>
 <p>MCP mapping tools provide parameter guidance, concise candidate-channel counts and a recovery hint for missing vocabulary codes.</p>
-<p>The MCP surface is organized by the job a caller is trying to do. Tool registration follows the active runtime: core vocabulary and graph tools require the CDM runtime, while embedding, chat, knowledge-pack, and semantic-projection tools appear only when their prerequisites are available.</p>
+<p>The MCP surface is organized by the job a caller is trying to do. Core vocabulary and graph tools require the CDM runtime. Embedding, chat, and knowledge-pack tools appear when their prerequisites are available.</p>
 <h2 id="choose-a-workflow">Choose a workflow</h2>
 <table>
 <thead>
@@ -2133,6 +2077,11 @@
 <td>First successful resolver tier, ranked results, and grounding explanation</td>
 </tr>
 <tr>
+<td>Resolve an answer within its question's list</td>
+<td><a href="../search/#ground-an-answer"><code>concept_ground</code></a> with <code>question_concept_id</code></td>
+<td>A lexical match or eligible answers for review</td>
+</tr>
+<tr>
 <td>Preserve evidence for mapping review</td>
 <td>Mapping tools</td>
 <td>A candidate union, standard targets, hierarchy, relationships, and evaluation helpers</td>
@@ -2156,11 +2105,6 @@
 <td>Find reusable operational guidance</td>
 <td>Knowledge tools</td>
 <td>Applicable knowledge-pack manifests and pack content</td>
-</tr>
-<tr>
-<td>Turn a grounded concept into CDM rows</td>
-<td><code>semantic_project</code></td>
-<td>Deterministic output rows, links, unresolved fields, or suppression reasons</td>
 </tr>
 <tr>
 <td>Check what this deployment can do</td>
@@ -2229,11 +2173,6 @@
 <td><code>system_status</code>, <code>system_vocabulary_catalogue</code></td>
 <td>Always registered</td>
 </tr>
-<tr>
-<td>Semantic projection</td>
-<td><code>semantic_project</code></td>
-<td><code>semantic_projection_enabled = true</code></td>
-</tr>
 </tbody>
 </table>
 <p>The source-planning resources <code>source-planning://canonical-headers</code>, <code>source-planning://column-roles</code>, and <code>source-planning://ingestion-strategies</code> are also registered independently of the tool table. Text preprocessing prompts are available through MCP prompt discovery when the server starts.</p>
@@ -2288,10 +2227,6 @@
 <td>Convention packs.</td>
 </tr>
 <tr>
-<td><code>semantic</code></td>
-<td>Semantic projection (optional).</td>
-</tr>
-<tr>
 <td><code>offline</code></td>
 <td>Evaluation and diagnostics, not intended for agents.</td>
 </tr>
@@ -2301,7 +2236,7 @@
 Selection can exclude toolsets; exclusion wins when a tool also belongs to an included toolset.</p>
 <h2 id="mcp-rest-and-python">MCP, REST, and Python</h2>
 <p>MCP is the broad, discovery-oriented surface. REST intentionally exposes only curated workflow operations: candidate bundles and assisted source planning, plus <code>/healthz</code>. Direct Python callers should use <code>app.services.*</code> for domain workflows and should not import MCP tool modules to avoid a transport-shaped API.</p>
-<p>The one service that is not attached to <code>app.services</code> is <code>SemanticProjectionService</code>: it has no adapter dependency and is constructed directly when the feature is enabled. The <a href="../../usage/integrations/">integration guide</a> shows the three entry points; the <a href="../../concepts/">concepts guide</a> explains when each one is appropriate.</p>
+<p>See the <a href="../../usage/integrations/">integration guide</a> for the three entry points and the <a href="../../concepts/">concepts guide</a> for when to use each one.</p>
 <h2 id="availability-and-errors">Availability and errors</h2>
 <p>The MCP initialize response includes usage instructions assembled from the final
 registered tool names, including plugin registrations. Each section is sent only

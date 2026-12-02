@@ -861,6 +861,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#ground-an-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ground an answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#concept_search_exact" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1085,34 +1096,6 @@
     
   
     System Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
   
 
     
@@ -1370,34 +1353,6 @@
     
   
     Domain Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
   
 
     
@@ -1959,6 +1914,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#ground-an-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ground an answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#concept_search_exact" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2062,6 +2028,38 @@
 <h1 id="search-tools">Search Tools</h1>
 <p>These tools expose lexical concept search with its retrieval signals. They are backed by <code>VocabService</code> and require shared OMOP vocabulary access.</p>
 <p>Unlike <code>concept_ground</code>, which runs a tiered pipeline and stops at the first tier with results, these tools let the client choose a strategy, inspect its signals, and handle non-standard candidates explicitly.</p>
+<h2 id="ground-an-answer">Ground an answer</h2>
+<p>In a structured instrument, the question and answer carry meaning together. “No” means something different in a question about pain than in a question about medication use. When the vocabulary defines an answer list for a question, grounding uses that list to find the OMOP concept for the recorded response. Use it for questionnaire choices, categorical test results such as “non-reactive”, and vocabulary answer codes such as <code>LA15256-3</code>.</p>
+<p>Call <code>concept_ground</code> with the answer text or vocabulary code in <code>query</code> and the question's OMOP concept ID in <code>question_concept_id</code>. Eligible answers come from the question's active outbound <code>Has Answer</code> relationships. Use an empty <code>parent_ids</code> list or omit it when supplying a question. The <code>domain</code>, <code>vocabulary_id</code>, <code>standard_only</code>, and <code>active_only</code> filters still apply to the listed answers.</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;non-reactive&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;question_concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">586515</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Check <code>grounding_explanation.answer_status</code> before using a result. The <code>eligible_answer_count</code> field counts all list members that pass the filters, including those outside the returned results.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>One answer matched by exact code, exact name, exact synonym, or normalised name or synonym. See <code>match_step</code> for the step that matched.</td>
+</tr>
+<tr>
+<td><code>ambiguous</code></td>
+<td>Multiple answers tied at the best matching step. The results are suggestions for review.</td>
+</tr>
+<tr>
+<td><code>no_match</code></td>
+<td>See <code>reason</code>. <code>unknown_question</code> and <code>no_answer_list</code> return no candidates. <code>no_matching_answer</code> returns eligible list members for review, up to <code>limit</code>. Results are empty when the filters leave no eligible answers.</td>
+</tr>
+</tbody>
+</table>
+<p>Embeddings can order tied answers or eligible members returned for review. They do not change <code>answer_status</code> or add candidates from outside the list. Without usable embeddings, review candidates appear in concept ID order, with no ranking implied. A failed vocabulary lookup returns a query error.</p>
 <hr />
 <h2 id="concept_search_exact"><code>concept_search_exact</code></h2>
 <p>Case-insensitive exact match of a query string against <code>concept_name</code> and (optionally) <code>concept_synonym_name</code>.</p>

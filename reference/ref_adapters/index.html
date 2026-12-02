@@ -1018,34 +1018,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../tools/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -1290,34 +1262,6 @@
     
   
     Domain Service
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/semantic_projection/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Semantic Projection Service
   
 
     
@@ -2073,6 +2017,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_graph.OmopGraphAdapter.has_ancestor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        has_ancestor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.adapters.omop_graph.OmopGraphAdapter.known_domains" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2228,6 +2183,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_emb.OmopEmbAdapter.async_score_concept_vectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        async_score_concept_vectors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.adapters.omop_emb.OmopEmbAdapter.async_search" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2331,6 +2297,17 @@
     <span class="md-ellipsis">
       
         resolve_model_name
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_emb.OmopEmbAdapter.score_concept_vectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        score_concept_vectors
       
     </span>
   </a>
@@ -2846,6 +2823,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_graph.OmopGraphAdapter.has_ancestor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        has_ancestor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.adapters.omop_graph.OmopGraphAdapter.known_domains" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3001,6 +2989,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_emb.OmopEmbAdapter.async_score_concept_vectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        async_score_concept_vectors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.adapters.omop_emb.OmopEmbAdapter.async_search" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3104,6 +3103,17 @@
     <span class="md-ellipsis">
       
         resolve_model_name
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_emb.OmopEmbAdapter.score_concept_vectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        score_concept_vectors
       
     </span>
   </a>
@@ -3865,6 +3875,24 @@ cross domains (Procedure -&gt; Spec Anatomic Site, Condition -&gt; Observation).
 <div class="doc doc-object doc-function">
 
 
+<h4 id="groundworkers.adapters.omop_graph.OmopGraphAdapter.has_ancestor" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">has_ancestor</span><span class="p">(</span><span class="n">concept_id</span><span class="p">,</span> <span class="n">ancestor_id</span><span class="p">)</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Check a single pair in the vocabulary's stored ancestry.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h4 id="groundworkers.adapters.omop_graph.OmopGraphAdapter.known_domains" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">known_domains</span><span class="p">()</span></code>
 
@@ -4184,6 +4212,28 @@ Groundworkers process.</p>
 <div class="doc doc-object doc-function">
 
 
+<h4 id="groundworkers.adapters.omop_emb.OmopEmbAdapter.async_score_concept_vectors" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">async_score_concept_vectors</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">concept_ids</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Use native async query encoding before comparing the requested vectors.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h4 id="groundworkers.adapters.omop_emb.OmopEmbAdapter.async_search" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">async_search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">domain</span><span class="p">,</span> <span class="n">vocabulary</span><span class="p">,</span> <span class="n">standard_only</span><span class="p">,</span> <span class="n">active_only</span><span class="p">,</span> <span class="n">model_name</span><span class="p">)</span></code>
 
@@ -4372,6 +4422,24 @@ registry. This probe verifies the separate capability used by
     <div class="doc doc-contents ">
 
         <p>Resolve a caller-supplied or configured registered model name.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="groundworkers.adapters.omop_emb.OmopEmbAdapter.score_concept_vectors" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">score_concept_vectors</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">concept_ids</span><span class="p">)</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Score requested stored vectors without querying the neighbour index.</p>
 
 
     </div>
