@@ -31,6 +31,7 @@ from groundworkers.services import (
     TextService,
     VocabService,
 )
+from groundworkers.services.answer_grounding import AnswerGrounding
 from groundworkers.services.source_planning import (
     AssistedColumnRoleClassifier,
     SourcePlanningService,
@@ -204,17 +205,23 @@ def build_services(config: AppConfig, adapters: Adapters) -> Services:
     services.source_planning = SourcePlanningService(
         assisted_classifier=assisted_classifier
     )
+    if adapters.cdm is not None:
+        services.vocab = VocabService(adapters.cdm)
     if adapters.omop_graph is not None:
         # cdm is optional; only the classified-edge traversals
         # (concept_associations / concept_extended_inheritance) require it.
         services.graph = GraphService(adapters.omop_graph, adapters.cdm)
         services.grounding = ConceptGroundingService(
             services.graph,
+            answers=(
+                AnswerGrounding(services.vocab, adapters.omop_emb)
+                if services.vocab is not None
+                else None
+            ),
             min_fulltext_overlap=config.groundworkers.grounding_min_fulltext_overlap,
             max_depth=config.groundworkers.grounding_max_depth,
         )
-    if adapters.cdm is not None:
-        services.vocab = VocabService(adapters.cdm)
+    if services.vocab is not None:
         services.mapping = MappingService(
             services.vocab,
             graph_service=services.graph,

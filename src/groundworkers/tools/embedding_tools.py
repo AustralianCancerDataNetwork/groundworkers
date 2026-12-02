@@ -8,6 +8,7 @@ from typing import Annotated, Any, TypedDict
 from pydantic import Field
 
 from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapter
+from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.mapping import (
@@ -130,7 +131,7 @@ def register_embedding_tools(
         The default uses the partial vector index on is_standard AND is_valid. Pass
         standard_only=False to include non-standard neighbours, at the cost of a full scan.
         """
-        if concept_id <= 0:
+        if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
                 "code": "INVALID_INPUT",

@@ -493,6 +493,62 @@ class OmopEmbAdapter:
             "vector": row.tolist(),
         }
 
+    def score_concept_vectors(
+        self, query: str, concept_ids: tuple[int, ...]
+    ) -> dict[int, float]:
+        """Score requested stored vectors without querying the neighbour index."""
+        try:
+            record = self._resolve_model_record(None)
+            array = EmbeddingReaderInterface.generate_embeddings(
+                self._model_backend_for(record), query, role=EmbeddingRole.QUERY
+            )
+            return self._score_concept_vectors(record, array[0], concept_ids)
+        except GroundworkersError:
+            raise
+        except Exception as exc:
+            raise GroundworkersError(
+                "BACKEND_UNAVAIL", "Could not rank answers with the configured embeddings."
+            ) from exc
+
+    async def async_score_concept_vectors(
+        self, query: str, concept_ids: tuple[int, ...]
+    ) -> dict[int, float]:
+        """Use native async query encoding before comparing the requested vectors."""
+        try:
+            record = self._resolve_model_record(None)
+            vectors = await self._model_backend_for(record).async_embed_texts(
+                [query], role=EmbeddingRole.QUERY
+            )
+            query_vector = _embedding_array(vectors, expected_rows=1)[0]
+            return self._score_concept_vectors(record, query_vector, concept_ids)
+        except GroundworkersError:
+            raise
+        except Exception as exc:
+            raise GroundworkersError(
+                "BACKEND_UNAVAIL", "Could not rank answers with the configured embeddings."
+            ) from exc
+
+    def _score_concept_vectors(
+        self,
+        record: EmbeddingModelRecord,
+        query_vector: np.ndarray,
+        concept_ids: tuple[int, ...],
+    ) -> dict[int, float]:
+        reader = self._build_reader(record)
+        stored = reader.get_embeddings_by_concept_ids(concept_ids)
+        query_norm = np.linalg.norm(query_vector)
+        scores: dict[int, float] = {}
+        for concept_id in concept_ids:
+            vector = stored.get(concept_id)
+            if vector is None or vector.shape != query_vector.shape:
+                continue
+            scale = query_norm * np.linalg.norm(vector)
+            if scale:
+                score = float(np.dot(query_vector, vector) / scale)
+                if np.isfinite(score):
+                    scores[concept_id] = score
+        return scores
+
     def _get_backend(self) -> EmbeddingStoreReader:
         if self._backend is None:
             try:

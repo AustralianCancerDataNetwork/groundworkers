@@ -5,6 +5,7 @@ import pytest
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.memory import create_connected_server_and_client_session
 
+from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.tools.concept_tools import register_concept_tools
@@ -357,6 +358,7 @@ class StubGroundingService:
         standard_only: bool = False,
         active_only: bool = False,
         include_embedding: bool = True,
+        question_concept_id: int | None = None,
     ) -> dict:
         self.calls.append(
             (
@@ -370,6 +372,7 @@ class StubGroundingService:
                     "standard_only": standard_only,
                     "active_only": active_only,
                     "include_embedding": include_embedding,
+                    "question_concept_id": question_concept_id,
                 },
             )
         )
@@ -542,11 +545,12 @@ def test_concept_ancestors_rejects_out_of_range_depth():
     assert adapter.calls == []
 
 
-def test_concept_get_rejects_non_positive_id():
+@pytest.mark.parametrize("concept_id", [0, MAX_OMOP_CONCEPT_ID + 1])
+def test_concept_get_rejects_concept_id_outside_omop_range(concept_id):
     adapter = StubGraphAdapter()
     server = build_server(adapter)
 
-    result = server.call("concept_get", concept_id=0)
+    result = server.call("concept_get", concept_id=concept_id)
 
     assert result["error"] is True
     assert result["code"] == "INVALID_INPUT"
@@ -714,12 +718,13 @@ def test_concept_ground_explanation_reflects_explicit_parent_ids():
     assert 4002649 in result["grounding_explanation"]["effective_parent_ids"]
 
 
-def test_concept_ground_rejects_non_positive_parent_ids():
+@pytest.mark.parametrize("invalid_id", [-1, MAX_OMOP_CONCEPT_ID + 1])
+def test_concept_ground_rejects_parent_ids_outside_omop_range(invalid_id):
     adapter = StubGraphAdapter()
     grounding = StubGroundingService()
     server = build_server(adapter, grounding)
 
-    result = server.call("concept_ground", query="diabetes", parent_ids=[4002649, -1])
+    result = server.call("concept_ground", query="diabetes", parent_ids=[4002649, invalid_id])
 
     assert result["error"] is True
     assert result["code"] == "INVALID_INPUT"
@@ -735,6 +740,15 @@ def test_concept_ground_without_parent_ids_passes_none_to_adapter():
 
     call = grounding.calls[0]
     assert call[1]["parent_ids"] is None
+
+
+def test_concept_ground_empty_parent_ids_passes_none_to_adapter():
+    grounding = StubGroundingService()
+    server = build_server(StubGraphAdapter(), grounding)
+
+    server.call("concept_ground", query="diabetes", parent_ids=[])
+
+    assert grounding.calls[0][1]["parent_ids"] is None
 
 
 # ---------------------------------------------------------------------------

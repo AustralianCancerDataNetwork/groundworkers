@@ -117,32 +117,30 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9046,
+    "approx_model_visible_tokens": 9163,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 36184,
+    "model_visible_tool_chars": 36653,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
     "tools_exposing_model_name": 11,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 50305,
-    "unbounded_numeric_params": 36
+    "total_tool_chars": 50819,
+    "unbounded_numeric_params": 35
   },
   "tool_metrics": {
     "concept_ancestors": {
-      "chars": 933,
+      "chars": 954,
       "description_chars": 307,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 360,
-      "model_visible_chars": 684,
+      "input_schema_chars": 381,
+      "model_visible_chars": 705,
       "output_schema_chars": 83,
       "params": 2,
-      "unbounded_numeric_params": [
-        "concept_id"
-      ]
+      "unbounded_numeric_params": []
     },
     "concept_associations": {
       "chars": 1013,
@@ -247,15 +245,15 @@
       ]
     },
     "concept_ground": {
-      "chars": 1938,
-      "description_chars": 437,
+      "chars": 2368,
+      "description_chars": 590,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 1240,
-      "model_visible_chars": 1691,
+      "input_schema_chars": 1514,
+      "model_visible_chars": 2118,
       "output_schema_chars": 80,
-      "params": 8,
+      "params": 9,
       "unbounded_numeric_params": [
         "limit"
       ]
@@ -426,14 +424,14 @@
       ]
     },
     "concept_shared_standard_ancestor": {
-      "chars": 6340,
+      "chars": 6403,
       "description_chars": 994,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": true,
-      "input_schema_chars": 766,
-      "model_visible_chars": 1792,
-      "output_schema_chars": 4369,
+      "input_schema_chars": 787,
+      "model_visible_chars": 1813,
+      "output_schema_chars": 4411,
       "params": 6,
       "unbounded_numeric_params": [
         "offset"
@@ -672,6 +670,7 @@
           "concept_id": {
             "description": "The more specific concept.",
             "exclusiveMinimum": 0,
+            "maximum": 2147483647,
             "title": "Concept Id",
             "type": "integer"
           },
@@ -1148,7 +1147,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Quick resolver: ranked candidates from the first resolver tier that matches (exact, then\nfull-text, then embedding, then partial), so it can stop at a short or broad name. Use\nit for a fast lead; use concept_candidate_bundle for a broad candidate set. By default\nnon-standard matches are resolved to standard via Maps to (standardized_from shows the\nsource). classification_concept ('C') results are hierarchy nodes, not mapping targets.",
+      "description": "Quick resolver: ranked candidates from the first resolver tier that matches (exact, then\nfull-text, then embedding, then partial), so it can stop at a short or broad name. Use\nit for a fast lead; use concept_candidate_bundle for a broad candidate set. By default\nnon-standard matches are resolved to standard via Maps to (standardized_from shows the\nsource). classification_concept ('C') results are hierarchy nodes, not mapping targets.\n\nSupply question_concept_id to ground an answer within its question's list.\nCheck grounding_explanation.answer_status before using any answer candidate.",
       "inputSchema": {
         "properties": {
           "active_only": {
@@ -1172,7 +1171,7 @@
           },
           "include_embedding": {
             "default": true,
-            "description": "Allow the embedding tier.",
+            "description": "Use embeddings for search or to order answer candidates.",
             "title": "Include Embedding",
             "type": "boolean"
           },
@@ -1199,9 +1198,24 @@
             "title": "Parent Ids"
           },
           "query": {
-            "description": "The source term text.",
+            "description": "Source term, answer text, or answer code.",
             "title": "Query",
             "type": "string"
+          },
+          "question_concept_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Restrict answers to this question's active Has Answer list.",
+            "title": "Question Concept Id"
           },
           "standard_only": {
             "default": false,
@@ -2041,6 +2055,7 @@
           "concept_ids": {
             "items": {
               "exclusiveMinimum": 0,
+              "maximum": 2147483647,
               "type": "integer"
             },
             "maxItems": 200,
@@ -2114,6 +2129,7 @@
               },
               "concept_id": {
                 "exclusiveMinimum": 0,
+                "maximum": 2147483647,
                 "title": "Concept Id",
                 "type": "integer"
               },
@@ -2288,6 +2304,7 @@
               "input_concept_ids": {
                 "items": {
                   "exclusiveMinimum": 0,
+                  "maximum": 2147483647,
                   "type": "integer"
                 },
                 "maxItems": 200,

@@ -15,6 +15,7 @@ from omop_graph.reasoning.resolvers.resolvers import (
 )
 
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.services.answer_grounding import AnswerGrounding
 from groundworkers.services.graph import GraphService, GroundingPlan
 
 
@@ -32,10 +33,12 @@ class ConceptGroundingService:
         *,
         min_fulltext_overlap: float = 0.0,
         max_depth: int = 5,
+        answers: AnswerGrounding | None = None,
     ) -> None:
         self._graph = graph
         self._min_fulltext_overlap = min_fulltext_overlap
         self._max_depth = max_depth
+        self._answers = answers
 
     def ground(
         self,
@@ -48,65 +51,26 @@ class ConceptGroundingService:
         standard_only: bool = False,
         active_only: bool = False,
         include_embedding: bool = True,
+        question_concept_id: int | None = None,
     ) -> dict[str, Any]:
-        stripped = query.strip()
-        if not stripped:
-            raise ValueError("query must be a non-empty string")
-
-        # ConceptFilter rejects a non-positive limit in __post_init__, and the
-        # candidate cap passed to omop-graph is meaningless at zero. Validate here
-        # so a direct Python caller gets a Groundworkers error rather than a
-        # ValueError raised from inside another package's dataclass.
-        if limit <= 0:
-            raise GroundworkersError(
-                "INVALID_INPUT",
-                f"limit must be a positive integer, got {limit}",
-            )
-
-        canonical_domain = self._resolve_domain(domain)
-        search_constraint = self._build_search_constraint(
-            canonical_domain,
-            vocabulary_id,
-            standard_only=standard_only,
-            active_only=active_only,
+        query = _validate_grounding_query(query, limit)
+        filters = self._build_search_constraint(
+            domain, vocabulary_id, standard_only=standard_only, active_only=active_only
         )
-        if parent_ids is not None and not parent_ids:
-            raise GroundworkersError(
-                "QUERY_ERROR",
-                "parent_ids was provided but empty; omit it to run unconstrained grounding",
+        if question_concept_id is not None:
+            return self._answer_service(parent_ids).ground(
+                query,
+                question_concept_id,
+                filters or ConceptFilter(),
+                limit,
+                include_embedding,
             )
-
-        result = self._graph.ground_with_plan(
-            GroundingPlan(
-                query=stripped,
-                limit=limit,
-                constraints=GroundingConstraints(
-                    parent_ids=parent_ids,
-                    search_constraint=search_constraint,
-                    max_depth=self._max_depth,
-                ),
-                tiers=self._build_tier_plan(
-                    query=stripped,
-                    search_space_narrowed=bool(canonical_domain or vocabulary_id),
-                    include_embedding=include_embedding,
-                ),
-                min_fulltext_overlap=self._min_fulltext_overlap,
-            )
+        plan = self._grounding_plan(
+            query, limit, filters, parent_ids, include_embedding
         )
-        return {
-            "results": result["results"],
-            "grounding_explanation": {
-                "matched_tier": result["matched_tier"],
-                "used_embedding": result["used_embedding"],
-                "effective_parent_ids": list(parent_ids) if parent_ids is not None else [],
-                "parent_ids_source": "explicit" if parent_ids is not None else "none",
-                "standard_only": standard_only,
-                "active_only": active_only,
-                "embedding_tier_detail": self._embedding_tier_detail(
-                    result, include_embedding=include_embedding
-                ),
-            },
-        }
+        return self._grounding_response(
+            self._graph.ground_with_plan(plan), plan, include_embedding
+        )
 
     async def async_ground(
         self,
@@ -119,60 +83,86 @@ class ConceptGroundingService:
         standard_only: bool = False,
         active_only: bool = False,
         include_embedding: bool = True,
+        question_concept_id: int | None = None,
     ) -> dict[str, Any]:
         """MCP-facing grounding with native async embedding resolution."""
+        query = _validate_grounding_query(query, limit)
+        filters = self._build_search_constraint(
+            domain, vocabulary_id, standard_only=standard_only, active_only=active_only
+        )
+        if question_concept_id is not None:
+            return await self._answer_service(parent_ids).async_ground(
+                query,
+                question_concept_id,
+                filters or ConceptFilter(),
+                limit,
+                include_embedding,
+            )
+        plan = self._grounding_plan(
+            query, limit, filters, parent_ids, include_embedding
+        )
+        return self._grounding_response(
+            await self._graph.async_ground_with_plan(plan), plan, include_embedding
+        )
 
-        stripped = query.strip()
-        if not stripped:
-            raise ValueError("query must be a non-empty string")
-        if limit <= 0:
-            raise GroundworkersError(
-                "INVALID_INPUT",
-                f"limit must be a positive integer, got {limit}",
-            )
-        canonical_domain = self._resolve_domain(domain)
-        search_constraint = self._build_search_constraint(
-            canonical_domain,
-            vocabulary_id,
-            standard_only=standard_only,
-            active_only=active_only,
-        )
-        if parent_ids is not None and not parent_ids:
-            raise GroundworkersError(
-                "QUERY_ERROR",
-                "parent_ids was provided but empty; omit it to run unconstrained grounding",
-            )
-        result = await self._graph.async_ground_with_plan(
-            GroundingPlan(
-                query=stripped,
-                limit=limit,
-                constraints=GroundingConstraints(
-                    parent_ids=parent_ids,
-                    search_constraint=search_constraint,
-                    max_depth=self._max_depth,
+    def _grounding_plan(
+        self,
+        query: str,
+        limit: int,
+        filters: ConceptFilter | None,
+        parent_ids: tuple[int, ...] | None,
+        include_embedding: bool,
+    ) -> GroundingPlan:
+        return GroundingPlan(
+            query=query,
+            limit=limit,
+            constraints=GroundingConstraints(
+                parent_ids=parent_ids or None,
+                search_constraint=filters,
+                max_depth=self._max_depth,
+            ),
+            tiers=self._build_tier_plan(
+                query=query,
+                search_space_narrowed=bool(
+                    filters and (filters.domains or filters.vocabularies)
                 ),
-                tiers=self._build_tier_plan(
-                    query=stripped,
-                    search_space_narrowed=bool(canonical_domain or vocabulary_id),
-                    include_embedding=include_embedding,
-                ),
-                min_fulltext_overlap=self._min_fulltext_overlap,
-            )
+                include_embedding=include_embedding,
+            ),
+            min_fulltext_overlap=self._min_fulltext_overlap,
         )
+
+    def _grounding_response(
+        self, result: dict[str, Any], plan: GroundingPlan, include_embedding: bool
+    ) -> dict[str, Any]:
+        parent_ids = plan.constraints.parent_ids
+        filters = plan.constraints.search_constraint
         return {
             "results": result["results"],
             "grounding_explanation": {
                 "matched_tier": result["matched_tier"],
                 "used_embedding": result["used_embedding"],
-                "effective_parent_ids": list(parent_ids) if parent_ids is not None else [],
+                "effective_parent_ids": list(parent_ids)
+                if parent_ids is not None
+                else [],
                 "parent_ids_source": "explicit" if parent_ids is not None else "none",
-                "standard_only": standard_only,
-                "active_only": active_only,
+                "standard_only": bool(filters and filters.require_standard),
+                "active_only": bool(filters and filters.require_active),
                 "embedding_tier_detail": self._embedding_tier_detail(
                     result, include_embedding=include_embedding
                 ),
             },
         }
+
+    def _answer_service(self, parent_ids: tuple[int, ...] | None) -> AnswerGrounding:
+        if parent_ids:
+            raise GroundworkersError(
+                "INVALID_INPUT", "Choose either question_concept_id or parent_ids."
+            )
+        if self._answers is None:
+            raise GroundworkersError(
+                "BACKEND_UNAVAIL", "The vocabulary is not configured."
+            )
+        return self._answers
 
     def _embedding_tier_detail(
         self, result: dict[str, Any], *, include_embedding: bool
@@ -234,6 +224,7 @@ class ConceptGroundingService:
         Returns ``None`` when no dimension is constrained, so an unconstrained
         request still passes no filter at all to omop-graph.
         """
+        domain = self._resolve_domain(domain)
         if not domain and not vocabulary_id and not standard_only and not active_only:
             return None
         return ConceptFilter(
@@ -266,3 +257,14 @@ class ConceptGroundingService:
         if search_space_narrowed and len(query) <= max_partial_query_len:
             tiers.append((PartialLabelResolver(), PartialSynonymResolver()))
         return tuple(tiers)
+
+
+def _validate_grounding_query(query: str, limit: int) -> str:
+    stripped = query.strip()
+    if not stripped:
+        raise ValueError("query must be a non-empty string")
+    if limit <= 0:
+        raise GroundworkersError(
+            "INVALID_INPUT", f"limit must be a positive integer, got {limit}"
+        )
+    return stripped

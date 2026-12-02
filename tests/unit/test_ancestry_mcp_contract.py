@@ -10,6 +10,7 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from sqlalchemy.exc import OperationalError
 
 from groundworkers.adapters.omop_graph import OmopGraphAdapter
+from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.graph import GraphService
@@ -98,6 +99,7 @@ def test_native_discovery_advertises_bounds_typed_envelope_and_annotations(stack
             assert props["concept_ids"]["minItems"] == 2
             assert props["concept_ids"]["maxItems"] == 200
             assert props["concept_ids"]["items"]["exclusiveMinimum"] == 0
+            assert props["concept_ids"]["items"]["maximum"] == MAX_OMOP_CONCEPT_ID
             assert props["max_depth"]["minimum"] == 0
             assert props["max_depth"]["maximum"] == 20
             assert props["limit"]["maximum"] == 50

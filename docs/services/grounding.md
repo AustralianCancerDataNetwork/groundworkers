@@ -44,7 +44,11 @@ Resolver tiers are tried in this order:
 3. embedding retrieval, when an embedding client is wired into `OmopGraphAdapter`
 4. partial label and synonym matches, when the search space is already constrained enough to keep them practical
 
-When `parent_ids` is omitted, the search runs without an ancestry constraint. Domain and vocabulary constraints still apply, so parentless grounding can still be bounded to a clinical domain or vocabulary. When `parent_ids` is provided, results must be descendants of at least one listed concept.
+Omit `parent_ids` or pass an empty sequence to ground without an ancestry constraint. Domain and vocabulary constraints still apply. With a non-empty `parent_ids`, results must be descendants of at least one listed concept.
+
+### Ground a coded answer
+
+Pass `question_concept_id` to `ground()` or `async_ground()` with the answer as the query. The service checks the question's vocabulary answer list and returns the listed concepts with their own vocabulary flags. Use `grounding_explanation.answer_status` to distinguish a match from candidates returned for review. See [Ground an answer](../tools/search.md#ground-an-answer) for the statuses and lookup rules.
 
 ## Relationship to transports
 

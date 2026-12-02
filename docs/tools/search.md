@@ -4,6 +4,29 @@ These tools expose lexical concept search with its retrieval signals. They are b
 
 Unlike `concept_ground`, which runs a tiered pipeline and stops at the first tier with results, these tools let the client choose a strategy, inspect its signals, and handle non-standard candidates explicitly.
 
+## Ground an answer
+
+In a structured instrument, the question and answer carry meaning together. “No” means something different in a question about pain than in a question about medication use. When the vocabulary defines an answer list for a question, grounding uses that list to find the OMOP concept for the recorded response. Use it for questionnaire choices, categorical test results such as “non-reactive”, and vocabulary answer codes such as `LA15256-3`.
+
+Call `concept_ground` with the answer text or vocabulary code in `query` and the question's OMOP concept ID in `question_concept_id`. Eligible answers come from the question's active outbound `Has Answer` relationships. Use an empty `parent_ids` list or omit it when supplying a question. The `domain`, `vocabulary_id`, `standard_only`, and `active_only` filters still apply to the listed answers.
+
+```json
+{
+  "query": "non-reactive",
+  "question_concept_id": 586515
+}
+```
+
+Check `grounding_explanation.answer_status` before using a result. The `eligible_answer_count` field counts all list members that pass the filters, including those outside the returned results.
+
+| Status | What it means |
+| --- | --- |
+| `ok` | One answer matched by exact code, exact name, exact synonym, or normalised name or synonym. See `match_step` for the step that matched. |
+| `ambiguous` | Multiple answers tied at the best matching step. The results are suggestions for review. |
+| `no_match` | See `reason`. `unknown_question` and `no_answer_list` return no candidates. `no_matching_answer` returns eligible list members for review, up to `limit`. Results are empty when the filters leave no eligible answers. |
+
+Embeddings can order tied answers or eligible members returned for review. They do not change `answer_status` or add candidates from outside the list. Without usable embeddings, review candidates appear in concept ID order, with no ranking implied. A failed vocabulary lookup returns a query error.
+
 ---
 
 ## `concept_search_exact`

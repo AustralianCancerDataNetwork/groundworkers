@@ -41,6 +41,39 @@ def _isolated_env_file(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(_env, "_rejected", None)
 
 
+@pytest.fixture
+def vocabulary_cdm():
+    """Provide an isolated DuckDB with a routed vocabulary schema."""
+    from oa_configurator import Role
+    from sqlalchemy import create_engine
+
+    from groundworkers.adapters.cdm import CDMAdapter
+
+    engine = create_engine("duckdb:///:memory:").execution_options(
+        schema_translate_map={Role.VOCAB.value: "terms"}
+    )
+    adapter = CDMAdapter(engine)
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql("create schema terms")
+            connection.exec_driver_sql(
+                """create table terms.concept (
+                    concept_id integer, concept_name varchar, concept_code varchar,
+                    vocabulary_id varchar, domain_id varchar, concept_class_id varchar,
+                    standard_concept varchar, invalid_reason varchar
+                )"""
+            )
+            connection.exec_driver_sql(
+                """create table terms.concept_relationship (
+                    concept_id_1 integer, concept_id_2 integer, relationship_id varchar,
+                    invalid_reason varchar
+                )"""
+            )
+        yield adapter
+    finally:
+        adapter.close()
+
+
 def _missing_required_tests(expected: set[str], selected: set[str]) -> list[str]:
     return sorted(expected - selected)
 

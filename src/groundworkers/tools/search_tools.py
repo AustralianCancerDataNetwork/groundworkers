@@ -4,6 +4,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.vocab import (
@@ -142,7 +143,7 @@ def register_search_tools(
                 "code": "INVALID_INPUT",
                 "message": "concept_ids must contain at most 100 entries",
             }
-        if any(cid <= 0 for cid in concept_ids):
+        if any(not 1 <= cid <= MAX_OMOP_CONCEPT_ID for cid in concept_ids):
             return {
                 "error": True,
                 "code": "INVALID_INPUT",

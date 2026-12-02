@@ -18,7 +18,11 @@ from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.base.sql import normalization_expression
-from groundworkers.services.vocab import VocabService, normalize_text_for_matching
+from groundworkers.services.vocab import (
+    VocabService,
+    normalize_label_for_matching,
+    normalize_text_for_matching,
+)
 from groundworkers.tools.search_tools import register_search_tools
 from tests.support.omop import route_sqlite_omop_roles
 
@@ -355,6 +359,23 @@ def test_explicit_unindexed_scan_skips_postgres_statement_timeout(
     assert results == []
     assert len(statements) == 1
     assert "SET LOCAL statement_timeout" not in str(statements[0])
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        (" Unknown! ", "unknown"),
+        ("Other", "other"),
+        (" NON-reactive. ", "nonreactive"),
+        ("Trial\u2011ready", "trialready"),
+        ("NOT  DETECTED.", "not detected"),
+        ("-1.25", "-1.25"),
+        ("+2.00", "+2.00"),
+        (">=7", ">=7"),
+    ],
+)
+def test_normalize_vocabulary_label_for_matching(label, expected):
+    assert normalize_label_for_matching(label) == expected
 
 
 def test_unknown_normalization_profile_is_rejected_by_python_and_sql() -> None:

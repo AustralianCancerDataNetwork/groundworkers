@@ -1,5 +1,4 @@
 import pytest
-from oa_configurator import Role
 from sqlalchemy import create_engine
 
 from groundworkers.adapters.cdm import CDMAdapter
@@ -10,27 +9,15 @@ from groundworkers.services.vocab import VocabService, VocabularyConceptFacts
 
 
 @pytest.fixture
-def vocabulary():
-    engine = create_engine("duckdb:///:memory:").execution_options(
-        schema_translate_map={Role.VOCAB.value: "terms"}
-    )
+def vocabulary(vocabulary_cdm):
     statements = (
-        "create schema terms",
-        """create table terms.concept (
-            concept_id integer, domain_id varchar, standard_concept varchar,
-            invalid_reason varchar
-        )""",
-        """insert into terms.concept values
+        """insert into terms.concept (concept_id, domain_id, standard_concept, invalid_reason) values
             (1, 'Observation', 'S', NULL), (2, 'Observation', NULL, ''),
             (3, 'Condition', 'S', 'D')""",
         """create table terms.concept_ancestor (
             ancestor_concept_id integer, descendant_concept_id integer
         )""",
         "insert into terms.concept_ancestor values (1, 1), (1, 2)",
-        """create table terms.concept_relationship (
-            concept_id_1 integer, concept_id_2 integer, relationship_id varchar,
-            invalid_reason varchar
-        )""",
         """insert into terms.concept_relationship values
             (1, 2, 'Has Answer', NULL), (1, 4, 'Has Answer', ''),
             (1, 3, 'Has Answer', 'D'), (1, 6, 'Maps to', NULL)""",
@@ -44,14 +31,11 @@ def vocabulary():
         "create table terms.domain (domain_id varchar, domain_concept_id integer)",
         "insert into terms.domain values ('Condition', 19)",
     )
-    with engine.begin() as connection:
+    cdm = vocabulary_cdm
+    with cdm.engine.begin() as connection:
         for statement in statements:
             connection.exec_driver_sql(statement)
-    cdm = CDMAdapter(engine)
-    try:
-        yield VocabService(cdm), GraphService(OmopGraphAdapter(cdm.session_factory))
-    finally:
-        cdm.close()
+    return VocabService(cdm), GraphService(OmopGraphAdapter(cdm.session_factory))
 
 
 def test_concept_facts_keep_active_and_standard_independent(vocabulary):
