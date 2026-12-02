@@ -24,6 +24,18 @@ class DescendantRow(TypedDict):
     min_levels_of_separation: int
 
 
+def q_has_ancestor(concept_id: int, ancestor_id: int) -> Select:
+    """Select a single stored ancestor pair, including self if stored."""
+    return select(
+        select(Concept_Ancestor.ancestor_concept_id)
+        .where(
+            Concept_Ancestor.descendant_concept_id == concept_id,
+            Concept_Ancestor.ancestor_concept_id == ancestor_id,
+        )
+        .exists()
+    )
+
+
 def q_ancestor_rows(
     descendant_ids: Sequence[int],
     *,

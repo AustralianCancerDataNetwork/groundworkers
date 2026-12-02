@@ -4,6 +4,7 @@ import logging
 import re
 import threading
 import time
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -13,11 +14,15 @@ from omop_alchemy.cdm.model.vocabulary import (
     Concept_Ancestor,
     Concept_Relationship,
     Concept_Synonym,
+    Domain,
+    Relationship,
 )
 from omop_alchemy.cdm.query import ConceptFilter
+from sqlalchemy import Row, Select, func, select
 from sqlalchemy import column as sa_col
-from sqlalchemy import func, select
 from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import aliased
 
 from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.base.concept_payload import serialise_concept_view
@@ -30,6 +35,17 @@ from groundworkers.base.sql import (
 
 logger = logging.getLogger(__name__)
 NORMALIZED_SEARCH_TIMEOUT_MS = 15_000
+
+
+@dataclass(frozen=True)
+class VocabularyConceptFacts:
+    """Facts about a concept as it appears in the configured vocabulary."""
+
+    domain_id: str
+    is_active: bool
+    is_standard: bool
+
+
 _NORMALIZED_INDEX_CACHE: dict[tuple[object, str, str], tuple[bool, float]] = {}
 _NORMALIZED_INDEX_CACHE_LOCK = threading.Lock()
 _NORMALIZED_INDEX_NEGATIVE_TTL = 60.0
@@ -130,6 +146,66 @@ class VocabService:
         self._domain_names = DomainNameResolver(cdm.vocab_engine)
         self._fts_name_sidecar: bool | None = None
         self._fts_synonym_sidecar: bool | None = None
+
+    def concept_facts(
+        self, concept_ids: Collection[int]
+    ) -> dict[int, VocabularyConceptFacts]:
+        """Read domain and validity flags for specific IDs. Missing IDs are omitted."""
+        if not concept_ids:
+            return {}
+        rows = self._read_vocabulary(
+            select(
+                Concept.concept_id,
+                Concept.domain_id,
+                Concept.is_valid_expr(),
+                Concept.is_standard_expr(),
+            ).where(Concept.concept_id.in_(tuple(concept_ids)))
+        )
+        return {
+            concept_id: VocabularyConceptFacts(domain_id, active, standard)
+            for concept_id, domain_id, active, standard in rows
+        }
+
+    def reverse_relationship_concept_id(self, concept_id: int) -> int | None:
+        """Look up the reverse vocabulary relationship by its concept ID."""
+        reverse = aliased(Relationship)
+        rows = self._read_vocabulary(
+            select(reverse.relationship_concept_id)
+            .select_from(Relationship)
+            .join(
+                reverse, Relationship.reverse_relationship_id == reverse.relationship_id
+            )
+            .where(Relationship.relationship_concept_id == concept_id)
+            .limit(1)
+        )
+        return rows[0][0] if rows else None
+
+    def domain_concept_id(self, domain_id: str) -> int | None:
+        """Look up the concept ID of a vocabulary domain."""
+        rows = self._read_vocabulary(
+            select(Domain.domain_concept_id).where(Domain.domain_id == domain_id)
+        )
+        return rows[0][0] if rows else None
+
+    def answer_concept_ids(self, question_concept_id: int) -> frozenset[int]:
+        """Read all targets of active outbound Has Answer relationships."""
+        rows = self._read_vocabulary(
+            select(Concept_Relationship.concept_id_2).where(
+                Concept_Relationship.concept_id_1 == question_concept_id,
+                Concept_Relationship.relationship_id == "Has Answer",
+                Concept_Relationship.is_valid_expr(),
+            )
+        )
+        return frozenset(target for (target,) in rows)
+
+    def _read_vocabulary(self, statement: Select[Any]) -> Sequence[Row[Any]]:
+        try:
+            with self._cdm.session() as session:
+                return session.execute(statement).all()
+        except SQLAlchemyError as exc:
+            raise GroundworkersError(
+                "QUERY_ERROR", f"Vocabulary lookup failed with {type(exc).__name__}."
+            ) from exc
 
     # ------------------------------------------------------------------
     # FTS sidecar detection
