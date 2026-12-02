@@ -29,6 +29,8 @@ from oa_configurator import (  # type: ignore[import-untyped]
 )
 from sqlalchemy.engine import Engine
 
+from groundworkers.services.knowledge import KnowledgePackReader
+
 if TYPE_CHECKING:
     from groundskeeping.configurator import (
         ConfigMutationService,
@@ -342,6 +344,7 @@ class PluginContext:
     mapping_context: MappingContext | None = None
     cdm_session_factory: Callable[[], Any] | None = None
     cdm_vocab_engine: Engine | None = None
+    knowledge_packs: KnowledgePackReader | None = None
 
 
 class GroundworkersPlugin(Protocol):

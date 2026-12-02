@@ -18,7 +18,7 @@ The MCP surface is organized by the job a caller is trying to do. Core vocabular
 | Prepare noisy clinical text | Text tools | Normalized, decomposed, cleaned, or disambiguated search phrases |
 | Classify structured fields | `domain_classify` | Best-effort OMOP domain hints for later retrieval |
 | Analyze a source artifact before ingest | Source planning tools | Neutral tables, column roles, route decisions, warnings, and provenance |
-| Find reusable operational guidance | Knowledge tools | Applicable knowledge-pack manifests and pack content |
+| Find the conventions that apply to a mapping job | [Knowledge tools](knowledge.md) | General mapping guidance and configured instrument or deployment conventions |
 | Check what this deployment can do | System tools and `--describe` | Backend availability, vocabulary catalogue, and registered MCP surfaces |
 
 ## Tool groups

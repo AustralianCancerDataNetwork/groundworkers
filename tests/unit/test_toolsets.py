@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 from mcp.server.fastmcp import FastMCP
 
+from groundworkers.app import Services
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import build_app_config_from_stack
 from groundworkers.server import create_server
@@ -220,15 +221,7 @@ def test_create_server_applies_plugin_defaults_and_explicit_tags_after_failure()
         SimpleNamespace(name="custom", register=register_custom),
     )
     app = SimpleNamespace(
-        services=SimpleNamespace(
-            graph=None,
-            vocab=None,
-            mapping=None,
-            grounding=None,
-            text=None,
-            domain=None,
-            source_planning=None,
-        ),
+        services=Services(),
         adapters=SimpleNamespace(
             omop_graph=None,
             omop_emb=None,

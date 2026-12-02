@@ -299,29 +299,46 @@ When enabled and a chat model is configured, assisted source planning can use th
 
 ### Knowledge packs (`knowledge_*`)
 
-| Field | Type | Default |
-|---|---|---|
-| `knowledge_packs_root` | `str \| null` | `null` |
-
-`groundworkers` includes bundled baseline knowledge packs as part of the package. Set `knowledge_packs_root` when you want to add site-specific or localisation packs on top of that baseline.
-
-Point `knowledge_packs_root` directly to the directory containing the layer directories:
+Add a pack directory when your team needs conventions for its instruments or deployment
+alongside the general guidance bundled with Groundworkers. A *root* is the directory that
+contains the layer directories. You can start with a shared directory and put your deployment's
+overrides in a second one.
 
 ```toml
 [tools.groundworkers]
-knowledge_packs_root = "./my-knowledge/packs"
+knowledge_packs_roots = ["./shared/packs", "./local/packs"]
 ```
 
 ```text
-my-knowledge/
-  packs/                 # knowledge_packs_root points here
+shared/
+  packs/
     localisation/
-      nacc-uds-v4/
+      example-conventions/
         manifest.yaml
         guidance.md
 ```
 
-Relative paths resolve against the TOML file's directory; `~` is expanded. A configured pack with the same `layer` and `name` replaces the bundled copy. Other bundled packs remain available. These knowledge packs are separate from prompt workflows supplied by plugins; see [Working with prompts](prompt-handling.md).
+Paths start at the directory containing the stack TOML when written relative to it. `~` expands
+to the user's home directory. Repeated directories are used once.
+
+When a pack appears in several roots, their order decides which copy you use. Groundworkers
+starts with the bundled packs, then reads `knowledge_packs_root` if set, followed by `knowledge_packs_roots` in
+the order shown. If both configured directories in this example contain the same `localisation`
+pack name, the copy in `./local/packs` supplies the entire pack, including which files are
+present. Check `origin` in `knowledge_catalogue` to see which copy the server is using.
+
+If a pack disappears after you add an override, check the server log. A malformed manifest or
+conflicting definitions in one root remove that layer and name from the catalogue, including an
+earlier copy. Groundworkers uses the directory names when the manifest does not provide a valid
+layer or name. The log identifies the failing and any shadowed locations. A valid definition in
+a higher-priority root can restore the pack.
+
+| Field | Type | Default |
+|---|---|---|
+| `knowledge_packs_root` | `str \| null` | `null` |
+| `knowledge_packs_roots` | `list[str]` | `[]` |
+
+To find and read the packs available to a job, see [Work with knowledge packs](../tools/knowledge.md).
 
 ## What becomes available at runtime
 

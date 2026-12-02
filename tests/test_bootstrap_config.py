@@ -43,6 +43,7 @@ def test_groundworkers_config_reads_plain_package_mapping() -> None:
             "grounding_min_fulltext_overlap": 0.25,
             "source_planning_llm_assisted_enabled": False,
             "knowledge_packs_root": "knowledge/packs",
+            "knowledge_packs_roots": ["network-packs", "local-packs"],
         }
     )
 
@@ -57,6 +58,7 @@ def test_groundworkers_config_reads_plain_package_mapping() -> None:
     assert config.grounding_min_fulltext_overlap == 0.25
     assert config.source_planning_llm_assisted_enabled is False
     assert config.knowledge_packs_root == "knowledge/packs"
+    assert config.knowledge_packs_roots == ["network-packs", "local-packs"]
 
 
 def test_config_loading_contract_relied_on_by_bootstrap(
@@ -163,7 +165,27 @@ def test_build_app_config_resolves_relative_packs_root(tmp_path: Path) -> None:
 
     config = build_app_config_from_stack(load_stack_config(config_path))
 
-    assert config.knowledge_root == (tmp_path / "relative-packs").resolve()
+    assert config.knowledge_roots == ((tmp_path / "relative-packs").resolve(),)
+
+
+def test_build_app_config_orders_and_deduplicates_pack_roots(tmp_path: Path) -> None:
+    config_path = tmp_path / "stack.toml"
+    stack = build_cdm_stack(
+        groundworkers={
+            "knowledge_packs_root": "base",
+            "knowledge_packs_roots": ["./base", "network", "~/local"],
+        }
+    )
+    stack.tools["groundworkers"] = GroundworkersConfig.validate_candidate(stack).to_extra_dict()
+    save_stack_config(stack, config_path)
+
+    config = build_app_config(config_path=config_path)
+
+    assert config.knowledge_roots == (
+        tmp_path / "base",
+        tmp_path / "network",
+        Path("~/local").expanduser().resolve(),
+    )
 
 
 def test_cdm_only_runtime_resolves_without_embedding_configuration() -> None:

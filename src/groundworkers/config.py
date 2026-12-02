@@ -166,6 +166,13 @@ class GroundworkersConfig(PackageConfigBase):
             "installed package."
         ),
     )
+    knowledge_packs_roots: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Ordered directories of knowledge packs, loaded after bundled packs "
+            "and knowledge_packs_root. Relative paths resolve from the stack config."
+        ),
+    )
 
     @field_validator("rest_base_path")
     @classmethod
@@ -198,7 +205,7 @@ class AppConfig:
     embedding_model: ResolvedModel | None
     llm_model: ResolvedModel | None
     vector_store: ResolvedVectorStore | None
-    knowledge_root: Path | None
+    knowledge_roots: tuple[Path, ...] = ()
 
     def describe(self) -> dict[str, Any]:
         """Return an operator-safe description without credentials or raw URLs."""
@@ -230,9 +237,7 @@ class AppConfig:
             },
             "groundworkers": {
                 **self.groundworkers.model_dump(),
-                "knowledge_resolved_root": str(self.knowledge_root)
-                if self.knowledge_root is not None
-                else None,
+                "knowledge_resolved_roots": [str(root) for root in self.knowledge_roots],
             },
             "database": {
                 "name": database.name,

@@ -1,9 +1,11 @@
 from pathlib import Path
 
+import pytest
+
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.knowledge.catalogue import KnowledgeCatalogue
 from groundworkers.services.knowledge.models import PackApplicability
-from groundworkers.tools.knowledge_tools import _PACKS_ROOT, register_knowledge_tools
+from groundworkers.tools.knowledge_tools import register_knowledge_tools
 
 
 def _write_pack(
@@ -134,7 +136,7 @@ def test_get_pack_serves_guidance_text_and_parsed_rules(tmp_path):
 
 
 def test_measurement_pack_applies_only_to_measurement_domain():
-    catalogue = KnowledgeCatalogue(_PACKS_ROOT)
+    catalogue = KnowledgeCatalogue.with_bundled()
 
     measurement_names = {
         manifest.name for manifest in catalogue.query(domains=["Measurement"])
@@ -151,7 +153,7 @@ def test_measurement_pack_applies_only_to_measurement_domain():
 
 
 def test_measurement_granularity_pack_loads_rules_without_vocabulary_ranking():
-    catalogue = KnowledgeCatalogue(_PACKS_ROOT)
+    catalogue = KnowledgeCatalogue.with_bundled()
 
     content = catalogue.get_pack("measurement-concept-granularity")
 
@@ -170,7 +172,7 @@ def test_measurement_granularity_pack_loads_rules_without_vocabulary_ranking():
 
 
 def test_measurement_pack_references_and_license_resolve():
-    catalogue = KnowledgeCatalogue(_PACKS_ROOT)
+    catalogue = KnowledgeCatalogue.with_bundled()
 
     content = catalogue.get_pack("measurement-concept-granularity")
     assert content is not None
@@ -206,7 +208,7 @@ def test_get_pack_unknown_returns_none(tmp_path):
 def test_knowledge_pack_tool_returns_content(tmp_path):
     _build_packs(tmp_path)
     server = GroundworkersMCPServer("test")
-    assert register_knowledge_tools(server, packs_root=tmp_path) is True
+    assert register_knowledge_tools(server, KnowledgeCatalogue.with_bundled([tmp_path])) is True
 
     result = server.call("knowledge_pack", "standard-concept-preference")
 
@@ -222,7 +224,7 @@ def test_knowledge_pack_tool_returns_content(tmp_path):
 def test_knowledge_catalogue_tool_rejects_unknown_layer(tmp_path):
     _build_packs(tmp_path)
     server = GroundworkersMCPServer("test")
-    register_knowledge_tools(server, packs_root=tmp_path)
+    register_knowledge_tools(server, KnowledgeCatalogue.with_bundled([tmp_path]))
 
     result = server.call("knowledge_catalogue", layer="unknown")
 
@@ -236,7 +238,7 @@ def test_knowledge_catalogue_tool_rejects_unknown_layer(tmp_path):
 def test_knowledge_pack_tool_not_found(tmp_path):
     _build_packs(tmp_path)
     server = GroundworkersMCPServer("test")
-    register_knowledge_tools(server, packs_root=tmp_path)
+    register_knowledge_tools(server, KnowledgeCatalogue.with_bundled([tmp_path]))
 
     result = server.call("knowledge_pack", "nope")
 
@@ -244,18 +246,12 @@ def test_knowledge_pack_tool_not_found(tmp_path):
     assert result["code"] == "NOT_FOUND"
 
 
-def test_register_knowledge_tools_missing_configured_root_keeps_bundled_baseline(
-    tmp_path,
-):
+@pytest.mark.parametrize("has_missing_root", [False, True])
+def test_register_knowledge_tools_uses_default_baseline_root(tmp_path, has_missing_root):
     server = GroundworkersMCPServer("test")
-    assert register_knowledge_tools(server, packs_root=tmp_path / "missing") is True
-    assert "knowledge_pack" in server.list_tools()
+    roots = [tmp_path / "missing"] if has_missing_root else []
 
-
-def test_register_knowledge_tools_uses_default_baseline_root():
-    server = GroundworkersMCPServer("test")
-
-    assert register_knowledge_tools(server) is True
+    assert register_knowledge_tools(server, KnowledgeCatalogue.with_bundled(roots)) is True
     assert "knowledge_pack" in server.list_tools()
     assert "knowledge://catalogue" in server.list_resources()
 
@@ -273,7 +269,7 @@ def test_register_knowledge_tools_keeps_bundled_baseline_when_configured_root_is
     )
     server = GroundworkersMCPServer("test")
 
-    assert register_knowledge_tools(server, packs_root=tmp_path) is True
+    assert register_knowledge_tools(server, KnowledgeCatalogue.with_bundled([tmp_path])) is True
 
     result = server.call("knowledge_catalogue")
     names = {pack["name"] for pack in result["packs"]}

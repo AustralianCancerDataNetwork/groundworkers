@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+from groundworkers.app import Services
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import build_app_config_from_stack
 from groundworkers.server import create_server, main
@@ -164,15 +165,7 @@ def test_instructions_are_selected_after_plugin_tool_registration():
 
     plugin = SimpleNamespace(name="late-tools", register=register)
     app = SimpleNamespace(
-        services=SimpleNamespace(
-            graph=Mock(),
-            vocab=None,
-            mapping=None,
-            grounding=None,
-            text=None,
-            domain=None,
-            source_planning=None,
-        ),
+        services=Services(graph=Mock()),
         adapters=SimpleNamespace(
             omop_graph=None,
             omop_emb=None,

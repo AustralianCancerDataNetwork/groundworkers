@@ -61,12 +61,10 @@ def build_app_config_from_stack(stack: StackConfig) -> AppConfig:
     if vector_store is not None:
         validate_duckdb_embedding_file(vector_store, cdm=cdm_database)
 
-    knowledge_root = None
-    if groundworkers.knowledge_packs_root is not None:
-        knowledge_root = _resolve_path(
-            groundworkers.knowledge_packs_root,
-            stack.loaded_path,
-        )
+    knowledge_paths = (groundworkers.knowledge_packs_root, *groundworkers.knowledge_packs_roots)
+    knowledge_roots = tuple(dict.fromkeys(
+        _resolve_path(path, stack.loaded_path) for path in knowledge_paths if path is not None
+    ))
 
     try:
         cdm_engine, cdm_vocab_engine = create_runtime_cdm_engines(cdm_database)
@@ -103,7 +101,7 @@ def build_app_config_from_stack(stack: StackConfig) -> AppConfig:
         embedding_model=embedding_model,
         llm_model=llm_model,
         vector_store=vector_store,
-        knowledge_root=knowledge_root,
+        knowledge_roots=knowledge_roots,
     )
 
 

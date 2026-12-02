@@ -1,14 +1,13 @@
 name: criteria-gate-yesno
 layer: core
-version: "1.0"
+version: "2.0"
 shareability: public
 scope_summary: >
-  Yes/No fields phrased as "meets criteria for X" are a gate on asserting a
-  concept, not an ordinary categorical observation: Yes emits one record for
-  the concept (CONDITION_OCCURRENCE or OBSERVATION per its domain), No emits
-  nothing. Check for an explicit negative-finding concept before defaulting
-  to suppression. Does not apply to ordinary Yes/No items where both
-  directions are independently informative.
+  Look for labels phrased "meets criteria for …" and use the source's declared
+  answer codes. A confirming answer supports the underlying concept. For a
+  non-confirming answer, first check for a distinct standard negative-finding
+  concept. Otherwise emit no record. Never emit a generic No value_as_concept_id
+  row. Ordinary Yes/No items are outside this pattern.
 
 mechanisms:
   - context-inject

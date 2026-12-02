@@ -1,112 +1,90 @@
-"""MCP tools for the knowledge layer catalogue.
-
-The knowledge_catalogue tool can be called at any workflow phase — source
-planning, grounding, convention checking, review — to discover which
-knowledge packs apply to a given job context. It is not coupled to
-source_plan and intentionally lives as a standalone lookup.
-"""
+"""Expose the knowledge pack catalogue and selected pack content over MCP."""
 
 from __future__ import annotations
 
+import json
 import logging
-from pathlib import Path
+from dataclasses import asdict
 from typing import Annotated, Any
 
 from pydantic import Field
 
+from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
-from groundworkers.services.knowledge.catalogue import KnowledgeCatalogue
-from groundworkers.services.knowledge.models import KnowledgeLayer, PackManifest
+from groundworkers.services.knowledge import (
+    KnowledgeCatalogue,
+    PackManifest,
+    PackSlotError,
+    PackSlots,
+)
+from groundworkers.services.knowledge.models import KNOWLEDGE_LAYERS, KnowledgeLayer
 from groundworkers.toolsets import Toolset
 
 logger = logging.getLogger(__name__)
 
-# The bundled baseline packs are part of the package tree. Site-specific or
-# localisation packs are added via configured roots on top of this baseline.
-_PACKS_ROOT: Path = Path(__file__).resolve().parent.parent / "knowledge" / "packs"
-
 _KNOWN_PACK_FILES = ("manifest.yaml", "rules.yaml", "guidance.md", "examples.yaml")
-_KNOWN_LAYERS: tuple[KnowledgeLayer, ...] = (
-    "core",
-    "specialisation",
-    "source",
-    "localisation",
-)
 
 
-def _manifest_payload(m: PackManifest) -> dict[str, Any]:
-    """Project a manifest to the JSON-safe dict shared by the catalogue index,
-    the catalogue query tool, and the pack-content tool."""
+def _manifest_payload(manifest: PackManifest) -> dict[str, Any]:
     return {
-        "name": m.name,
-        "layer": m.layer,
-        "version": m.version,
-        "shareability": m.shareability,
-        "scope_summary": m.scope_summary,
-        "mechanisms": m.mechanisms,
-        "applicability": {
-            "always": m.applicability.always,
-            "source_system": m.applicability.source_system,
-            "section_name_patterns": m.applicability.section_name_patterns,
-            "domains": m.applicability.domains,
-        },
-        "see_also": m.see_also,
-        "files_present": [f for f in _KNOWN_PACK_FILES if m.has_file(f)],
+        "name": manifest.name,
+        "layer": manifest.layer,
+        "version": manifest.version,
+        "shareability": manifest.shareability,
+        "scope_summary": manifest.scope_summary,
+        "mechanisms": manifest.mechanisms,
+        "applicability": asdict(manifest.applicability),
+        "see_also": manifest.see_also,
+        "files_present": [
+            file for file in _KNOWN_PACK_FILES if manifest.has_file(file)
+        ],
+        "origin": asdict(manifest.origin) if manifest.origin is not None else None,
+        "declared_slots": sorted(manifest.slot_files.model_fields_set),
     }
 
 
-def _default_packs_roots(configured_root: Path | None) -> tuple[Path, ...]:
-    roots: list[Path] = []
-    for root in (_PACKS_ROOT, configured_root):
-        if root is None or root in roots or not root.exists():
-            continue
-        roots.append(root)
-    return tuple(roots)
+def _slots_payload(slots: PackSlots) -> dict[str, Any]:
+    return {
+        "null_codes": {
+            name: [entry.model_dump(mode="json") for entry in entries]
+            for name, entries in slots.null_codes.items()
+        },
+        "code_maps": {
+            name: asdict(code_map) for name, code_map in slots.code_maps.items()
+        },
+        "shape_presets": [preset.file for preset in slots.shape_presets],
+    }
+
+
+def _parse_layer(layer: str | None) -> KnowledgeLayer | None:
+    for known in KNOWLEDGE_LAYERS:
+        if layer == known:
+            return known
+    if layer is not None:
+        raise GroundworkersError(
+            "INVALID_INPUT",
+            "layer must be one of: core, specialisation, source, localisation",
+        )
+    return None
 
 
 def register_knowledge_tools(
-    server: GroundworkersMCPServer,
-    packs_root: Path | None = None,
+    server: GroundworkersMCPServer, catalogue: KnowledgeCatalogue
 ) -> bool:
-    """Register the knowledge catalogue tools if a packs root is available.
-
-    Returns True when the tools were registered. The server always includes the
-    bundled baseline packs when present. A configured packs root adds site- or
-    deployment-specific packs on top, with later duplicates overriding bundled
-    entries by layer/name. If no packs root exists at all, the knowledge group
-    is not registered — matching the documented rule that tool groups appear
-    only when their backing store is available, rather than advertising a tool
-    that returns an empty catalogue.
-    """
-    roots = _default_packs_roots(packs_root)
-    if not roots:
-        logger.info(
-            "No knowledge packs roots found; knowledge_catalogue tools not registered.",
-        )
+    """Register the knowledge tools and resource when a packs root is available."""
+    if not catalogue.has_available_root():
+        logger.info("No knowledge packs roots found; knowledge tools not registered.")
         return False
-    catalogue = KnowledgeCatalogue(roots)
 
     @server.resource(
         "knowledge://catalogue",
         description=(
-            "Full index of all available knowledge packs across all namespaces "
-            "(core, specialisation, source, localisation). Each entry includes "
-            "name, layer, version, shareability, scope_summary, mechanisms, "
-            "applicability conditions, and see_also cross-references. "
-            "Read this to understand what knowledge is available before querying "
-            "with knowledge_catalogue. Use knowledge_catalogue to filter by job context."
+            "Full index of knowledge packs, including their origin and declared slots. "
+            "Use knowledge_catalogue to filter by job context."
         ),
     )
     def knowledge_catalogue_resource() -> str:
-        import json
-
-        manifests = catalogue.all()
-        return json.dumps(
-            {
-                "packs": [_manifest_payload(m) for m in manifests],
-                "total": len(manifests),
-            }
-        )
+        return json.dumps(_catalogue_payload(catalogue.all()))
 
     @server.tool("knowledge_catalogue", toolsets=(Toolset.KNOWLEDGE,))
     def knowledge_catalogue(
@@ -135,40 +113,28 @@ def register_knowledge_tools(
         include_local: Annotated[
             bool, Field(description="Include local site packs (default true).")
         ] = True,
+        instrument: Annotated[
+            str | None,
+            Field(
+                description="Exact versioned instrument ID from the job context, if known."
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Find the convention packs (OMOP and OHDSI conventions, plus local site rules) that apply
-        to a job. Call it once at the start of any mapping or review job, with the OMOP domains
-        involved, before choosing between candidates; then read each applicable pack with
-        knowledge_pack. Returns name, scope_summary and see_also for each pack."""
-        # Source planning supplies detected_source_system; section names drive specialty
-        # fingerprint matching. Manifest results also retain layer, version, shareability,
-        # mechanisms and applicability alongside scope_summary and see_also.
-        resolved_layer: KnowledgeLayer | None = None
-        if layer is not None:
-            if layer not in _KNOWN_LAYERS:
-                return {
-                    "error": True,
-                    "code": "INVALID_INPUT",
-                    "message": (
-                        "layer must be one of: core, specialisation, "
-                        "source, localisation"
-                    ),
-                }
-            resolved_layer = layer
-        try:
-            results = catalogue.query(
+        """Find applicable knowledge packs and their declared slots.
+
+        Call at the start of a mapping or review job, before choosing between
+        candidates. Read selected packs with knowledge_pack.
+        """
+        return _catalogue_payload(
+            catalogue.query(
                 source_system=source_system,
                 domains=domains,
                 section_names=section_names,
-                layer=resolved_layer,
+                layer=_parse_layer(layer),
                 include_local=include_local,
+                instrument=instrument,
             )
-            return {
-                "packs": [_manifest_payload(m) for m in results],
-                "total": len(results),
-            }
-        except Exception:
-            raise
+        )
 
     @server.tool("knowledge_pack", toolsets=(Toolset.KNOWLEDGE,))
     def knowledge_pack(
@@ -178,26 +144,38 @@ def register_knowledge_tools(
                 description="Pack name from knowledge_catalogue, for example standard-concept-preference."
             ),
         ],
+        layer: Annotated[
+            str | None,
+            Field(
+                description="Layer from knowledge_catalogue when the pack name is shared."
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Read one convention pack by name (from knowledge_catalogue): its guidance text and
-        rules, for example which concept level or vocabulary applies when candidates are equally
-        precise. Apply its rules to the decision; they override general habit."""
-        # The manifest is extended with guidance.md, rules.yaml and examples.yaml
-        # content. Missing optional files yield null; unknown pack names yield NOT_FOUND.
+        """Read a pack's guidance, rules, examples and structured convention slots.
+
+        Use the pack name and layer from knowledge_catalogue to identify it.
+        """
         try:
-            content = catalogue.get_pack(name)
-            if content is None:
-                return {
-                    "error": True,
-                    "code": "NOT_FOUND",
-                    "message": f"Knowledge pack {name!r} was not found",
-                }
-            payload = _manifest_payload(content.manifest)
-            payload["guidance"] = content.guidance
-            payload["rules"] = content.rules
-            payload["examples"] = content.examples
-            return payload
-        except Exception:
-            raise
+            content = catalogue.get_pack(name, layer=_parse_layer(layer))
+        except PackSlotError as exc:
+            raise GroundworkersError("BACKEND_UNAVAIL", str(exc)) from exc
+        if content is None:
+            raise GroundworkersError(
+                "NOT_FOUND", f"Knowledge pack {name!r} was not found"
+            )
+        return {
+            **_manifest_payload(content.manifest),
+            "guidance": content.guidance,
+            "rules": content.rules,
+            "examples": content.examples,
+            "slots": _slots_payload(content.slots),
+        }
 
     return True
+
+
+def _catalogue_payload(manifests: list[PackManifest]) -> dict[str, Any]:
+    return {
+        "packs": [_manifest_payload(manifest) for manifest in manifests],
+        "total": len(manifests),
+    }

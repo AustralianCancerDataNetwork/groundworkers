@@ -29,6 +29,7 @@ from groundworkers.base.errors import scrub_error_message
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import DatabaseUnavailableError, build_app_config
 from groundworkers.config import AppConfig, GroundworkersConfig
+from groundworkers.services.knowledge import KnowledgeCatalogue
 from groundworkers.tools.concept_tools import register_concept_tools
 from groundworkers.tools.domain_tools import register_domain_tools
 from groundworkers.tools.embedding_tools import (
@@ -83,7 +84,8 @@ def create_server(
     if app.services.source_planning is not None:
         register_source_planning_tools(server, app.services.source_planning)
     register_source_planning_resources(server)
-    register_knowledge_tools(server, packs_root=config.knowledge_root)
+    catalogue = app.services.knowledge or KnowledgeCatalogue.with_bundled(config.knowledge_roots)
+    register_knowledge_tools(server, catalogue)
     register_text_prompts(server)
     register_system_tools(
         server,
