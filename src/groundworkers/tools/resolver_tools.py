@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.grounding import ConceptGroundingService
@@ -37,7 +38,7 @@ def register_resolver_tools(
 
     @server.tool("concept_ground", toolsets=(Toolset.SEARCH,))
     async def concept_ground(
-        query: Annotated[str, Field(description="The source term text.")],
+        query: Annotated[str, Field(description="Source term, answer text, or answer code.")],
         limit: Annotated[int, Field(description="Maximum results.")] = 5,
         domain: Annotated[
             str | None, Field(description="OMOP domain_id to restrict to, when known.")
@@ -62,14 +63,25 @@ def register_resolver_tools(
             ),
         ] = False,
         include_embedding: Annotated[
-            bool, Field(description="Allow the embedding tier.")
+            bool, Field(description="Use embeddings for search or to order answer candidates.")
         ] = True,
+        question_concept_id: Annotated[
+            int | None,
+            Field(
+                ge=1,
+                le=MAX_OMOP_CONCEPT_ID,
+                description="Restrict answers to this question's active Has Answer list.",
+            ),
+        ] = None,
     ) -> dict[str, Any]:
         """Quick resolver: ranked candidates from the first resolver tier that matches (exact, then
         full-text, then embedding, then partial), so it can stop at a short or broad name. Use
         it for a fast lead; use concept_candidate_bundle for a broad candidate set. By default
         non-standard matches are resolved to standard via Maps to (standardized_from shows the
-        source). classification_concept ('C') results are hierarchy nodes, not mapping targets."""
+        source). classification_concept ('C') results are hierarchy nodes, not mapping targets.
+
+        Supply question_concept_id to ground an answer within its question's list.
+        Check grounding_explanation.answer_status before using any answer candidate."""
         # Each lexical tier also checks synonyms. Results retain total_score, relevance,
         # parsimony_penalty, broadness_bonus, separation, embedding_score and
         # standardized_from. Strict flags distinguish standard S from classification C.
@@ -82,7 +94,9 @@ def register_resolver_tools(
                 "code": "INVALID_INPUT",
                 "message": "query must be a non-empty string",
             }
-        if parent_ids is not None and any(pid <= 0 for pid in parent_ids):
+        if parent_ids is not None and any(
+            not 1 <= pid <= MAX_OMOP_CONCEPT_ID for pid in parent_ids
+        ):
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -112,6 +126,7 @@ def register_resolver_tools(
                 standard_only=standard_only,
                 active_only=active_only,
                 include_embedding=include_embedding,
+                question_concept_id=question_concept_id,
             )
             duration_ms = (time.perf_counter() - started) * 1000.0
             logger.info(

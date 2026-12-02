@@ -163,15 +163,15 @@ def test_concept_filter_itself_rejects_a_non_positive_limit() -> None:
         ConceptFilter(limit=0)
 
 
-def test_empty_parent_ids_is_rejected() -> None:
+def test_empty_parent_ids_is_treated_as_omitted() -> None:
     graph = RecordingGraph()
-
-    with pytest.raises(GroundworkersError) as excinfo:
-        ConceptGroundingService(graph).ground(
-            "diabetes", limit=5, domain=None, vocabulary_id=None, parent_ids=()
-        )
-
-    assert excinfo.value.code == "QUERY_ERROR"
+    result = ConceptGroundingService(graph).ground(
+        "diabetes", limit=5, domain=None, vocabulary_id=None, parent_ids=()
+    )
+    assert graph.plans[0].constraints.parent_ids is None
+    explanation = result["grounding_explanation"]
+    assert explanation["parent_ids_source"] == "none"
+    assert "eligible_answer_count" not in explanation
 
 
 def test_blank_query_is_rejected() -> None:

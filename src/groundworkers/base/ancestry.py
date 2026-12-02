@@ -11,9 +11,10 @@ from pydantic import (
     model_validator,
 )
 
+from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import ErrorCode
 
-PositiveConceptId = Annotated[int, Field(strict=True, gt=0)]
+PositiveConceptId = Annotated[int, Field(strict=True, gt=0, le=MAX_OMOP_CONCEPT_ID)]
 ConceptIds = Annotated[list[PositiveConceptId], Field(min_length=2, max_length=200)]
 AncestorDepth = Annotated[int, Field(strict=True, ge=0, le=20)]
 AncestorLimit = Annotated[int, Field(strict=True, ge=1, le=50)]

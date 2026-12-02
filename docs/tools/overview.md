@@ -13,6 +13,7 @@ The MCP surface is organized by the job a caller is trying to do. Core vocabular
 | Inspect a known concept or relationship | Concept tools | Deterministic concept records, hierarchy, paths, edges, and standard mappings |
 | Search with a specific retrieval signal | Search tools or embedding tools | Candidate records plus the signal used to retrieve them |
 | Resolve free text with a ranked policy | `concept_ground` | First successful resolver tier, ranked results, and grounding explanation |
+| Resolve an answer within its question's list | [`concept_ground`](search.md#ground-an-answer) with `question_concept_id` | A lexical match or eligible answers for review |
 | Preserve evidence for mapping review | Mapping tools | A candidate union, standard targets, hierarchy, relationships, and evaluation helpers |
 | Prepare noisy clinical text | Text tools | Normalized, decomposed, cleaned, or disambiguated search phrases |
 | Classify structured fields | `domain_classify` | Best-effort OMOP domain hints for later retrieval |

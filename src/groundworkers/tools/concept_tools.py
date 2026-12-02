@@ -9,6 +9,7 @@ from groundworkers.base.ancestry import (
     PositiveConceptId,
     validate_ancestor_depth,
 )
+from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.graph import GraphService
@@ -43,7 +44,7 @@ def register_concept_tools(
         """Look up one concept by concept_id: name, vocabulary, domain, class and standard flag.
         Use it to verify a candidate before answering. To find concepts from text, use
         concept_candidate_bundle."""
-        if concept_id <= 0:
+        if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -116,7 +117,7 @@ def register_concept_tools(
         candidate is more specific than the source supports, or to find a generalisation when no
         exact match exists. max_depth bounds stored separation, not hops; zero separation does
         not mean the concepts are interchangeable."""
-        if concept_id <= 0:
+        if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -164,7 +165,7 @@ def register_concept_tools(
         form). Each result has domain_id, standard_concept and depth. Results are ordered by depth
         then concept_id; limit defaults to 50 (range 1..500), offset defaults to 0, and the response
         includes total, returned and truncated."""
-        if concept_id <= 0:
+        if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -205,7 +206,7 @@ def register_concept_tools(
         included: e.g. a Procedure's "Has method" (-> Observation), "Has dir
         proc site" (-> Spec Anatomic Site) and "Has dir device" (-> Device).
         """
-        if concept_id <= 0:
+        if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -230,7 +231,7 @@ def register_concept_tools(
         found can be broader than an exact equivalence."""
         # Identity traversal always allows cross-domain edges and excludes attribute,
         # composition and association edges. Hierarchy traversal is optional.
-        if source_id <= 0 or target_id <= 0:
+        if any(not 1 <= value <= MAX_OMOP_CONCEPT_ID for value in (source_id, target_id)):
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -255,7 +256,7 @@ def register_concept_tools(
         """Shortest path between two known concepts over any relationship type. within_domain=true
         (default) keeps both ends of every edge in one domain; set it false to cross domains
         through attribute edges such as finding site."""
-        if source_id <= 0 or target_id <= 0:
+        if any(not 1 <= value <= MAX_OMOP_CONCEPT_ID for value in (source_id, target_id)):
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -286,7 +287,7 @@ def register_concept_tools(
         # IDENTITY, ATTRIBUTE, COMPOSITION and ASSOCIATION. max_nodes is clamped to
         # 10..500; terminated_early and terminated_reason disclose truncation.
         # include_edges retains discovered-subgraph edges and their predicate_kind.
-        if concept_id <= 0:
+        if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -320,7 +321,7 @@ def register_concept_tools(
         # direction selects outgoing, incoming or both directions. predicate_subkinds
         # narrows classification subkinds; active_only excludes invalid relationships.
         # The edge limit is clamped to 1..200 per direction.
-        if concept_id <= 0:
+        if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -359,7 +360,7 @@ def register_concept_tools(
         # Raw hierarchy edges include taxonomic and categorical subkinds, non-standard
         # endpoints and cross-vocabulary links. direction, predicate_subkinds and
         # active_only filter edges; limit is clamped to 1..200 per direction.
-        if concept_id <= 0:
+        if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
                 "code": "INVALID_INPUT",

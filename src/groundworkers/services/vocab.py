@@ -4,8 +4,10 @@ import logging
 import re
 import threading
 import time
+import unicodedata
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
+from itertools import groupby
 from typing import Any
 
 from oa_configurator import Role, physical_schema_of
@@ -45,6 +47,28 @@ class VocabularyConceptFacts:
     is_active: bool
     is_standard: bool
 
+
+@dataclass
+class VocabularyTerm:
+    """A vocabulary concept and its recorded synonyms."""
+
+    concept: dict[str, Any]
+    synonyms: tuple[str, ...]
+
+
+@dataclass
+class VocabularyMatch:
+    """The best lexical step and the terms it matched within a bounded set."""
+
+    step: str | None
+    matched_terms: list[VocabularyTerm]
+    eligible_terms: list[VocabularyTerm]
+
+
+_ACTIVE_HAS_ANSWER = (
+    (Concept_Relationship.relationship_id == "Has Answer")
+    & Concept_Relationship.is_valid_expr()
+)
 
 _NORMALIZED_INDEX_CACHE: dict[tuple[object, str, str], tuple[bool, float]] = {}
 _NORMALIZED_INDEX_CACHE_LOCK = threading.Lock()
@@ -192,11 +216,93 @@ class VocabService:
         rows = self._read_vocabulary(
             select(Concept_Relationship.concept_id_2).where(
                 Concept_Relationship.concept_id_1 == question_concept_id,
-                Concept_Relationship.relationship_id == "Has Answer",
-                Concept_Relationship.is_valid_expr(),
+                _ACTIVE_HAS_ANSWER,
             )
         )
         return frozenset(target for (target,) in rows)
+
+    def question_answer_concept_ids(self, question_concept_id: int) -> frozenset[int] | None:
+        """Read answer IDs and distinguish an unknown or inactive question in one query."""
+        rows = self._read_vocabulary(
+            select(Concept_Relationship.concept_id_2)
+            .select_from(Concept)
+            .outerjoin(
+                Concept_Relationship,
+                (Concept.concept_id == Concept_Relationship.concept_id_1)
+                & _ACTIVE_HAS_ANSWER,
+            )
+            .where(Concept.concept_id == question_concept_id, Concept.is_valid_expr())
+        )
+        if not rows:
+            return None
+        return frozenset(target for (target,) in rows if target is not None)
+
+    def terms_by_id(self, filters: ConceptFilter) -> list[VocabularyTerm]:
+        """Read a bounded set of concept terms and synonyms, ordered by concept ID."""
+        if not filters.concept_ids:
+            return []
+        # A filter limit applies to concepts, while this query joins synonym rows.
+        concepts = filters.apply(
+            select(
+                Concept.concept_id,
+                Concept.concept_name,
+                Concept.concept_code,
+                Concept.vocabulary_id,
+                Concept.domain_id,
+                Concept.concept_class_id,
+                Concept.is_standard_expr().label("standard_concept"),
+                Concept.is_classification_expr().label("classification_concept"),
+                Concept.is_valid_expr().label("is_active"),
+            ).order_by(Concept.concept_id)
+        ).subquery()
+        rows = self._read_vocabulary(
+            select(concepts, Concept_Synonym.concept_synonym_name)
+            .outerjoin(Concept_Synonym, Concept_Synonym.concept_id == concepts.c.concept_id)
+            .order_by(concepts.c.concept_id)
+        )
+        terms = []
+        for _, members in groupby(rows, key=lambda row: row.concept_id):
+            group = list(members)
+            synonyms = tuple(row.concept_synonym_name for row in group if row.concept_synonym_name)
+            terms.append(VocabularyTerm(serialise_concept_view(group[0]), synonyms))
+        return terms
+
+    def match_within(self, query: str, filters: ConceptFilter) -> VocabularyMatch:
+        """Read the eligible terms once, then match the query in memory."""
+        terms = self.terms_by_id(filters)
+        query = query.strip()
+        if not query or not terms:
+            return VocabularyMatch(None, [], terms)
+
+        matched = [term for term in terms if query == term.concept["concept_code"]]
+        if matched:
+            return VocabularyMatch("code", matched, terms)
+        folded = query.casefold()
+        matched = [
+            term for term in terms if folded == term.concept["concept_name"].casefold()
+        ]
+        if matched:
+            return VocabularyMatch("name", matched, terms)
+        matched = [
+            term
+            for term in terms
+            if any(folded == text.casefold() for text in term.synonyms)
+        ]
+        if matched:
+            return VocabularyMatch("synonym", matched, terms)
+
+        normalized = normalize_label_for_matching(query)
+        if not normalized:
+            return VocabularyMatch(None, [], terms)
+        matched = [
+            term
+            for term in terms
+            if any(
+                normalized == normalize_label_for_matching(text)
+                for text in (term.concept["concept_name"], *term.synonyms)
+            )
+        ]
+        return VocabularyMatch("normalized" if matched else None, matched, terms)
 
     def _read_vocabulary(self, statement: Select[Any]) -> Sequence[Row[Any]]:
         try:
@@ -1191,6 +1297,27 @@ def normalize_text_for_matching(
 
     normalised = _WHITESPACE_RE.sub(" ", normalised).strip()
     return normalised, steps
+
+
+_PUNCTUATION_BETWEEN_LETTERS = re.compile(r"(?<=[^\W\d_])(?:[^\w\s]|_)+(?=[^\W\d_])")
+
+
+def _drop_internal_punctuation(match: re.Match[str]) -> str:
+    separator = match[0]
+    if all(unicodedata.category(char).startswith("P") for char in separator):
+        return ""
+    return separator
+
+
+def normalize_label_for_matching(text: str) -> str:
+    """Normalize a vocabulary name or synonym while retaining meaningful text.
+
+    Compared with the default VERBATIM normalization, this keeps stop words
+    such as Unknown and Other, joins words across internal punctuation, and
+    preserves signs and numbers. Use it for labels and synonyms.
+    """
+    collapsed = " ".join(text.casefold().strip().strip(".,;:!?…").split())
+    return _PUNCTUATION_BETWEEN_LETTERS.sub(_drop_internal_punctuation, collapsed)
 
 
 def _row_to_match(

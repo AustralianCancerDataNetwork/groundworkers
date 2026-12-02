@@ -10,6 +10,7 @@ from groundworkers.base.ancestry import (
     validate_ancestor_depth,
     validate_ancestor_limit,
 )
+from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.services.ancestry import (
@@ -288,7 +289,9 @@ class MappingService:
         stripped = query.strip()
         if not stripped:
             raise ValueError("query must be a non-empty string")
-        if parent_ids is not None and any(pid <= 0 for pid in parent_ids):
+        if parent_ids is not None and any(
+            not 1 <= pid <= MAX_OMOP_CONCEPT_ID for pid in parent_ids
+        ):
             raise ValueError("all parent_ids must be positive integers")
         if not 1 <= per_channel_limit <= MAX_CANDIDATES_PER_CHANNEL:
             raise ValueError(
@@ -614,7 +617,9 @@ class MappingService:
                 "BACKEND_UNAVAIL", "omop_graph backend is not configured"
             )
         max_depth = validate_ancestor_depth(max_depth)
-        if concept_id is not None and (type(concept_id) is not int or concept_id <= 0):
+        if concept_id is not None and (
+            type(concept_id) is not int or not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID
+        ):
             raise ValueError("concept_id must be a positive integer")
         if (query is None) == (concept_id is None):
             raise ValueError("exactly one of query or concept_id must be provided")
@@ -745,7 +750,8 @@ class MappingService:
             not seeds
             or len(seeds) > 50
             or any(
-                type(concept_id) is not int or concept_id <= 0 for concept_id in seeds
+                type(concept_id) is not int or not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID
+                for concept_id in seeds
             )
         ):
             raise ValueError("concept_ids must contain 1..50 positive concept IDs")
@@ -863,7 +869,7 @@ class MappingService:
             raise GroundworkersError(
                 "BACKEND_UNAVAIL", "omop_graph backend is not configured"
             )
-        if concept_id <= 0:
+        if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             raise ValueError("concept_id must be a positive integer")
         concept = self._graph.get_concept(concept_id)
         if concept is None:

@@ -25,7 +25,6 @@ from tests.support.agent_surface import (
 UNBOUNDED_NUMERIC_PARAM_ALLOWLIST = {
     ("concept_associations", "concept_id"): ("identifier", "OMOP concept identifier"),
     ("concept_associations", "limit"): ("gap", "association result count"),
-    ("concept_ancestors", "concept_id"): ("identifier", "OMOP concept identifier"),
     ("concept_candidate_bundle", "overall_limit"): ("gap", "total candidate count"),
     ("concept_candidate_bundle", "per_channel_limit"): (
         "gap",

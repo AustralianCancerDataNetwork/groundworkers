@@ -38,6 +38,12 @@ Case-insensitive exact match of `query` against `concept_name` and (when `includ
 
 `standard_only` defaults to `False`. Non-standard concepts often have better lexical coverage (trade names, source codes, regional synonyms) than their standard equivalents; filtering them out in the search step loses those signals. Use `navigate_to_standard` afterward to resolve non-standard results.
 
+### `match_within`
+
+Pass an explicit set of concept IDs in `ConceptFilter.concept_ids`. The service reads the eligible concepts and their synonyms in one query, then checks for an exact code, an exact name, an exact synonym, and a normalised name or synonym in that order. The result gives the first matching step and its matched terms. It also carries the full eligible set for callers that need to show the available choices.
+
+`normalize_label_for_matching()` is the normaliser for names and synonyms. Compared with the default `NormalizationProfile.VERBATIM` settings, it keeps words such as Unknown and Other, joins letters separated by punctuation, and preserves signs and numbers. For example, `Non-reactive` becomes `nonreactive` and `-1.25` stays `-1.25`. Codes are compared as written.
+
 ### `search_normalized`
 
 ```python
