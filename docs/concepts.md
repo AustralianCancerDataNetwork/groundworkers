@@ -79,7 +79,7 @@ Source planning analyses an input before ingestion. It decomposes the input, nor
 
 The deterministic `source_plan` path uses format and header evidence. Call `source_plan_assisted` as a separate step when that evidence is insufficient; it can use the configured chat model. The result records whether the assisted tier was used.
 
-Knowledge packs are a separate discovery mechanism. Bundled baseline packs and optional site or localisation packs contain reusable guidance and rules. `knowledge_catalogue` finds packs applicable to a source system, domain, or section; `knowledge_pack` loads the selected pack. Discovery can happen before or after source planning.
+Source planning describes the structure of an input. Knowledge packs supply conventions you can use to interpret it or review a mapping. For example, source planning can identify a column of answer codes. A pack for the instrument can tell you which of those codes mean an answer is missing. Use `knowledge_catalogue` with the context you know, such as a domain or an exact instrument version, then read the selected pack with `knowledge_pack`. You can do this before or after source planning. [Work with knowledge packs](tools/knowledge.md)
 
 ## Prompt guidance and user decisions
 

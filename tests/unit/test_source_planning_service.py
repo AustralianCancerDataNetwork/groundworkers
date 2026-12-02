@@ -64,14 +64,14 @@ def test_plan_source_detects_decomposes_and_routes_csv():
     assert bundle.raw_tables[0].name == "diagnoses"
 
 
-def test_plan_source_routes_uds_like_redcap_csv_to_packed_values():
+def test_plan_source_routes_redcap_dictionary_csv_to_packed_values():
     content = (
         '"Variable / Field Name","Form Name","Field Type","Field Label","Choices, Calculations, OR Slider Labels"\n'
-        'ptid,form_header,text,PTID,\n'
-        'packet,form_header,radio,Packet Code,"I, Initial | F, Follow-up"\n'
+        'respondent_id,entry_form,text,Respondent identifier,\n'
+        'session_kind,entry_form,radio,Session type,"X, Scheduled | Y, Requested"\n'
     )
 
-    bundle = plan_source(content, filename="uds-v4-redcap-dd-04142026.csv", caller_hint="data_dict")
+    bundle = plan_source(content, filename="sample-redcap-dictionary.csv", caller_hint="data_dict")
 
     assert bundle.plan.strategies == [IngestionStrategy.DATA_DICT_PACKED_VALUES]
     assert bundle.plan.hint_matches is True
@@ -84,8 +84,8 @@ def test_plan_source_surfaces_redcap_profile_structural_knowledge():
     content = (
         '"Variable / Field Name","Field Type","Field Label",'
         '"Choices, Calculations, OR Slider Labels","Branching Logic (Show field only if...)"\n'
-        "ptid,text,PTID,,\n"
-        'packet,radio,Packet Code,"I, Initial | F, Follow-up",\n'
+        "respondent_id,text,Respondent identifier,,\n"
+        'session_kind,radio,Session type,"X, Scheduled | Y, Requested",\n'
     )
 
     bundle = plan_source(content, filename="redcap-dd.csv", caller_hint="data_dict")
@@ -105,13 +105,13 @@ def test_plan_source_leaves_profile_structural_fields_empty_without_a_match():
     assert bundle.packed_value_column_hint is None
 
 
-def test_plan_source_routes_untitled12_like_csv_to_packed_values():
+def test_plan_source_routes_element_dictionary_csv_to_packed_values():
     content = (
         "PROJECT_ID,FIELD_NAME,FORM_NAME,ELEMENT_TYPE,ELEMENT_LABEL,ELEMENT_ENUM,ELEMENT_NOTE,_RAW_ELT_SOURCE\n"
-        "397,em_prevautoenroll,autopsy_inclination,yesno,Enrolled for autopsy prior to this visit?,\"0, No | 1, Yes\",If yes save,metadata/redcap.csv\n"
+        "42,sample_labelled,sample_intake,yesno,Was the sample labelled?,\"0, No | 1, Yes\",Check the sample label,metadata/redcap.csv\n"
     )
 
-    bundle = plan_source(content, filename="Untitled 12_2026-06-08-2354.csv", caller_hint="redcap")
+    bundle = plan_source(content, filename="sample-element-dictionary.csv", caller_hint="redcap")
 
     assert bundle.plan.strategies == [IngestionStrategy.DATA_DICT_PACKED_VALUES]
     assert bundle.plan.tables[0].is_grounding_target is True

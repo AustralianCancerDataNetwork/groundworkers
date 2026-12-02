@@ -32,6 +32,7 @@ from groundworkers.services import (
     VocabService,
 )
 from groundworkers.services.answer_grounding import AnswerGrounding
+from groundworkers.services.knowledge import KnowledgeCatalogue, KnowledgePackReader
 from groundworkers.services.source_planning import (
     AssistedColumnRoleClassifier,
     SourcePlanningService,
@@ -73,6 +74,7 @@ class Services:
     text: TextService | None = None
     source_planning: SourcePlanningService | None = None
     domain: DomainService | None = None
+    knowledge: KnowledgeCatalogue | None = None
 
 
 @dataclass
@@ -195,7 +197,7 @@ def build_adapters(
 
 
 def build_services(config: AppConfig, adapters: Adapters) -> Services:
-    services = Services()
+    services = Services(knowledge=KnowledgeCatalogue.with_bundled(config.knowledge_roots))
     assisted_classifier = None
     if (
         adapters.llm is not None
@@ -276,6 +278,11 @@ def _build_plugin_context(
         mapping_context=(
             build_mapping_context(config, adapters=adapters, services=services)
             if services is not None
+            else None
+        ),
+        knowledge_packs=(
+            KnowledgePackReader(services.knowledge)
+            if services is not None and services.knowledge is not None
             else None
         ),
     )

@@ -139,6 +139,14 @@ sequenceDiagram
 2. Groundworkers' code never imports `my_package` by name. It only expects four things on the object (`name`, optional `PackageConfigBase` class, plus `build` and `register` methods, described above).
 3.  The plugin's tools are now callable through the one Groundworkers server.
 
+### Use knowledge packs in a plugin
+
+Suppose your plugin needs a code map and a set of shape files to prepare a projection runtime. Decide which pack to use from the deployment’s configuration or the job context. Read that pack with `context.knowledge_packs.get_pack(name, layer=...)` so the plugin uses the same selected copy as the MCP tools. A standalone context may omit the reader.
+
+Use `PackContent.slots` for the pack’s typed data. For a named map, pass its `entries` to the runtime and keep `sha256` with any provenance you record. Pass the resolved `path` of each shape preset in the order supplied. Your consumer validates the assets for its use. For example, the projection runtime checks that a shape’s registry references and map lookups resolve.
+
+Handle a missing pack as `None`. A declared file that fails to load raises `PackSlotError`. See the [slot format and tool responses](../tools/knowledge.md#author-a-pack).
+
 ## Package configuration
 
 A plugin with scalar and `RefTo` fields receives a setup-console page without any Groundskeeping-aware plugin code:

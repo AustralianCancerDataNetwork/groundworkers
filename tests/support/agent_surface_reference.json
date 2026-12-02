@@ -85,7 +85,7 @@
       "uri": "embedding://models"
     },
     {
-      "description": "Full index of all available knowledge packs across all namespaces (core, specialisation, source, localisation). Each entry includes name, layer, version, shareability, scope_summary, mechanisms, applicability conditions, and see_also cross-references. Read this to understand what knowledge is available before querying with knowledge_catalogue. Use knowledge_catalogue to filter by job context.",
+      "description": "Full index of knowledge packs, including their origin and declared slots. Use knowledge_catalogue to filter by job context.",
       "mimeType": "text/plain",
       "name": "knowledge_catalogue_resource",
       "uri": "knowledge://catalogue"
@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9163,
+    "approx_model_visible_tokens": 9184,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 36653,
+    "model_visible_tool_chars": 36739,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
     "tools_exposing_model_name": 11,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 50819,
+    "total_tool_chars": 50905,
     "unbounded_numeric_params": 35
   },
   "tool_metrics": {
@@ -518,27 +518,27 @@
       ]
     },
     "knowledge_catalogue": {
-      "chars": 1535,
-      "description_chars": 330,
+      "chars": 1559,
+      "description_chars": 181,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 935,
-      "model_visible_chars": 1284,
+      "input_schema_chars": 1108,
+      "model_visible_chars": 1308,
       "output_schema_chars": 85,
-      "params": 5,
+      "params": 6,
       "unbounded_numeric_params": []
     },
     "knowledge_pack": {
-      "chars": 720,
-      "description_chars": 242,
+      "chars": 782,
+      "description_chars": 142,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 219,
-      "model_visible_chars": 475,
+      "input_schema_chars": 381,
+      "model_visible_chars": 537,
       "output_schema_chars": 80,
-      "params": 1,
+      "params": 2,
       "unbounded_numeric_params": []
     },
     "mapping_evaluate_candidates": {
@@ -2803,7 +2803,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Find the convention packs (OMOP and OHDSI conventions, plus local site rules) that apply\nto a job. Call it once at the start of any mapping or review job, with the OMOP domains\ninvolved, before choosing between candidates; then read each applicable pack with\nknowledge_pack. Returns name, scope_summary and see_also for each pack.",
+      "description": "Find applicable knowledge packs and their declared slots.\n\nCall at the start of a mapping or review job, before choosing between\ncandidates. Read selected packs with knowledge_pack.",
       "inputSchema": {
         "properties": {
           "domains": {
@@ -2827,6 +2827,19 @@
             "description": "Include local site packs (default true).",
             "title": "Include Local",
             "type": "boolean"
+          },
+          "instrument": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact versioned instrument ID from the job context, if known.",
+            "title": "Instrument"
           },
           "layer": {
             "anyOf": [
@@ -2888,9 +2901,22 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Read one convention pack by name (from knowledge_catalogue): its guidance text and\nrules, for example which concept level or vocabulary applies when candidates are equally\nprecise. Apply its rules to the decision; they override general habit.",
+      "description": "Read a pack's guidance, rules, examples and structured convention slots.\n\nUse the pack name and layer from knowledge_catalogue to identify it.",
       "inputSchema": {
         "properties": {
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Layer from knowledge_catalogue when the pack name is shared.",
+            "title": "Layer"
+          },
           "name": {
             "description": "Pack name from knowledge_catalogue, for example standard-concept-preference.",
             "title": "Name",

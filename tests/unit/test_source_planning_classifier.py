@@ -67,9 +67,9 @@ def test_classifier_records_inferred_vocab_for_source_vocab_column():
     assert system.inferred_vocab == "LOINC"
 
 
-def test_classifier_handles_uds_like_redcap_headers():
+def test_classifier_handles_redcap_dictionary_headers():
     table = _normalised_table(
-        name="uds-v4-redcap-dd-04142026",
+        name="sample-redcap-dictionary",
         headers=[
             "Variable / Field Name",
             "Form Name",
@@ -81,21 +81,21 @@ def test_classifier_handles_uds_like_redcap_headers():
         ],
         rows=[
             {
-                "Variable / Field Name": "ptid",
-                "Form Name": "form_header",
+                "Variable / Field Name": "respondent_id",
+                "Form Name": "entry_form",
                 "Section Header": "",
                 "Field Type": "text",
-                "Field Label": "PTID",
+                "Field Label": "Respondent identifier",
                 "Choices, Calculations, OR Slider Labels": "",
                 "Field Annotation": "@CHARLIMIT=10",
             },
             {
-                "Variable / Field Name": "packet",
-                "Form Name": "form_header",
-                "Section Header": "Section 1 - Demographics",
+                "Variable / Field Name": "session_kind",
+                "Form Name": "entry_form",
+                "Section Header": "Entry details",
                 "Field Type": "radio",
-                "Field Label": "Packet Code",
-                "Choices, Calculations, OR Slider Labels": "I, Initial | F, Follow-up",
+                "Field Label": "Session type",
+                "Choices, Calculations, OR Slider Labels": "X, Scheduled | Y, Requested",
                 "Field Annotation": "",
             },
         ],
@@ -114,9 +114,9 @@ def test_classifier_handles_uds_like_redcap_headers():
     assert annotated.groundable_column_count >= 3
 
 
-def test_classifier_handles_untitled12_like_headers_and_pipeline_meta():
+def test_classifier_handles_element_dictionary_headers_and_pipeline_meta():
     table = _normalised_table(
-        name="Untitled 12_2026-06-08-2354",
+        name="sample-element-dictionary",
         headers=[
             "PROJECT_ID",
             "FIELD_NAME",
@@ -129,13 +129,13 @@ def test_classifier_handles_untitled12_like_headers_and_pipeline_meta():
         ],
         rows=[
             {
-                "PROJECT_ID": "397",
-                "FIELD_NAME": "em_prevautoenroll",
-                "FORM_NAME": "autopsy_inclination",
+                "PROJECT_ID": "42",
+                "FIELD_NAME": "sample_labelled",
+                "FORM_NAME": "sample_intake",
                 "ELEMENT_TYPE": "yesno",
-                "ELEMENT_LABEL": "Enrolled for autopsy prior to this visit?",
+                "ELEMENT_LABEL": "Was the sample labelled?",
                 "ELEMENT_ENUM": "0, No | 1, Yes",
-                "ELEMENT_NOTE": "If yes, save as complete",
+                "ELEMENT_NOTE": "Check the sample label before saving",
                 "_RAW_ELT_SOURCE": "metadata/redcap_metadata.csv",
             }
         ],
