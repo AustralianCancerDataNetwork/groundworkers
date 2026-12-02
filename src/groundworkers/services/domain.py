@@ -11,10 +11,7 @@ clinical ``CLASSIFIABLE_DOMAINS`` plus the ``NON_CLINICAL`` labels "Metadata" an
 that describe data collection or only link records. groundcrew's ingester treats
 them as skip signals and does not create SourceItems for those rows.
 
-TODO: this isn't actually asking about domain_id, it is asking about target CDM table,
-and is a pre-cursor to semantic projection. This is likely fine with the shorter list
-of domains, but it could end up being very confusing if that is not clear - some thought
-required here...
+The classifications are hints for choosing a target CDM table.
 """
 from __future__ import annotations
 

@@ -19,7 +19,6 @@ class Toolset(StrEnum):
     LLM = "llm"
     SOURCE = "source"
     KNOWLEDGE = "knowledge"
-    SEMANTIC = "semantic"
     OFFLINE = "offline"
 
 
@@ -35,7 +34,6 @@ TOOLSET_DESCRIPTIONS: Mapping[str, str] = MappingProxyType(
         Toolset.LLM: "Language-model text helpers.",
         Toolset.SOURCE: "Source-file planning.",
         Toolset.KNOWLEDGE: "Convention packs.",
-        Toolset.SEMANTIC: "Semantic projection (optional).",
         Toolset.OFFLINE: "Evaluation and diagnostics, not intended for agents.",
     }
 )

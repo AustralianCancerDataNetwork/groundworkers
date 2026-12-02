@@ -53,9 +53,3 @@
 The catalogue is a standalone discovery service rather than an entry in `app.services`. It reads bundled and configured packs and returns applicable manifest/content objects.
 
 ::: groundworkers.services.knowledge.catalogue
-
-## SemanticProjectionService
-
-`SemanticProjectionService` deterministically projects a grounded concept into one or more CDM rows via `omop-semantics`. Not part of `app.services` — see [SemanticProjectionService](../services/semantic_projection.md) for why.
-
-::: groundworkers.services.semantic_projection

@@ -52,7 +52,6 @@ nav:
       - Knowledge Tools: tools/knowledge.md
       - Source Planning Tools: tools/source_planning.md
       - System Tools: tools/system.md
-      - Semantic Projection Tools: tools/semantic_projection.md
   - Services:
       - Graph Service: services/graph.md
       - Grounding Service: services/grounding.md
@@ -61,7 +60,6 @@ nav:
       - Source Planning Service: services/source_planning.md
       - Text Service: services/text.md
       - Domain Service: services/domain.md
-      - Semantic Projection Service: services/semantic_projection.md
   - Development and architecture:
       - Architecture: architecture.md
       - Python integration details: development/integration.md

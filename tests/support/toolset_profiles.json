@@ -3,8 +3,7 @@
     "include": null,
     "exclude": [
       "llm",
-      "offline",
-      "semantic"
+      "offline"
     ],
     "tools": [
       "concept_ancestors",

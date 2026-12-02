@@ -35,7 +35,7 @@ The older `sse` transport is also accepted. `--describe` loads the selected conf
 groundworkers --describe
 ```
 
-The available tool surface depends on configuration. For example, embedding tools need an embedding store, text and domain tools need a chat model, knowledge tools need a packs root, and semantic projection is explicitly opt-in.
+The available tools depend on configuration. Embedding tools need an embedding store, text and domain tools need a chat model, and knowledge tools use the bundled or configured packs.
 
 ### Call a tool
 
@@ -122,14 +122,6 @@ bundle = mapping.concept_candidate_bundle(
 Use `app.services.vocab` for lexical retrieval, `app.services.graph` for deterministic concept operations, `app.services.grounding` for tiered free-text grounding, `app.services.mapping` for review-oriented workflows, `app.services.text` and `app.services.domain` for model-assisted preprocessing, and `app.services.source_planning` for stateless source analysis. Optional services are `None` when their prerequisites are absent.
 
 Direct services return normal Python values or typed models. They raise `GroundworkersError` or `ValueError`; they do not return MCP error dictionaries. The transport boundary is responsible for serialization and error translation.
-
-`SemanticProjectionService` is constructed directly because it needs no database, embedding store, or model:
-
-```python
-from groundworkers.services.semantic_projection import SemanticProjectionService
-
-projector = SemanticProjectionService()
-```
 
 Build the runtime once and reuse it. Adapters own connection pools and lazy backend state; repeatedly constructing applications can create unnecessary resources.
 

@@ -4,7 +4,7 @@ Text tools document model-requested limits and model-reported fields; mapping to
 
 MCP mapping tools provide parameter guidance, concise candidate-channel counts and a recovery hint for missing vocabulary codes.
 
-The MCP surface is organized by the job a caller is trying to do. Tool registration follows the active runtime: core vocabulary and graph tools require the CDM runtime, while embedding, chat, knowledge-pack, and semantic-projection tools appear only when their prerequisites are available.
+The MCP surface is organized by the job a caller is trying to do. Core vocabulary and graph tools require the CDM runtime. Embedding, chat, and knowledge-pack tools appear when their prerequisites are available.
 
 ## Choose a workflow
 
@@ -18,7 +18,6 @@ The MCP surface is organized by the job a caller is trying to do. Tool registrat
 | Classify structured fields | `domain_classify` | Best-effort OMOP domain hints for later retrieval |
 | Analyze a source artifact before ingest | Source planning tools | Neutral tables, column roles, route decisions, warnings, and provenance |
 | Find reusable operational guidance | Knowledge tools | Applicable knowledge-pack manifests and pack content |
-| Turn a grounded concept into CDM rows | `semantic_project` | Deterministic output rows, links, unresolved fields, or suppression reasons |
 | Check what this deployment can do | System tools and `--describe` | Backend availability, vocabulary catalogue, and registered MCP surfaces |
 
 ## Tool groups
@@ -35,7 +34,6 @@ The MCP surface is organized by the job a caller is trying to do. Tool registrat
 | Source planning | `source_plan`, `source_plan_assisted` | Source-planning service; assisted path also needs chat |
 | Knowledge | `knowledge_catalogue`, `knowledge_pack` | Bundled or configured packs available |
 | System | `system_status`, `system_vocabulary_catalogue` | Always registered |
-| Semantic projection | `semantic_project` | `semantic_projection_enabled = true` |
 
 The source-planning resources `source-planning://canonical-headers`, `source-planning://column-roles`, and `source-planning://ingestion-strategies` are also registered independently of the tool table. Text preprocessing prompts are available through MCP prompt discovery when the server starts.
 
@@ -55,7 +53,6 @@ Tools can belong to several toolsets. `groundworkers --describe` lists each tool
 | `llm` | Language-model text helpers. |
 | `source` | Source-file planning. |
 | `knowledge` | Convention packs. |
-| `semantic` | Semantic projection (optional). |
 | `offline` | Evaluation and diagnostics, not intended for agents. |
 
 Usage instructions follow the available tools.
@@ -65,7 +62,7 @@ Selection can exclude toolsets; exclusion wins when a tool also belongs to an in
 
 MCP is the broad, discovery-oriented surface. REST intentionally exposes only curated workflow operations: candidate bundles and assisted source planning, plus `/healthz`. Direct Python callers should use `app.services.*` for domain workflows and should not import MCP tool modules to avoid a transport-shaped API.
 
-The one service that is not attached to `app.services` is `SemanticProjectionService`: it has no adapter dependency and is constructed directly when the feature is enabled. The [integration guide](../usage/integrations.md) shows the three entry points; the [concepts guide](../concepts.md) explains when each one is appropriate.
+See the [integration guide](../usage/integrations.md) for the three entry points and the [concepts guide](../concepts.md) for when to use each one.
 
 ## Availability and errors
 
