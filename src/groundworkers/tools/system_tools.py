@@ -18,12 +18,11 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-from groundworkers.adapters.llm import LLMAdapter
-from groundworkers.adapters.omop_emb import OmopEmbAdapter
 from groundworkers.adapters.omop_graph import OmopGraphAdapter
+from groundworkers.app import Adapters
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.config import AppConfig
@@ -83,12 +82,17 @@ def register_system_resources(
 
 def register_system_tools(
     server: GroundworkersMCPServer,
-    graph_adapter: OmopGraphAdapter | None = None,
-    emb_adapter: OmopEmbAdapter | None = None,
-    llm_adapter: LLMAdapter | None = None,
-    embedding_configuration_detail: str | None = None,
+    adapters: Adapters | None = None,
+    *,
     vocab_service: VocabService | None = None,
+    plugins: Mapping[str, object] | None = None,
+    plugin_issues: Mapping[str, str] | None = None,
 ) -> None:
+    adapters = adapters or Adapters()
+    graph_adapter = adapters.omop_graph
+    emb_adapter = adapters.omop_emb
+    llm_adapter = adapters.llm
+    embedding_configuration_detail = adapters.embedding_configuration_detail
     probe_cache: dict[str, tuple[float, tuple[bool, str | None]]] = {}
 
     def cached_probe(
@@ -117,8 +121,8 @@ def register_system_tools(
 
     @server.tool("system_status", toolsets=(Toolset.SYSTEM,))
     async def system_status() -> dict[str, Any]:
-        """Health of each configured backend (overall: healthy, degraded or unavailable). Call it
-        when a capability seems missing."""
+        """Health of each configured backend (overall: healthy, degraded or unavailable) and a
+        list of loaded plugins and plugin issues. Call it when a capability seems missing."""
         # Only configured backends appear in components. Full-text and embedding live
         # probes are briefly cached. embedding_resolver_active requires a complete
         # read-only vector-store and resolved-model configuration accepted by the graph.
@@ -128,17 +132,17 @@ def register_system_tools(
 
         if graph_adapter is not None:
             available, detail = graph_adapter.probe()
-            fulltext_live: tuple[bool, str | None] | None = None
+            fulltext_available: bool | None = None
+            fulltext_detail: str | None = None
             if available and vocab_service is not None:
-                fulltext_live = cached_probe("fulltext", vocab_service.probe_fulltext)
-                if not fulltext_live[0]:
-                    detail = _join_details(detail, fulltext_live[1])
+                fulltext_available, fulltext_detail = cached_probe(
+                    "fulltext", vocab_service.probe_fulltext
+                )
             components["omop_graph"] = {
-                "available": available and (fulltext_live is None or fulltext_live[0]),
+                "available": available,
                 "db_connected": available,
-                "fulltext_available": (
-                    fulltext_live[0] if fulltext_live is not None else None
-                ),
+                "fulltext_available": fulltext_available,
+                "fulltext_detail": fulltext_detail,
                 "embedding_resolver_active": graph_adapter.embedding_resolver_active,
                 "detail": detail,
             }
@@ -230,6 +234,10 @@ def register_system_tools(
         else:
             overall = "unavailable"
 
+        components["plugins"] = {
+            "loaded": sorted(plugins or {}),
+            "issues": dict(sorted((plugin_issues or {}).items())),
+        }
         return {"overall": overall, "components": components}
 
     @server.tool("system_vocabulary_catalogue", toolsets=(Toolset.SYSTEM,))

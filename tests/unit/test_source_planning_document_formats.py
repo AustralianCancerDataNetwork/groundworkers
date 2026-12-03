@@ -46,6 +46,7 @@ def _docx_bytes(*, with_table: bool = True) -> bytes:
 
 def _minimal_pdf(texts: tuple[str, ...], *, table: bool) -> bytes:
     """Build a tiny PDF with stdlib only; table geometry is real PDF drawing data."""
+    pytest.importorskip("pdfplumber")
     commands = []
     if table:
         for y in (160, 135, 110):
@@ -119,7 +120,6 @@ def test_docx_real_table_fills_vertical_merge_and_paragraph_fallback():
 
 @pytest.mark.required_format
 def test_pdf_real_table_and_text_fallback():
-    pytest.importorskip("pdfplumber")
     decomposer = TableDecomposer()
     table = decomposer.decompose(_minimal_pdf((), table=True), SourceFormat.PDF, "codes.pdf")[0]
     fallback = decomposer.decompose(
@@ -140,14 +140,15 @@ def test_pdf_real_table_and_text_fallback():
 
 
 @pytest.mark.parametrize(
-    ("source_format", "content", "filename"),
+    ("source_format", "content", "filename", "module_name"),
     [
-        (SourceFormat.XLSX, b"not an xlsx", "x.xlsx"),
-        (SourceFormat.DOCX, b"not a docx", "x.docx"),
-        (SourceFormat.PDF, b"not a pdf", "x.pdf"),
+        (SourceFormat.XLSX, b"not an xlsx", "x.xlsx", "openpyxl"),
+        (SourceFormat.DOCX, b"not a docx", "x.docx", "docx"),
+        (SourceFormat.PDF, b"not a pdf", "x.pdf", "pdfplumber"),
     ],
 )
-def test_corrupt_document_returns_no_tables(source_format, content, filename):
+def test_corrupt_document_returns_no_tables(source_format, content, filename, module_name):
+    pytest.importorskip(module_name)
     assert TableDecomposer().decompose(content, source_format, filename) == []
 
 

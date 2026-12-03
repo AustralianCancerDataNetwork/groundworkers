@@ -388,10 +388,9 @@ def register_mapping_tools(
     ) -> dict[str, Any]:
         """Resolve a structured mapping expression to standard OMOP concepts.
 
-        Accepts a list of items each specifying a vocabulary_id and concept_code (or
-        concept_id). Resolves each to its standard equivalent(s) and optionally
-        deduplicates the combined result set. Useful for batch-resolving a pre-defined
-        concept set from source vocabulary codes.
+        Each item must specify a concept_id and can set include_descendants or exclude.
+        Resolves each to its standard equivalent(s) by default and can deduplicate the
+        combined result set.
         """
         try:
             return mapping_service.concept_resolve_mapping_expression(

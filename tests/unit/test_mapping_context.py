@@ -123,7 +123,7 @@ class ContextPlugin:
 
 
 def test_application_wires_one_shared_mapping_context_into_plugins(monkeypatch):
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [ContextPlugin()])
+    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: ([ContextPlugin()], {}))
 
     app = build_application(build_app_config_from_stack(build_cdm_stack()))
 

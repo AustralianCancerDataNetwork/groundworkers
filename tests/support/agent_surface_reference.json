@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9263,
+    "approx_model_visible_tokens": 9253,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 37055,
+    "model_visible_tool_chars": 37012,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
     "tools_exposing_model_name": 11,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 51224,
+    "total_tool_chars": 51180,
     "unbounded_numeric_params": 35
   },
   "tool_metrics": {
@@ -370,13 +370,13 @@
       ]
     },
     "concept_resolve_mapping_expression": {
-      "chars": 1084,
-      "description_chars": 337,
+      "chars": 993,
+      "description_chars": 247,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 445,
-      "model_visible_chars": 816,
+      "model_visible_chars": 726,
       "output_schema_chars": 100,
       "params": 4,
       "unbounded_numeric_params": []
@@ -580,13 +580,13 @@
       "unbounded_numeric_params": []
     },
     "system_status": {
-      "chars": 441,
-      "description_chars": 119,
+      "chars": 488,
+      "description_chars": 166,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 66,
-      "model_visible_chars": 198,
+      "model_visible_chars": 245,
       "output_schema_chars": 79,
       "params": 0,
       "unbounded_numeric_params": []
@@ -1707,7 +1707,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Resolve a structured mapping expression to standard OMOP concepts.\n\nAccepts a list of items each specifying a vocabulary_id and concept_code (or\nconcept_id). Resolves each to its standard equivalent(s) and optionally\ndeduplicates the combined result set. Useful for batch-resolving a pre-defined\nconcept set from source vocabulary codes.",
+      "description": "Resolve a structured mapping expression to standard OMOP concepts.\n\nEach item must specify a concept_id and can set include_descendants or exclude.\nResolves each to its standard equivalent(s) by default and can deduplicate the\ncombined result set.",
       "inputSchema": {
         "properties": {
           "deduplicate": {
@@ -3149,7 +3149,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Health of each configured backend (overall: healthy, degraded or unavailable). Call it\nwhen a capability seems missing.",
+      "description": "Health of each configured backend (overall: healthy, degraded or unavailable) and a\nlist of loaded plugins and plugin issues. Call it when a capability seems missing.",
       "inputSchema": {
         "properties": {},
         "title": "system_statusArguments",

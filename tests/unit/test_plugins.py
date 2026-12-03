@@ -132,7 +132,7 @@ def _embedding_stack(tmp_path: Path, extra: dict | None = None):
 def test_discover_plugins_returns_empty_controlled_registry(monkeypatch) -> None:
     """A core-only host has no plugins when the registry boundary is empty."""
     monkeypatch.setattr("groundworkers.plugins.entry_points", lambda **_kwargs: ())
-    assert discover_plugins() == []
+    assert discover_plugins() == ([], {})
 
 
 class FakeEntryPoint:
@@ -153,10 +153,10 @@ def test_discover_plugins_loads_one_and_multiple_plugins(monkeypatch) -> None:
     second.config_cls = None
     registry = [FakeEntryPoint("first", first)]
     monkeypatch.setattr("groundworkers.plugins.entry_points", lambda **_kwargs: registry)
-    assert discover_plugins() == [first]
+    assert discover_plugins() == ([first], {})
 
     registry.append(FakeEntryPoint("second", second))
-    assert discover_plugins() == [first, second]
+    assert discover_plugins() == ([first, second], {})
 
 
 def test_broken_plugin_entry_point_does_not_hide_a_valid_plugin(monkeypatch) -> None:
@@ -164,30 +164,63 @@ def test_broken_plugin_entry_point_does_not_hide_a_valid_plugin(monkeypatch) -> 
     monkeypatch.setattr(
         "groundworkers.plugins.entry_points",
         lambda **_kwargs: (
-            FakeEntryPoint("broken", error=ImportError("plugin import failed")),
+            FakeEntryPoint("broken", error=ImportError("private exception details")),
             FakeEntryPoint("valid", valid),
         ),
     )
 
-    assert discover_plugins() == [valid]
+    assert discover_plugins() == ([valid], {"broken": "plugin import failed"})
 
 
-def test_discovery_rejects_duplicate_plugin_identities(monkeypatch) -> None:
+def test_server_skips_every_duplicate_plugin_and_reports_discovery_issues(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    class DuplicatePlugin(FakePlugin):
+        name = "duplicate"
+        config_cls = None
+
+        def build(self, context, config):
+            pytest.fail("A plugin with a duplicate name should never build")
+
     monkeypatch.setattr(
         "groundworkers.plugins.entry_points",
-        lambda **_kwargs: (FakeEntryPoint("one", FakePlugin()), FakeEntryPoint("two", FakePlugin())),
+        lambda **_kwargs: (
+            FakeEntryPoint("one", DuplicatePlugin()),
+            FakeEntryPoint("valid", FakePlugin()),
+            FakeEntryPoint("broken", error=ImportError("private exception details")),
+            FakeEntryPoint("two", DuplicatePlugin()),
+        ),
     )
-    with pytest.raises(ValueError, match="not unique"):
-        discover_plugins()
+    config = build_app_config_from_stack(_embedding_stack(tmp_path))
+    app = build_application(config)
+    server = create_server(config, app)
+
+    assert "knowledge_catalogue" in server.list_tools()
+    assert server.call("fake_plugin_greet") == {"greeting": "hello"}
+    assert app.plugin_issues == {
+        "broken": "plugin import failed",
+        "duplicate": "duplicate plugin name",
+    }
+    assert server.call("system_status")["components"]["plugins"] == {
+        "loaded": ["fake_plugin"],
+        "issues": app.plugin_issues,
+    }
+
+
+@pytest.fixture
+def installed_fake_plugin(monkeypatch):
+    monkeypatch.setattr(
+        "groundworkers.plugins.entry_points",
+        lambda **_kwargs: (FakeEntryPoint("fake_plugin", FakePlugin()),),
+    )
 
 
 def test_build_application_uses_config_defaults_when_no_section_present(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, installed_fake_plugin
 ) -> None:
     """A package's own fields may all have usable defaults, so an absent
     [tools.fake_plugin] section is not itself a reason to skip -- same as
     GroundworkersConfig resolving fine with no [tools.groundworkers] at all."""
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [FakePlugin()])
     config = build_app_config_from_stack(_embedding_stack(tmp_path))  # no section
     app = build_application(config)
     state = cast(dict, app.plugins["fake_plugin"])
@@ -195,9 +228,8 @@ def test_build_application_uses_config_defaults_when_no_section_present(
 
 
 def test_build_application_honors_an_explicit_config_value(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, installed_fake_plugin
 ) -> None:
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [FakePlugin()])
     config = build_app_config_from_stack(
         _embedding_stack(tmp_path, {"greeting": "hi there"})
     )
@@ -209,13 +241,12 @@ def test_build_application_honors_an_explicit_config_value(
 
 
 def test_build_application_skips_a_plugin_with_an_invalid_config_value(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, installed_fake_plugin
 ) -> None:
     """A field failing its own pydantic constraint is a validation error,
     which PackageConfigBase.validate_candidate raises as ConfigurationError --
     confirm the host treats that the same as "not configured" (skip, log,
     keep starting up) rather than a fatal error."""
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [FakePlugin()])
     config = build_app_config_from_stack(_embedding_stack(tmp_path, {"retries": -1}))
     app = build_application(config)
     assert "fake_plugin" not in app.plugins
@@ -223,11 +254,10 @@ def test_build_application_skips_a_plugin_with_an_invalid_config_value(
 
 
 def test_build_application_skips_plugin_when_prerequisite_backend_is_absent(
-    monkeypatch,
+    installed_fake_plugin,
 ) -> None:
     """A CDM-only stack has no vector store; build() opts out on its own
     terms, the same way a core service does when its adapter is unavailable."""
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [FakePlugin()])
     config = build_app_config_from_stack(build_cdm_stack())
     app = build_application(config)
     assert "fake_plugin" not in app.plugins
@@ -236,52 +266,59 @@ def test_build_application_skips_plugin_when_prerequisite_backend_is_absent(
     }
 
 
-def test_create_server_registers_plugin_tools(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [FakePlugin()])
+def test_create_server_registers_plugin_tools(tmp_path: Path, installed_fake_plugin) -> None:
     config = build_app_config_from_stack(
         _embedding_stack(tmp_path, {"greeting": "hi"})
     )
     server = create_server(config)
     assert "fake_plugin_greet" in server.list_tools()
     assert server.call("fake_plugin_greet") == {"greeting": "hi"}
+    assert server.call("fake_plugin_fail") == {
+        "error": True, "code": "NOT_FOUND", "message": "nothing here",
+    }
 
 
 def test_create_server_skips_registration_when_build_returns_none(
-    monkeypatch,
+    installed_fake_plugin,
 ) -> None:
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [FakePlugin()])
     config = build_app_config_from_stack(build_cdm_stack())
     server = create_server(config)
     assert "fake_plugin_greet" not in server.list_tools()
 
 
-def test_plugin_tool_errors_come_back_in_the_shared_shape(
-    tmp_path: Path, monkeypatch
-) -> None:
-    """A plugin's GroundworkersError survives the shared server.tool() guard
-    unmodified, without the plugin writing its own try/except."""
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [FakePlugin()])
-    config = build_app_config_from_stack(_embedding_stack(tmp_path))
-    server = create_server(config)
-    result = server.call("fake_plugin_fail")
-    assert result == {"error": True, "code": "NOT_FOUND", "message": "nothing here"}
-
-
-def test_describe_reports_loaded_plugin_names(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [FakePlugin()])
+def test_describe_reports_loaded_plugin_names(tmp_path: Path, installed_fake_plugin) -> None:
     config = build_app_config_from_stack(_embedding_stack(tmp_path))
     app = build_application(config)
     assert sorted(app.plugins) == ["fake_plugin"]
 
 
-def test_plugin_identities_must_be_unique_and_match_their_config() -> None:
-    with pytest.raises(ValueError, match="not unique"):
-        validate_plugin_identities([FakePlugin(), FakePlugin()])
-
+def test_plugin_identities_must_match_their_config() -> None:
     mismatched = FakePlugin()
     mismatched.name = "different_name"
     with pytest.raises(ValueError, match="names must match"):
         validate_plugin_identities([mismatched])
+
+
+def test_supported_plugin_imports_reexport_the_host_objects() -> None:
+    from groundworkers import plugins
+    from groundworkers.base.errors import embedding_store_error
+    from groundworkers.base.server import PromptArgument
+    from groundworkers.bootstrap import build_app_config
+
+    assert plugins.GroundworkersError is GroundworkersError
+    assert plugins.embedding_store_error is embedding_store_error
+    assert plugins.PromptArgument is PromptArgument
+    assert plugins.build_app_config is build_app_config
+
+
+def test_plugin_maintenance_imports_reexport_the_setup_commands() -> None:
+    pytest.importorskip("groundskeeping")
+    from groundworkers.application.setup import maintenance_runs
+    from groundworkers.plugins import Command, CommandPlan, CommandStep
+
+    assert Command is maintenance_runs.Command
+    assert CommandPlan is maintenance_runs.CommandPlan
+    assert CommandStep is maintenance_runs.CommandStep
 
 
 def test_optional_readiness_contract_is_headless_and_transport_stable(

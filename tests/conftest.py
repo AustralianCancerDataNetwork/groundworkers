@@ -20,6 +20,14 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _empty_plugin_discovery():
+    """Core tests opt in to any plugin entry points they want to exercise."""
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr("groundworkers.plugins.entry_points", lambda **_kwargs: ())
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _isolated_env_file(tmp_path_factory, monkeypatch):
     """Keep the recorded config location out of the developer's home directory.

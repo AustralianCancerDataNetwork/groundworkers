@@ -1,6 +1,10 @@
+from unittest.mock import MagicMock
 
+import pytest
 
+from groundworkers.app import Adapters
 from groundworkers.base.server import GroundworkersMCPServer
+from groundworkers.services.vocab import VocabService
 from groundworkers.tools.system_tools import register_system_tools
 
 # ---------------------------------------------------------------------------
@@ -114,10 +118,12 @@ def _server(
     server = GroundworkersMCPServer("test-server")
     register_system_tools(
         server,
-        graph_adapter=graph,
-        emb_adapter=emb,
-        llm_adapter=llm,
-        embedding_configuration_detail=embedding_configuration_detail,
+        Adapters(
+            omop_graph=graph,
+            omop_emb=emb,
+            llm=llm,
+            embedding_configuration_detail=embedding_configuration_detail,
+        ),
         vocab_service=vocab,
     )
     return server
@@ -158,7 +164,7 @@ def test_system_status_overall_unavailable_when_no_adapters_configured():
     server = _server()
     result = server.call("system_status")
     assert result["overall"] == "unavailable"
-    assert result["components"] == {}
+    assert result["components"] == {"plugins": {"loaded": [], "issues": {}}}
 
 
 def test_system_status_overall_healthy_with_only_graph_configured():
@@ -238,11 +244,38 @@ def test_system_status_reports_fulltext_smoke_failure():
     result = server.call("system_status")
 
     comp = result["components"]["omop_graph"]
-    assert result["overall"] == "unavailable"
-    assert comp["available"] is False
+    assert result["overall"] == "healthy"
+    assert comp["available"] is True
     assert comp["db_connected"] is True
     assert comp["fulltext_available"] is False
-    assert "smoke probe failed" in comp["detail"]
+    assert "smoke probe failed" in comp["fulltext_detail"]
+    assert comp["detail"] is None
+
+
+@pytest.mark.parametrize(
+    ("dialect", "fulltext_available", "detail"),
+    [
+        ("duckdb", False, "PostgreSQL full-text search is unavailable on DuckDB."),
+        ("postgresql", True, None),
+    ],
+)
+def test_system_status_reports_fulltext_capability_by_dialect(
+    monkeypatch, dialect, fulltext_available, detail,
+):
+    cdm = MagicMock()
+    cdm.vocab_engine.dialect.name = dialect
+    session = cdm.session.return_value.__enter__.return_value
+    session.execute.return_value.scalar_one_or_none.return_value = "Diabetes"
+    vocab = VocabService(cdm)
+    monkeypatch.setattr(vocab, "search_fulltext", lambda *args, **kwargs: ([object()], True))
+    server = _server(graph=StubGraphAdapter(), vocab=vocab)
+
+    result = server.call("system_status")
+    graph = result["components"]["omop_graph"]
+    assert result["overall"] == "healthy"
+    assert graph["available"] is True
+    assert graph["fulltext_available"] is fulltext_available
+    assert graph["fulltext_detail"] == detail
 
 
 def test_system_status_caches_live_probes_briefly():

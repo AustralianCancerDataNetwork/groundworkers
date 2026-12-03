@@ -88,7 +88,7 @@ def test_lint_plugins_reports_results_without_building_runtime(
     )
     monkeypatch.setattr(
         "groundworkers.plugins.discover_plugins",
-        lambda: [LinterPlugin(), NonLinterPlugin()],
+        lambda: ([LinterPlugin(), NonLinterPlugin()], {}),
     )
 
     main(["lint-plugins", "--config-path", "/tmp/stack.toml"])
@@ -105,7 +105,7 @@ def test_lint_plugins_reports_invalid_config_without_leaking_error_text(
 ) -> None:
     monkeypatch.setattr("groundworkers.server.load_stack_config", lambda _path: object())
     monkeypatch.setattr(
-        "groundworkers.plugins.discover_plugins", lambda: [InvalidConfigLinter()]
+        "groundworkers.plugins.discover_plugins", lambda: ([InvalidConfigLinter()], {})
     )
 
     with pytest.raises(SystemExit) as exit_info:
@@ -134,7 +134,7 @@ def test_lint_plugins_resolves_relative_files_from_selected_config(
     monkeypatch.chdir(work_dir)
     monkeypatch.setattr("groundworkers.server.load_stack_config", lambda _path: object())
     monkeypatch.setattr(
-        "groundworkers.plugins.discover_plugins", lambda: [RelativeCatalogueLinter()]
+        "groundworkers.plugins.discover_plugins", lambda: ([RelativeCatalogueLinter()], {})
     )
 
     main(["lint-plugins", "--config-path", str(config_file)])

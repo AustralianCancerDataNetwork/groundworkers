@@ -415,7 +415,8 @@ def build_application(config: AppConfig) -> GroundworkersApp:
     adapters = build_adapters(config)
     services = build_services(config, adapters)
     context = _build_plugin_context(config, adapters, services)
-    plugin_definitions = tuple(discover_plugins())
+    discovered, discovery_issues = discover_plugins()
+    plugin_definitions = tuple(discovered)
     plugins, plugin_issues = _build_plugins(config, context, plugin_definitions)
     return GroundworkersApp(
         config=config,
@@ -423,5 +424,5 @@ def build_application(config: AppConfig) -> GroundworkersApp:
         services=services,
         plugins=plugins,
         plugin_definitions=plugin_definitions,
-        plugin_issues=plugin_issues,
+        plugin_issues={**discovery_issues, **plugin_issues},
     )

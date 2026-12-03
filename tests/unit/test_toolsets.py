@@ -202,7 +202,7 @@ def test_plugin_context_restores_nested_and_failed_registrations():
             raise RuntimeError("registration failed")
         server.tool("outer")(_stub_tool)
     server.tool("outside")(_stub_tool)
-    assert server.describe_tools()["inner"]["toolsets"] == ["plugin:inner"]
+    assert "inner" not in server.describe_tools()
     assert server.describe_tools()["outer"]["toolsets"] == ["plugin:outer"]
     assert server.describe_tools()["outside"]["toolsets"] == []
 
@@ -210,6 +210,9 @@ def test_plugin_context_restores_nested_and_failed_registrations():
 def test_create_server_applies_plugin_defaults_and_explicit_tags_after_failure():
     def register_failing(server, state):
         server.tool("defaulted")(_stub_tool)
+        server.resource("example://failed")(_stub_tool)
+        server.prompt("failed_prompt")(_stub_tool)
+        server.tool("system_status")(_stub_tool)
         raise RuntimeError("registration failed")
 
     def register_custom(server, state):
@@ -235,7 +238,21 @@ def test_create_server_applies_plugin_defaults_and_explicit_tags_after_failure()
     server = create_server(build_app_config_from_stack(build_cdm_stack()), app)
     server.tool("outside")(_stub_tool)
     described = server.describe_tools()
-    assert described["defaulted"]["toolsets"] == ["plugin:failing"]
+    assert "defaulted" not in described
+    with pytest.raises(KeyError, match="defaulted"):
+        server.call("defaulted")
+    with pytest.raises(KeyError, match="failed_prompt"):
+        server.call_prompt("failed_prompt")
+    captured = {}
+    with patch.object(FastMCP, "run", lambda mcp, **kwargs: captured.update(app=mcp)):
+        server.run()
+    with pytest.raises(ValueError, match="Unknown resource"):
+        asyncio.run(captured["app"].read_resource("example://failed"))
+    assert described["system_status"]["toolsets"] == ["system"]
+    assert server.call("system_status")["components"]["plugins"] == {
+        "loaded": ["custom"],
+        "issues": {"failing": "plugin registration failed"},
+    }
     assert described["custom"]["toolsets"] == ["custom:search", "search"]
     assert described["next_default"]["toolsets"] == ["plugin:custom"]
     assert described["outside"]["toolsets"] == []

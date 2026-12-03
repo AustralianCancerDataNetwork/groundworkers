@@ -4,7 +4,7 @@ Two tools report on overall availability and the OMOP vocabulary catalogue for a
 
 ## `system_status`
 
-Returns availability and health details for each configured backend. Takes no arguments.
+Returns the health of each configured backend, the names of loaded plugins, and short reasons for plugin failures. Takes no arguments.
 
 **Response**:
 
@@ -15,6 +15,8 @@ Returns availability and health details for each configured backend. Takes no ar
     "omop_graph": {
       "available": true,
       "db_connected": true,
+      "fulltext_available": true,
+      "fulltext_detail": null,
       "embedding_resolver_active": true,
       "detail": null
     },
@@ -24,6 +26,10 @@ Returns availability and health details for each configured backend. Takes no ar
       "model_count": 1,
       "model_backend_configured": true,
       "detail": null
+    },
+    "plugins": {
+      "loaded": [],
+      "issues": {}
     }
   }
 }
@@ -31,11 +37,15 @@ Returns availability and health details for each configured backend. Takes no ar
 
 `overall` is one of:
 
-- `healthy`: all configured components are available
-- `degraded`: at least one configured component is unavailable
-- `unavailable`: no configured components are available, or none are configured
+- `healthy` when all configured backends are available
+- `degraded` when some configured backends are available
+- `unavailable` when no configured backend is available
 
-`components` only includes backends that are configured for the current runtime. For `omop_emb`, `available` means the vector store can be inspected and contains at least one registered model. `model_backend_configured` tells you whether live text search and encoding can call the configured embedding model. Stored-neighbour lookup can still work when this is `false`.
+`components` lists configured backends and a `plugins` entry. Backend availability determines `overall`. `plugins.loaded` lists plugin names, and `plugins.issues` maps names to short reasons why those plugins were skipped.
+
+For `omop_graph`, `fulltext_available` reports the optional full-text capability independently of graph health. On DuckDB, a healthy graph reports `fulltext_available: false`. `fulltext_detail` explains why this capability is unavailable, when known.
+
+For `omop_emb`, `available` means the vector store can be inspected and contains at least one registered model. `model_backend_configured` tells you whether live text search and encoding can call the configured embedding model. Stored-neighbour lookup can still work when this is `false`.
 
 Use this tool when you want to confirm:
 

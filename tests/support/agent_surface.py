@@ -226,7 +226,7 @@ def reference_server() -> Iterator[Any]:
         stack.connections["embedding_main"].database_name = str(Path(tmp) / "emb.db")
         add_chat_model(stack)
         config = build_app_config_from_stack(stack)
-        with patch("groundworkers.app.discover_plugins", return_value=[]):
+        with patch("groundworkers.plugins.entry_points", return_value=()):
             yield create_server(config)
 
 
