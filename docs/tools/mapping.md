@@ -96,10 +96,7 @@ Representative response sections:
 - `warnings`
 
 In MCP, a lexical channel looks like `{"available": true, "count": 2}`. The embedding channel
-looks like `{"available": true, "requested": 5, "returned": 2, "complete": false}` when it finds
-two of five requested candidates. An available embedding channel adds a warning when it returns
-fewer candidates than requested. An unavailable channel reports zero returned candidates and
-a warning with the reason it could not run.
+looks like `{"available": true, "requested": 5, "returned": 2}` when it finds two of five requested candidates. An available embedding channel adds a warning when it returns fewer candidates than requested. A short list can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. An unavailable channel reports zero returned candidates and a warning with the reason it could not run.
 
 Channel counts apply before the merged-list limit. With `standard_only=true`, they reflect
 post-filtering, deduplication within each channel, and `per_channel_limit`. The direct Python

@@ -153,7 +153,7 @@ def register_mapping_tools(
         channels found each candidate. Pass domain when known. Candidates are leads: check
         standard_concept and domain_id, then the hierarchy (concept_mapping_context,
         concept_descendants) before choosing.
-        Check embedding completeness before interpreting a short candidate list."""
+        Compare the embedding channel's returned with requested before treating a short list as evidence that nothing fits."""
         # Keep channel results in the service response for in-process and REST callers.
         # Only the MCP boundary below replaces them with availability and counts.
         try:
@@ -185,7 +185,6 @@ def register_mapping_tools(
                                 "available",
                                 "requested",
                                 "returned",
-                                "complete",
                             )
                         }
                         if name == "embedding"

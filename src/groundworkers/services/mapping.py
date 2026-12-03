@@ -12,7 +12,7 @@ from groundworkers.base.ancestry import (
 )
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
-from groundworkers.base.results import embedding_completeness
+from groundworkers.base.results import embedding_result_count
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.services.ancestry import (
     ancestor_path_evidence,
@@ -445,7 +445,7 @@ class MappingService:
 
         if (embedding := channels.get("embedding")) is not None:
             embedding.update(
-                embedding_completeness(
+                embedding_result_count(
                     per_channel_limit,
                     len(embedding["results"]),
                     warnings if embedding["available"] else None,

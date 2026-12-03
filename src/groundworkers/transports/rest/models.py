@@ -55,7 +55,6 @@ class CandidateBundleChannel(BaseModel):
 class CandidateBundleEmbeddingChannel(CandidateBundleChannel):
     requested: int
     returned: int
-    complete: bool
 
 
 class CandidateBundleResponse(BaseModel):

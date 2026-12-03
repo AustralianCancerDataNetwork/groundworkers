@@ -10,7 +10,7 @@ from pydantic import Field
 from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapter
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
-from groundworkers.base.results import embedding_completeness
+from groundworkers.base.results import embedding_result_count
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.mapping import (
     EMBEDDING_CANDIDATE_WINDOW,
@@ -180,7 +180,7 @@ def register_embedding_tools(
         """Semantic search by meaning. Use it for abbreviations, paraphrases, misspellings or
         non-English terms that word-based search misses. Similar meaning is not equivalence:
         confirm hits with concept_get and the hierarchy.
-        Check completeness before treating a short list as evidence that nothing fits."""
+        Compare returned with requested before treating a short list as evidence that nothing fits."""
         if not query.strip():
             return {
                 "error": True,
@@ -208,7 +208,7 @@ def register_embedding_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
         result.update(
-            embedding_completeness(
+            embedding_result_count(
                 safe_limit, len(result["results"]), result.setdefault("warnings", [])
             )
         )
@@ -229,7 +229,7 @@ def register_embedding_tools(
 
         All queries share the same search filters. Use separate calls when
         domain, vocabulary, or model constraints differ.
-        Completeness is reported per query, in input order.
+        For each query, compare returned with requested before treating a short list as evidence that nothing fits.
         """
         if not queries:
             raise GroundworkersError("INVALID_INPUT", "queries must be non-empty")
@@ -267,8 +267,8 @@ def register_embedding_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
         warnings = result.setdefault("warnings", [])
-        result["completeness"] = [
-            embedding_completeness(
+        result["result_counts"] = [
+            embedding_result_count(
                 safe_limit, len(rows), warnings, label=f"query {index} ({query!r})"
             )
             for index, (query, rows) in enumerate(

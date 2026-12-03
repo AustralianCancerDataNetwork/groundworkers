@@ -261,14 +261,15 @@ def test_sequential_rest_calls_use_one_loop_for_the_shared_embedding_model(monke
         assert response.status_code == 200, response.text
     payloads = [response.json() for response in responses]
     channels = [payload["channels"]["embedding"] for payload in payloads]
-    assert [channel["available"] for channel in channels] == [True, True]
     assert encoder.queries == ["first", "second"]
     for payload, channel in zip(payloads, channels, strict=True):
-        assert (channel["requested"], channel["returned"], channel["complete"]) == (
-            2,
-            0,
-            False,
-        )
+        assert channel == {
+            "available": True,
+            "results": [],
+            "retrieval_notes": ["semantic retrieval from omop-emb"],
+            "requested": 2,
+            "returned": 0,
+        }
         assert payload["warnings"] == [
             "Embedding channel returned 0 of 2 requested results."
         ]

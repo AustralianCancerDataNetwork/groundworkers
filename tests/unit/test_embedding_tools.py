@@ -230,7 +230,6 @@ def test_embedding_search_calls_adapter_with_clamped_limit_and_filters():
         "model_name": "demo-model",
         "requested": 50,
         "returned": 1,
-        "complete": False,
         "warnings": ["Embedding search returned 1 of 50 requested results."],
         "results": [
             {
@@ -289,7 +288,7 @@ def test_embedding_search_batch_passes_shared_filters_and_batch_size():
         "query_texts": ["hypertension", "diabetes"],
         "model_name": "demo-model",
         "results": [[], []],
-        "completeness": [{"requested": 50, "returned": 0, "complete": False}] * 2,
+        "result_counts": [{"requested": 50, "returned": 0}] * 2,
         "warnings": [
             "query 1 ('hypertension') returned 0 of 50 requested results.",
             "query 2 ('diabetes') returned 0 of 50 requested results.",
@@ -380,7 +379,7 @@ def test_standard_embedding_search_keeps_cross_domain_targets_without_domain():
             "similarity": 0.8,
         }
     ]
-    assert (result["requested"], result["returned"], result["complete"]) == (2, 2, True)
+    assert (result["requested"], result["returned"]) == (2, 2)
     assert result["warnings"] == []
 
 
@@ -452,10 +451,10 @@ def test_standard_embedding_batch_maps_once_and_aligns_each_query_warning():
         "query 1 ('first') returned 1 of 10 requested results.",
         "query 2 ('second') returned 1 of 10 requested results.",
     ]
-    assert result["completeness"] == [{"requested": 10, "returned": 1, "complete": False}] * 2
+    assert result["result_counts"] == [{"requested": 10, "returned": 1}] * 2
 
 
-def test_embedding_batch_reports_completeness_in_query_order():
+def test_embedding_batch_reports_result_counts_in_query_order():
     vocab = Mock(spec=VocabService)
     vocab.resolve_domain.return_value = None
     adapter = StubEmbAdapter()
@@ -466,9 +465,9 @@ def test_embedding_batch_reports_completeness_in_query_order():
         "embedding_search_batch", queries=["first", "second"], standard_only=True, limit=1
     )
 
-    assert result["completeness"] == [
-        {"requested": 1, "returned": 0, "complete": False},
-        {"requested": 1, "returned": 1, "complete": True},
+    assert result["result_counts"] == [
+        {"requested": 1, "returned": 0},
+        {"requested": 1, "returned": 1},
     ]
     assert result["warnings"] == ["query 1 ('first') returned 0 of 1 requested results."]
     vocab.navigate_to_standard.assert_not_called()

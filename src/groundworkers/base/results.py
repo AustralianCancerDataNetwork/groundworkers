@@ -38,25 +38,23 @@ class DatasetStatus(BaseModel):
     issues: list[str] = Field(default_factory=list)
 
 
-class EmbeddingCompleteness(TypedDict):
+class EmbeddingResultCount(TypedDict):
     requested: int
     returned: int
-    complete: bool
 
 
-def embedding_completeness(
+def embedding_result_count(
     requested: int,
     returned: int,
     warnings: list[str] | None,
     *,
     label: str = "Embedding search",
-) -> EmbeddingCompleteness:
-    complete = returned >= requested
-    if not complete and warnings is not None:
+) -> EmbeddingResultCount:
+    if returned < requested and warnings is not None:
         warnings.append(
             f"{label} returned {returned} of {requested} requested results."
         )
-    return {"requested": requested, "returned": returned, "complete": complete}
+    return {"requested": requested, "returned": returned}
 
 
 def enum_value(value: object) -> str | None:
