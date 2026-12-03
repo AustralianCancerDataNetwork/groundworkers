@@ -14,6 +14,7 @@ module is the runtime contract that document describes.
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from enum import StrEnum
@@ -29,6 +30,10 @@ from oa_configurator import (  # type: ignore[import-untyped]
 )
 from sqlalchemy.engine import Engine
 
+from groundworkers.base.errors import GroundworkersError as GroundworkersError
+from groundworkers.base.errors import embedding_store_error as embedding_store_error
+from groundworkers.base.server import PromptArgument as PromptArgument
+from groundworkers.bootstrap import build_app_config as build_app_config
 from groundworkers.services.knowledge import KnowledgePackReader
 
 if TYPE_CHECKING:
@@ -37,12 +42,28 @@ if TYPE_CHECKING:
         ConfigWorkflowSpec,
         MutationOperation,
     )
-    from groundskeeping.contracts import CommandPlan
 
+    from groundworkers.application.setup.maintenance_runs import Command as Command
+    from groundworkers.application.setup.maintenance_runs import (
+        CommandPlan as CommandPlan,
+    )
+    from groundworkers.application.setup.maintenance_runs import (
+        CommandStep as CommandStep,
+    )
     from groundworkers.services.grounding import ConceptGroundingService
     from groundworkers.services.mapping import MappingService
 
 logger = logging.getLogger(__name__)
+
+
+def __getattr__(name: str) -> Any:
+    # Maintenance commands require the optional setup console dependencies.
+    if name in {"Command", "CommandPlan", "CommandStep"}:
+        from groundworkers.application.setup import maintenance_runs
+
+        return getattr(maintenance_runs, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 _PLUGIN_SETUP_FIELD_KINDS = frozenset(
     {
@@ -487,40 +508,38 @@ def lint_plugin_config(
     return report
 
 
-def discover_plugins() -> list[GroundworkersPlugin]:
-    """Discover installed plugins via the `groundworkers.plugins` entry-point group.
-
-    Mirrors how `oa-configurator` discovers package config classes under its
-    own `omop.config` group — same mechanism, new group name. Called once
-    while building the runtime (`build_application`) and once while
-    registering tools (`create_server`); cheap enough that caching isn't
-    worth the added state.
-    """
+def discover_plugins() -> tuple[list[GroundworkersPlugin], dict[str, str]]:
+    """Load installed plugins and report skipped entry points and names."""
 
     discovered: list[GroundworkersPlugin] = []
+    issues: dict[str, str] = {}
     for entry_point in entry_points(group="groundworkers.plugins"):
         try:
             discovered.append(entry_point.load())
         except Exception:
+            issues[entry_point.name] = "plugin import failed"
             logger.exception(
                 "Could not load Groundworkers plugin entry point %s; skipping it.",
                 entry_point.name,
             )
-    validate_plugin_identities(discovered)
-    return discovered
+    plugins, identity_issues = validate_plugin_identities(discovered)
+    return plugins, {**issues, **identity_issues}
 
 
-def validate_plugin_identities(plugins: list[GroundworkersPlugin]) -> None:
-    """Reject ambiguous runtime/config identities before any plugin is built."""
+def validate_plugin_identities(
+    plugins: list[GroundworkersPlugin],
+) -> tuple[list[GroundworkersPlugin], dict[str, str]]:
+    """Skip shared plugin names and validate the remaining setup identities."""
 
-    seen: set[str] = set()
+    counts = Counter(plugin.name for plugin in plugins)
+    issues = {name: "duplicate plugin name" for name, count in counts.items() if count > 1}
+    for name in issues:
+        logger.warning("Multiple Groundworkers plugins use the name %r; skipping them.", name)
+    unique = [plugin for plugin in plugins if plugin.name not in issues]
     setup_seen: set[str] = set()
-    for plugin in plugins:
-        if not plugin.name or plugin.name in seen:
-            raise ValueError(
-                f"Groundworkers plugin name {plugin.name!r} is not unique."
-            )
-        seen.add(plugin.name)
+    for plugin in unique:
+        if not plugin.name:
+            raise ValueError("Groundworkers plugin name must not be empty.")
         if plugin.config_cls is not None and plugin.config_cls.tool_name != plugin.name:
             raise ValueError(
                 f"Groundworkers plugin {plugin.name!r} uses configuration identity "
@@ -558,3 +577,4 @@ def validate_plugin_identities(plugins: list[GroundworkersPlugin]) -> None:
                     f"argument kinds: {unsupported_kinds}."
                 )
             setup_seen.add(step.key)
+    return unique, issues

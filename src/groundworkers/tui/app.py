@@ -60,7 +60,8 @@ def build_groundworkers_tui_spec(
         )
 
     pages = [PageRegistration(route=SETUP_ROUTE, factory=setup_factory)]
-    for plugin in discover_plugins():
+    plugins, _ = discover_plugins()
+    for plugin in plugins:
         try:
             workflow_and_service = None
             if isinstance(plugin, GroundworkersPluginConfigUI):

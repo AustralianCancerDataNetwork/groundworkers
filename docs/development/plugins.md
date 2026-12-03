@@ -96,7 +96,7 @@ own toolsets. When omitted or empty during plugin registration, the server uses
 `register()` adds MCP tools, prompts, or resources against the state returned by `build()`. The shared MCP registration wrapper supplies the same safe error translation used by core tools. Code-defined prompts can continue to derive their arguments from the callable signature. A plugin publishing data-defined prompts can pass explicit string metadata with `PromptArgument`; this keeps dynamic pack fields out of Python closure signatures:
 
 ```python
-from groundworkers.base import PromptArgument
+from groundworkers.plugins import PromptArgument
 
 server.prompt(
     "my_pack_workflow",
@@ -146,6 +146,15 @@ Suppose your plugin needs a code map and a set of shape files to prepare a proje
 Use `PackContent.slots` for the pack’s typed data. For a named map, pass its `entries` to the runtime and keep `sha256` with any provenance you record. Pass the resolved `path` of each shape preset in the order supplied. Your consumer validates the assets for its use. For example, the projection runtime checks that a shape’s registry references and map lookups resolve.
 
 Handle a missing pack as `None`. A declared file that fails to load raises `PackSlotError`. See the [slot format and tool responses](../tools/knowledge.md#author-a-pack).
+
+## Supported plugin API
+
+Import the plugin contract and these host helpers from `groundworkers.plugins`:
+
+- `build_app_config` resolves the shared stack configuration for a plugin command.
+- `GroundworkersError` and `embedding_store_error` provide the host's tool error format and embedding store error translation.
+- `PromptArgument` declares named string arguments for an MCP prompt.
+- `Command`, `CommandPlan`, and `CommandStep` describe setup and maintenance work. They require the `groundworkers[tui]` extra.
 
 ## Package configuration
 
@@ -240,4 +249,6 @@ The command prints a JSON report and exits with status 1 if any linter reports a
 
 ## Lifecycle and diagnostics
 
-Groundworkers discovers the plugin set once per application build, validates its identities, resolves each package configuration, and builds state. MCP registration uses those same discovered objects. `groundworkers --describe` lists active plugins and safe `plugin_issues` for plugins skipped because their configuration, prerequisites, build, or registration failed.
+Groundworkers discovers plugins once per application build, validates their identities, resolves their configuration, and builds their state. If multiple plugins use the same name, Groundworkers skips all of them. If MCP registration fails, Groundworkers discards the tools, prompts, and resources added during that registration.
+
+`system_status` and `groundworkers --describe` list active plugins and short reasons for skipped plugins. Use the host logs for details.

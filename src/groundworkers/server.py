@@ -89,11 +89,10 @@ def create_server(
     register_text_prompts(server)
     register_system_tools(
         server,
-        app.adapters.omop_graph,
-        app.adapters.omop_emb,
-        app.adapters.llm,
-        embedding_configuration_detail=app.adapters.embedding_configuration_detail,
+        app.adapters,
         vocab_service=app.services.vocab,
+        plugins=app.plugins,
+        plugin_issues=app.plugin_issues,
     )
     register_system_resources(server, config, app.adapters.omop_graph)
 
@@ -272,7 +271,8 @@ def _lint_plugins(config_path: str | None) -> None:
 
     reports: list[PluginLintReport] = []
     skipped: list[str] = []
-    for plugin in discover_plugins():
+    plugins, _ = discover_plugins()
+    for plugin in plugins:
         if not isinstance(plugin, GroundworkersPluginLinter):
             skipped.append(plugin.name)
             continue

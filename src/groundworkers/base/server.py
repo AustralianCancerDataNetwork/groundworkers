@@ -4,12 +4,15 @@ import asyncio
 import inspect
 import json
 import logging
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Awaitable, Callable, Collection, Iterator
 from contextlib import contextmanager
+from contextvars import copy_context
 from dataclasses import dataclass
 from difflib import get_close_matches
 from functools import wraps
+from threading import Lock, Thread
 from typing import Annotated, Any, Literal, get_origin, get_type_hints
+from weakref import finalize
 
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel
@@ -117,6 +120,19 @@ def _callable_name(func: Callable[..., Any]) -> str:
     return getattr(func, "__name__", None) or repr(func)
 
 
+def _close_call_runner(runner: asyncio.Runner) -> None:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        runner.close()
+    else:
+        Thread(target=runner.close, daemon=True).start()
+
+
+async def _await_result(result: Awaitable[Any]) -> Any:
+    return await result
+
+
 class GroundworkersMCPServer:
     def __init__(self, name: str) -> None:
         self.name = name
@@ -126,6 +142,9 @@ class GroundworkersMCPServer:
         self._registration_toolsets: frozenset[str] = frozenset()
         self._prompts: dict[str, _RegisteredPrompt] = {}
         self._resources: dict[str, tuple[Callable[..., Any], str | None]] = {}
+        self._call_runner = asyncio.Runner(loop_factory=asyncio.new_event_loop)
+        self._call_lock = Lock()
+        finalize(self, _close_call_runner, self._call_runner)
 
     def tool(
         self,
@@ -193,11 +212,27 @@ class GroundworkersMCPServer:
 
     @contextmanager
     def plugin_registration(self, plugin_name: str) -> Iterator[None]:
-        """Default untagged tools to their plugin during its registration."""
+        """Tag untagged tools and restore the registry if registration fails."""
         previous = self._registration_toolsets
+        registrations = (
+            self._tools.copy(),
+            self._tool_annotations.copy(),
+            self._tool_metadata.copy(),
+            self._prompts.copy(),
+            self._resources.copy(),
+        )
         self._registration_toolsets = frozenset({f"plugin:{plugin_name}"})
         try:
             yield
+        except BaseException:
+            (
+                self._tools,
+                self._tool_annotations,
+                self._tool_metadata,
+                self._prompts,
+                self._resources,
+            ) = registrations
+            raise
         finally:
             self._registration_toolsets = previous
 
@@ -250,20 +285,22 @@ class GroundworkersMCPServer:
     def list_resources(self) -> list[str]:
         return sorted(self._resources.keys())
 
-    def call(self, name: str, *args: Any, **kwargs: Any) -> Any:
-        result = self._tools[name](*args, **kwargs)
+    def call(self, tool_name: str, /, *args: Any, **kwargs: Any) -> Any:
+        """Invoke a tool, reusing a loop for synchronous calls to async tools."""
+        result = self._tools[tool_name](*args, **kwargs)
         if not inspect.isawaitable(result):
             return result
         try:
             asyncio.get_running_loop()
         except RuntimeError:
-            return asyncio.run(result)
+            with self._call_lock:
+                return self._call_runner.run(_await_result(result), context=copy_context())
         return result
 
-    async def call_async(self, name: str, *args: Any, **kwargs: Any) -> Any:
+    async def call_async(self, tool_name: str, /, *args: Any, **kwargs: Any) -> Any:
         """Call a registered tool from an existing async runtime."""
 
-        result = self._tools[name](*args, **kwargs)
+        result = self._tools[tool_name](*args, **kwargs)
         return await result if inspect.isawaitable(result) else result
 
     def call_prompt(self, name: str, **kwargs: Any) -> Any:

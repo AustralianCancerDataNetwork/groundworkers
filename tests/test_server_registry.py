@@ -9,11 +9,14 @@ from typing import Any
 import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
+from groundworkers.adapters.llm import LLMAdapter
 from groundworkers.app import build_adapters, build_application
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer, PromptArgument
 from groundworkers.bootstrap import build_app_config_from_stack
 from groundworkers.server import create_server, main, parse_args, run_rest_api
+from groundworkers.services.text import TextService
+from groundworkers.tools.text_tools import register_text_tools
 from tests.support.stack_config import (
     add_chat_model,
     build_cdm_stack,
@@ -56,6 +59,25 @@ def test_server_registers_concept_tools_for_a_resolved_cdm_database():
     assert "concept_ancestors" in names
     assert "concept_shared_standard_ancestor" in names
     assert "concept_descendants" in names
+
+
+def test_direct_model_calls_reuse_the_server_loop():
+    loops = []
+
+    async def complete(messages, **kwargs):
+        loops.append(asyncio.get_running_loop())
+        content = '{"normalized": "diabetes", "original": "dm", "confidence": "high"}'
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+
+    backend = SimpleNamespace(model="test-model", async_complete=complete)
+    server = GroundworkersMCPServer("groundworkers-test")
+    register_text_tools(server, TextService(LLMAdapter(backend_factory=lambda: backend)))
+
+    first = server.call("text_normalize", text="dm")
+    second = server.call("text_normalize", text="dm")
+    assert first["normalized"] == "diabetes"
+    assert first == second
+    assert len(loops) == 2 and loops[0] is loops[1]
 
 
 def test_every_reference_server_tool_has_read_only_annotations():

@@ -1,5 +1,6 @@
 """Ordered roots and structured assets, using a synthetic instrument pack."""
 
+import asyncio
 import json
 
 import pytest
@@ -87,7 +88,8 @@ def test_slots_and_origin_are_served_in_tools_and_resource(synthetic_pack):
     resource = json.loads(server._resources["knowledge://catalogue"][0]())
     assert entry in resource["packs"]
 
-    response = server.call("knowledge_pack", NAME, layer="source")
+    response = server.call("knowledge_pack", name=NAME, layer="source")
+    assert asyncio.run(server.call_async("knowledge_pack", name=NAME, layer="source")) == response
     assert response["origin"] == entry["origin"]
     assert response["slots"]["null_codes"]["answer-status"] == [
         NULL_CODE,
@@ -307,7 +309,7 @@ def test_host_shares_effective_pack_reads_with_plugins(synthetic_pack, monkeypat
         def register(self, server, state):
             pass
 
-    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: [PackConsumer()])
+    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: ([PackConsumer()], {}))
     root = synthetic_pack.parent.parent
     config = build_app_config_from_stack(
         build_cdm_stack(groundworkers={"knowledge_packs_roots": [str(root)]})

@@ -7,14 +7,16 @@ from oa_configurator import Role
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 
-from groundworkers.app import build_adapters, build_application
+from groundworkers.app import Adapters, build_adapters, build_application
 from groundworkers.application.setup.configuration import load_configuration
 from groundworkers.application.setup.performance_maintenance import (
     populate_normalized_indexes,
     populate_trigram_indexes,
 )
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import build_app_config, build_app_config_from_stack
+from groundworkers.tools.system_tools import register_system_tools
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +62,17 @@ def test_postgres_created_indexes_reflect_and_serve_normalized_search(
     assert plan == "indexed"
     assert 201826 in {match.concept_id for match in matches}
     assert config.cdm_database.schema_for_role(Role.VOCAB) == schema
+    server = GroundworkersMCPServer("postgres-status")
+    register_system_tools(
+        server,
+        Adapters(omop_graph=app.adapters.omop_graph),
+        vocab_service=app.services.vocab,
+    )
+    status = server.call("system_status")
+    assert status["overall"] == "healthy"
+    graph_status = status["components"]["omop_graph"]
+    assert graph_status["available"] is True
+    assert graph_status["fulltext_available"] is True
 
 
 @pytest.mark.required_integration

@@ -39,16 +39,18 @@ from omop_emb.backends.index_config import FlatIndexConfig, HNSWIndexConfig
 from omop_emb.config import MetricType
 from omop_graph.cli import relationship_classification
 
-from groundworkers.app import build_application
+from groundworkers.app import Adapters, build_application
 from groundworkers.application.setup.configuration import load_configuration
 from groundworkers.application.setup.databases import (
     resolve_database_targets,
     verify_database_target,
 )
+from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import (
     DatabaseUnavailableError,
     build_app_config_from_stack,
 )
+from groundworkers.tools.system_tools import register_system_tools
 
 MODEL_NAME = "groundworkers-duckdb:v1"
 
@@ -287,6 +289,17 @@ def test_duckdb_serves_lexical_graph_and_named_relationship_queries(duckdb_app):
     assert services.vocab.fts_available is False
     assert services.vocab.search_fulltext("diabetes") == ([], False)
     assert "DuckDB" in services.vocab.probe_fulltext()[1]
+    server = GroundworkersMCPServer("duckdb-status")
+    register_system_tools(
+        server,
+        Adapters(omop_graph=duckdb_app.adapters.omop_graph),
+        vocab_service=services.vocab,
+    )
+    status = server.call("system_status")
+    assert status["overall"] == "healthy"
+    graph_status = status["components"]["omop_graph"]
+    assert graph_status["available"] is True
+    assert graph_status["fulltext_available"] is False
     assert 12 in {row["concept_id"] for row in services.graph.get_ancestors(11, 2)}
     neighborhood = services.mapping.concept_relationship_neighborhood(
         [11], relationship_ids=["Box of"], max_depth=1

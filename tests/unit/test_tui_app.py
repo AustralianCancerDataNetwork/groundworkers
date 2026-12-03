@@ -33,7 +33,7 @@ def _snapshot_for(path: str):
 
 def test_groundworkers_spec_keeps_setup_as_a_registered_page(monkeypatch) -> None:
     pytest.importorskip("groundskeeping")
-    monkeypatch.setattr("groundworkers.plugins.discover_plugins", lambda: [])
+    monkeypatch.setattr("groundworkers.plugins.discover_plugins", lambda: ([], {}))
 
     from groundworkers.tui.app import build_groundworkers_tui_spec
 
@@ -76,7 +76,7 @@ def test_installed_plugin_config_schema_adds_a_tier_a_page(
     config_path = tmp_path / "config.toml"
     save_stack_config(build_cdm_stack(), config_path)
     monkeypatch.setattr(
-        "groundworkers.plugins.discover_plugins", lambda: [Plugin()]
+        "groundworkers.plugins.discover_plugins", lambda: ([Plugin()], {})
     )
 
     spec = build_groundworkers_tui_spec(config_path=str(config_path))
@@ -147,7 +147,7 @@ def test_plugin_readiness_renders_generic_table_and_details(
 
     config_path = tmp_path / "config.toml"
     save_stack_config(build_cdm_stack(), config_path)
-    monkeypatch.setattr("groundworkers.plugins.discover_plugins", lambda: [Plugin()])
+    monkeypatch.setattr("groundworkers.plugins.discover_plugins", lambda: ([Plugin()], {}))
 
     spec = build_groundworkers_tui_spec(config_path=str(config_path))
     page = spec.pages[1].factory(None)
@@ -193,7 +193,7 @@ def test_groundworkers_pages_do_not_cover_workbench(tmp_path: Path, monkeypatch)
     different journey and is covered by its own tests.
     """
     pytest.importorskip("groundskeeping")
-    monkeypatch.setattr("groundworkers.plugins.discover_plugins", lambda: [])
+    monkeypatch.setattr("groundworkers.plugins.discover_plugins", lambda: ([], {}))
 
     from groundskeeping.app import OperatorApp
 
