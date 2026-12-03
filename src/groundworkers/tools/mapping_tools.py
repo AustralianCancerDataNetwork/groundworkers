@@ -152,7 +152,8 @@ def register_mapping_tools(
         search together and returns one deduplicated candidate list; retrieved_by shows which
         channels found each candidate. Pass domain when known. Candidates are leads: check
         standard_concept and domain_id, then the hierarchy (concept_mapping_context,
-        concept_descendants) before choosing."""
+        concept_descendants) before choosing.
+        Check embedding completeness before interpreting a short candidate list."""
         # Keep channel results in the service response for in-process and REST callers.
         # Only the MCP boundary below replaces them with availability and counts.
         try:
@@ -177,10 +178,22 @@ def register_mapping_tools(
             return {
                 **result,
                 "channels": {
-                    name: {
-                        "available": channel["available"],
-                        "count": len(channel["results"]),
-                    }
+                    name: (
+                        {
+                            key: channel[key]
+                            for key in (
+                                "available",
+                                "requested",
+                                "returned",
+                                "complete",
+                            )
+                        }
+                        if name == "embedding"
+                        else {
+                            "available": channel["available"],
+                            "count": len(channel["results"]),
+                        }
+                    )
                     for name, channel in result["channels"].items()
                 },
             }

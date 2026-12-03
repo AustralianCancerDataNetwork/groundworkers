@@ -103,7 +103,7 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
         "exact": {"available": True, "results": [{}, {}], "retrieval_notes": ["exact"]},
         "normalized": {"available": True, "results": [{}], "retrieval_notes": []},
         "fulltext": {"available": True, "results": [], "retrieval_notes": []},
-        "embedding": {"available": False, "results": [], "retrieval_notes": []},
+        "embedding": {"available": False, "results": [], "retrieval_notes": [], "requested": 5, "returned": 0, "complete": False},
     }
     full_result = {
         "query": "demo",
@@ -139,8 +139,13 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
         "channels": {
             name: {"available": channel["available"], "count": len(channel["results"])}
             for name, channel in original["channels"].items()
+            if name != "embedding"
         },
     }
+    if "embedding" in channel_names:
+        expected["channels"]["embedding"] = {
+            "available": False, "requested": 5, "returned": 0, "complete": False,
+        }
     assert result == expected
     assert full_result == original
     service.async_concept_candidate_bundle.assert_awaited_once()

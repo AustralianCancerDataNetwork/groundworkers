@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
 import pytest
 from fastapi.testclient import TestClient
+from omop_emb import EmbeddingRole
 
+from groundworkers.adapters.omop_emb import OmopEmbAdapter
 from groundworkers.app import Adapters, GroundworkersApp, Services
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.bootstrap import build_app_config_from_stack
+from groundworkers.services.mapping import MappingService
 from groundworkers.services.source_planning.assisted import AssistedColumnRoleClassifier
 from groundworkers.services.source_planning.models import (
     IngestionPlan,
@@ -21,8 +28,7 @@ from tests.support.stack_config import build_cdm_stack
 
 class FakeMappingService:
     def __init__(self, response: dict | None = None) -> None:
-        self.calls: list[dict] = []
-        self._response = response or {
+        payload = response or {
             "query": "type 2 diabetes",
             "constraints": {
                 "domain": "Condition",
@@ -43,16 +49,14 @@ class FakeMappingService:
             "warnings": [],
         }
 
-    def concept_candidate_bundle(self, query: str, **kwargs):
-        self.calls.append({"query": query, **kwargs})
-        return self._response
+        self.async_concept_candidate_bundle = AsyncMock(return_value=payload)
 
 
 class FakeSourcePlanningService:
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
-    def plan_source_assisted(self, content: bytes, *, filename: str | None = None, caller_hint: str | None = None):
+    async def async_plan_source_assisted(self, content: bytes, *, filename: str | None = None, caller_hint: str | None = None):
         self.calls.append(
             {
                 "content": content,
@@ -112,26 +116,24 @@ def test_candidate_bundle_endpoint_calls_mapping_service() -> None:
 
     assert response.status_code == 200
     assert response.json()["query"] == "type 2 diabetes"
-    assert mapping.calls == [
-        {
-            "query": "type 2 diabetes",
-            "domain": "Condition",
-            "vocabulary_id": None,
-            "standard_only": False,
-            "active_only": True,
-            "include_synonyms": True,
-            "include_normalized": True,
-            "include_fulltext": True,
-            "include_embedding": False,
-            "include_standard_mappings": True,
-            "include_hierarchy_context": False,
-            "include_relationship_summary": False,
-            "parent_ids": None,
-            "per_channel_limit": 5,
-            "overall_limit": 30,
-            "model_name": None,
-        }
-    ]
+    mapping.async_concept_candidate_bundle.assert_awaited_once_with(
+        "type 2 diabetes",
+        domain="Condition",
+        vocabulary_id=None,
+        standard_only=False,
+        active_only=True,
+        include_synonyms=True,
+        include_normalized=True,
+        include_fulltext=True,
+        include_embedding=False,
+        include_standard_mappings=True,
+        include_hierarchy_context=False,
+        include_relationship_summary=False,
+        parent_ids=None,
+        per_channel_limit=5,
+        overall_limit=30,
+        model_name=None,
+    )
 
 
 def test_assisted_plan_endpoint_decodes_and_serializes_bundle() -> None:
@@ -165,16 +167,17 @@ def test_assisted_plan_endpoint_decodes_and_serializes_bundle() -> None:
 
 
 def test_assisted_plan_endpoint_runs_real_service_and_classifier() -> None:
-    class FixedModel:
-        def complete_structured(self, _prompt, _schema, **_kwargs):
-            return {
-                "decisions": [
-                    {"header": "unknown_a", "role": "values", "confidence": 0.93}
-                ]
-            }
-
+    complete = AsyncMock(
+        return_value={
+            "decisions": [
+                {"header": "unknown_a", "role": "values", "confidence": 0.93}
+            ],
+        }
+    )
     service = SourcePlanningService(
-        assisted_classifier=AssistedColumnRoleClassifier(FixedModel())
+        assisted_classifier=AssistedColumnRoleClassifier(
+            Mock(async_complete_structured=complete)
+        )
     )
     client = _client(mapping=FakeMappingService(), source_planning=service)
 
@@ -193,6 +196,82 @@ def test_assisted_plan_endpoint_runs_real_service_and_classifier() -> None:
     annotation = result["annotated_tables"][0]["column_annotations"]["unknown_a"]
     assert annotation["role"] == "values"
     assert annotation["detection_tier"] == "LLM"
+    complete.assert_awaited_once()
+
+
+def test_sequential_rest_calls_use_one_loop_for_the_shared_embedding_model(monkeypatch):
+    class LoopBoundEncoder:
+        model = "test-model"
+        provider = "ollama"
+
+        def __init__(self):
+            self.loop = None
+            self.queries = []
+
+        async def async_embed_texts(self, texts, *, role):
+            assert role == EmbeddingRole.QUERY
+            loop = asyncio.get_running_loop()
+            if self.loop is not None and self.loop is not loop:
+                raise RuntimeError("Embedding model used from a second event loop")
+            self.loop = loop
+            self.queries.extend(texts)
+            return [[0.1, 0.2]]
+
+        def embed_texts(self, texts, *, role):
+            return asyncio.run(self.async_embed_texts(texts, role=role))
+
+    encoder = LoopBoundEncoder()
+    reader = Mock()
+    reader.get_nearest_concepts.return_value = ((),)
+
+    def search_from_text(*, query_texts, model_backend, **kwargs):
+        model_backend.embed_texts(query_texts, role=EmbeddingRole.QUERY)
+        return ((),)
+
+    reader.get_nearest_concepts_from_query_texts.side_effect = search_from_text
+    adapter = OmopEmbAdapter(
+        backend_factory=Mock(),
+        backend_type="pgvector",
+        model_backend_factory=lambda: encoder,
+    )
+    record = SimpleNamespace(
+        model_name=encoder.model, provider_type=encoder.provider, index_config=None
+    )
+    monkeypatch.setattr(adapter, "_resolve_model_record", lambda _: record)
+    monkeypatch.setattr(adapter, "_build_reader", lambda _: reader)
+    vocab = Mock()
+    vocab.search_exact.return_value = []
+    mapping = MappingService(vocab, emb_adapter=adapter)
+
+    with _client(mapping=mapping) as client:
+        responses = [
+            client.post(
+                "/v1/mapping/candidate-bundle",
+                json={
+                    "query": term,
+                    "include_normalized": False,
+                    "include_fulltext": False,
+                    "include_standard_mappings": False,
+                    "per_channel_limit": 2,
+                },
+            )
+            for term in ("first", "second")
+        ]
+    for response in responses:
+        assert response.status_code == 200, response.text
+    payloads = [response.json() for response in responses]
+    channels = [payload["channels"]["embedding"] for payload in payloads]
+    assert [channel["available"] for channel in channels] == [True, True]
+    assert encoder.queries == ["first", "second"]
+    for payload, channel in zip(payloads, channels, strict=True):
+        assert (channel["requested"], channel["returned"], channel["complete"]) == (
+            2,
+            0,
+            False,
+        )
+        assert payload["warnings"] == [
+            "Embedding channel returned 0 of 2 requested results."
+        ]
 
 
 def test_candidate_bundle_endpoint_returns_backend_unavailable_when_service_missing() -> None:
@@ -231,7 +310,7 @@ def test_candidate_bundle_rest_bounds_reject_unbounded_work(limits) -> None:
 
 def test_unexpected_rest_error_returns_correlation_safe_internal_error() -> None:
     class FailingMappingService:
-        def concept_candidate_bundle(self, query: str, **kwargs):
+        async def async_concept_candidate_bundle(self, query: str, **kwargs):
             raise RuntimeError("postgresql://user:password@db/omop")
 
     client = _client(
@@ -252,7 +331,7 @@ def test_unexpected_rest_error_returns_correlation_safe_internal_error() -> None
 
 def test_value_error_is_exposed_as_invalid_input() -> None:
     class RejectingMappingService:
-        def concept_candidate_bundle(self, query: str, **kwargs):
+        async def async_concept_candidate_bundle(self, query: str, **kwargs):
             raise ValueError("query must be a non-empty string")
 
     client = _client(mapping=RejectingMappingService(), source_planning=FakeSourcePlanningService())
@@ -269,7 +348,13 @@ def test_value_error_is_exposed_as_invalid_input() -> None:
 
 def test_groundworkers_error_code_maps_to_http_status() -> None:
     class FailingSourcePlanningService:
-        def plan_source_assisted(self, content: bytes, *, filename: str | None = None, caller_hint: str | None = None):
+        async def async_plan_source_assisted(
+            self,
+            content: bytes,
+            *,
+            filename: str | None = None,
+            caller_hint: str | None = None,
+        ):
             raise GroundworkersError("FORMAT_UNRECOGNISED", "unrecognised source format")
 
     client = _client(mapping=FakeMappingService(), source_planning=FailingSourcePlanningService())

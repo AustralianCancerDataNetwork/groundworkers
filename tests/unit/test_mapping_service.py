@@ -513,6 +513,9 @@ def test_concept_candidate_bundle_combines_channels_and_standard_mappings():
     )
 
     assert set(result["channels"]) >= {"exact", "normalized", "fulltext", "embedding"}
+    embedding = result["channels"]["embedding"]
+    assert (embedding["requested"], embedding["returned"], embedding["complete"]) == (10, 1, False)
+    assert "Embedding channel returned 1 of 10 requested results." in result["warnings"]
     for channel in result["channels"].values():
         assert isinstance(channel["results"], list)
         assert channel["results"]
@@ -637,6 +640,8 @@ def test_standard_candidate_bundle_maps_and_truncates_all_channels():
     assert [
         row["concept_id"] for row in result["channels"]["embedding"]["results"]
     ] == [201]
+    embedding = result["channels"]["embedding"]
+    assert (embedding["requested"], embedding["returned"], embedding["complete"]) == (1, 1, True)
     assert all(len(channel["results"]) <= 1 for channel in result["channels"].values())
     assert result["warnings"] == [
         "4 matched concept(s) map to standard concepts outside the Condition domain, not listed above: "

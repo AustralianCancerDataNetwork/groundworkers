@@ -10,6 +10,7 @@ from pydantic import Field
 from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapter
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.results import embedding_completeness
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.mapping import (
     EMBEDDING_CANDIDATE_WINDOW,
@@ -178,7 +179,8 @@ def register_embedding_tools(
     ) -> dict[str, Any]:
         """Semantic search by meaning. Use it for abbreviations, paraphrases, misspellings or
         non-English terms that word-based search misses. Similar meaning is not equivalence:
-        confirm hits with concept_get and the hierarchy."""
+        confirm hits with concept_get and the hierarchy.
+        Check completeness before treating a short list as evidence that nothing fits."""
         if not query.strip():
             return {
                 "error": True,
@@ -196,14 +198,21 @@ def register_embedding_tools(
         )
         try:
             if standard_only:
-                return await _search_embedding_candidates(
+                result = await _search_embedding_candidates(
                     emb_adapter.async_search, vocab, **options
                 )
-            return await emb_adapter.async_search(standard_only=False, **options)
+            else:
+                result = await emb_adapter.async_search(standard_only=False, **options)
         except NotImplementedError as exc:
             return {"error": True, "code": "BACKEND_UNAVAIL", "message": str(exc)}
         except GroundworkersError as exc:
             return exc.to_dict()
+        result.update(
+            embedding_completeness(
+                safe_limit, len(result["results"]), result.setdefault("warnings", [])
+            )
+        )
+        return result
 
     @server.tool("embedding_search_batch", toolsets=(Toolset.SEARCH, Toolset.EMBEDDING))
     async def embedding_search_batch(
@@ -220,31 +229,22 @@ def register_embedding_tools(
 
         All queries share the same search filters. Use separate calls when
         domain, vocabulary, or model constraints differ.
+        Completeness is reported per query, in input order.
         """
         if not queries:
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "queries must be non-empty",
-            }
+            raise GroundworkersError("INVALID_INPUT", "queries must be non-empty")
         if len(queries) > 256:
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "queries must contain at most 256 entries",
-            }
+            raise GroundworkersError(
+                "INVALID_INPUT", "queries must contain at most 256 entries"
+            )
         if any(not query.strip() for query in queries):
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "queries must not contain empty strings",
-            }
+            raise GroundworkersError(
+                "INVALID_INPUT", "queries must not contain empty strings"
+            )
         if batch_size <= 0 or batch_size > 128:
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "batch_size must be between 1 and 128",
-            }
+            raise GroundworkersError(
+                "INVALID_INPUT", "batch_size must be between 1 and 128"
+            )
         safe_limit = max(1, min(limit, 50))
         options = _BatchSearchOptions(
             queries=queries,
@@ -257,12 +257,25 @@ def register_embedding_tools(
         )
         try:
             if standard_only:
-                return await _search_embedding_candidates(
+                result = await _search_embedding_candidates(
                     emb_adapter.async_search_batch, vocab, **options
                 )
-            return await emb_adapter.async_search_batch(standard_only=False, **options)
+            else:
+                result = await emb_adapter.async_search_batch(
+                    standard_only=False, **options
+                )
         except GroundworkersError as exc:
             return exc.to_dict()
+        warnings = result.setdefault("warnings", [])
+        result["completeness"] = [
+            embedding_completeness(
+                safe_limit, len(rows), warnings, label=f"query {index} ({query!r})"
+            )
+            for index, (query, rows) in enumerate(
+                zip(queries, result["results"], strict=True), start=1
+            )
+        ]
+        return result
 
     @server.tool("embedding_encode", toolsets=(Toolset.OFFLINE,))
     async def embedding_encode(

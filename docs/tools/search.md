@@ -32,6 +32,8 @@ Embeddings can order tied answers or eligible members returned for review. They 
 ## `concept_search_exact`
 
 Case-insensitive exact match of a query string against `concept_name` and (optionally) `concept_synonym_name`.
+Name matches come first, followed by synonym matches. Each group is ordered by ascending concept
+ID before the result limit is applied. A concept appears once.
 
 ```json
 {

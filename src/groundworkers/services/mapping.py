@@ -12,6 +12,7 @@ from groundworkers.base.ancestry import (
 )
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.results import embedding_completeness
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.services.ancestry import (
     ancestor_path_evidence,
@@ -442,6 +443,16 @@ class MappingService:
         elif include_standard_mappings:
             standardized_candidates = self._annotate_standard_mappings(candidate_union)
 
+        if (embedding := channels.get("embedding")) is not None:
+            embedding.update(
+                embedding_completeness(
+                    per_channel_limit,
+                    len(embedding["results"]),
+                    warnings if embedding["available"] else None,
+                    label="Embedding channel",
+                )
+            )
+
         if include_hierarchy_context and self._graph is not None:
             for row in candidate_union[: min(5, len(candidate_union))]:
                 try:
@@ -505,7 +516,7 @@ class MappingService:
         overall_limit: int = 30,
         model_name: str | None = None,
     ) -> dict[str, Any]:
-        """MCP-facing candidate bundle with native async query encoding."""
+        """Build a candidate bundle with native async query encoding."""
 
         embedding_result: dict[str, Any] | GroundworkersError | object = _SYNC_EMBEDDING
         if include_embedding and self._emb is not None:
