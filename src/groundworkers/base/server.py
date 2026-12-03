@@ -59,7 +59,10 @@ def _install_mcp_argument_validation(app: Any) -> Any:
     ) -> Any:
         tool = tool_manager.get_tool(name)
         if tool is not None:
-            declared = set(tool.fn_metadata.arg_model.model_fields)
+            declared = {
+                field.alias or field_name
+                for field_name, field in tool.fn_metadata.arg_model.model_fields.items()
+            }
             undeclared = sorted(set(arguments) - declared)
             if undeclared:
                 details = []

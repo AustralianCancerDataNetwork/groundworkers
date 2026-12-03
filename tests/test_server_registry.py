@@ -407,6 +407,47 @@ def test_mcp_transport_rejects_undeclared_arguments_for_builtin_and_plugin_tools
     assert async_result == {"query": "demo"}
 
 
+def test_mcp_transport_validates_argument_aliases(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mcp.server.fastmcp import FastMCP
+
+    captured: dict[str, FastMCP] = {}
+    server = GroundworkersMCPServer("groundworkers-test")
+
+    @server.tool("schema_lookup")
+    def schema_lookup(schema: str) -> dict[str, str]:
+        return {"received": schema}
+
+    def capture_run(app: FastMCP, transport: str) -> None:
+        captured["app"] = app
+
+    monkeypatch.setattr(FastMCP, "run", capture_run)
+    server.run(transport="stdio")
+
+    async def invoke() -> None:
+        async with create_connected_server_and_client_session(
+            captured["app"]
+        ) as client:
+            (tool,) = (await client.list_tools()).tools
+            assert set(tool.inputSchema["properties"]) == {"schema"}
+
+            result = await client.call_tool("schema_lookup", {"schema": "study"})
+            assert not result.isError
+            assert result.structuredContent == {"received": "study"}
+
+            for argument in ("schem", "field_schema"):
+                result = await client.call_tool("schema_lookup", {argument: "study"})
+                assert result.isError
+                error = json.loads(result.content[0].text)
+                assert error["code"] == "INVALID_INPUT"
+                assert error["message"] == (
+                    f"Undeclared tool argument(s): {argument} (did you mean 'schema'?)"
+                )
+
+    asyncio.run(invoke())
+
+
 def test_fastmcp_preserves_explicit_prompt_metadata_and_arguments(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

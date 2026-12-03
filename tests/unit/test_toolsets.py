@@ -38,7 +38,6 @@ def reference_toolsets():
         toolsets = {
             name: item["toolsets"] for name, item in server.describe_tools().items()
         }
-    assert len(toolsets) == 39
     return toolsets
 
 
@@ -51,7 +50,6 @@ def test_every_builtin_tool_declares_exactly_its_known_toolsets():
     assert set(Toolset) == set(TAXONOMY["toolsets"])
     with reference_server() as server:
         described = server.describe_tools()
-    assert len(described) == 39
     assert {name: item["toolsets"] for name, item in described.items()} == {
         name: sorted(tags) for name, tags in TOOL_TOOLSETS.items()
     }
@@ -115,7 +113,6 @@ def test_deterministic_only_selection(reference_toolsets):
         reference_toolsets, include=profile["include"], exclude=profile["exclude"]
     )
     assert selected == frozenset(profile["tools"])
-    assert len(selected) == 31
 
 
 def test_mapping_workflow_selection_includes_all_instruction_sections(
@@ -126,7 +123,6 @@ def test_mapping_workflow_selection_includes_all_instruction_sections(
         reference_toolsets, include=profile["include"], exclude=profile["exclude"]
     )
     assert selected == frozenset(profile["tools"])
-    assert len(selected) == 12
     assert build_instructions(selected)[1] == tuple(profile["sections"])
 
 

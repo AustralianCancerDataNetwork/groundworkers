@@ -1197,11 +1197,11 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "oa-configurator", specifier = ">=2.1.0,<3" },
     { name = "omop-alchemy", specifier = ">=3.0.0,<4" },
-    { name = "omop-emb", specifier = ">=3.2.0,<4" },
-    { name = "omop-emb", extras = ["duckdbvss"], marker = "extra == 'dev'", specifier = ">=3.2.0,<4" },
-    { name = "omop-emb", extras = ["duckdbvss"], marker = "extra == 'duckdb'", specifier = ">=3.2.0,<4" },
-    { name = "omop-emb", extras = ["faiss-cpu"], marker = "extra == 'embedding-faiss'", specifier = ">=3.2.0,<4" },
-    { name = "omop-emb", extras = ["pgvector"], marker = "extra == 'embedding-pgvector'", specifier = ">=3.2.0,<4" },
+    { name = "omop-emb", specifier = ">=3.2.2,<4" },
+    { name = "omop-emb", extras = ["duckdbvss"], marker = "extra == 'dev'", specifier = ">=3.2.2,<4" },
+    { name = "omop-emb", extras = ["duckdbvss"], marker = "extra == 'duckdb'", specifier = ">=3.2.2,<4" },
+    { name = "omop-emb", extras = ["faiss-cpu"], marker = "extra == 'embedding-faiss'", specifier = ">=3.2.2,<4" },
+    { name = "omop-emb", extras = ["pgvector"], marker = "extra == 'embedding-pgvector'", specifier = ">=3.2.2,<4" },
     { name = "omop-graph", specifier = ">=4.0.0,<5" },
     { name = "omop-graph", extras = ["duckdb"], marker = "extra == 'dev'", specifier = ">=4.0.0,<5" },
     { name = "omop-graph", extras = ["duckdb"], marker = "extra == 'duckdb'", specifier = ">=4.0.0,<5" },
@@ -2555,7 +2555,7 @@ duckdb = [
 
 [[package]]
 name = "omop-emb"
-version = "3.2.0"
+version = "3.2.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "h5py" },
@@ -2570,9 +2570,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4d/a8/0bf6f21ea6526f1f6e7f6b6a3a5fa3654ada0401d115f23f44b9f4e0e151/omop_emb-3.2.0.tar.gz", hash = "sha256:54dbbeb96c2b4333038f4a08f0970108de80f7785033d020c75644aeed49720e", size = 340277, upload-time = "2026-11-23T01:37:17.016Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/98/d1/8666a31d3d9a5b57032daec3aa32a310d8d30cce107171785e9825c02747/omop_emb-3.2.2.tar.gz", hash = "sha256:7dfad3b129195a66d88840c90cb0a7e6372df783b50a8db48dc1318e30d8eaab", size = 345663, upload-time = "2026-12-03T08:22:38.018Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fb/6b/5d00d7793806b51bab1a5a8a8ece78299079e2ba4320a144abbb5f20ab89/omop_emb-3.2.0-py3-none-any.whl", hash = "sha256:18e176ac43c0b2fd6daa831fc6a3c819ad4318877aa7acc3b0d4bf3205ea3b1f", size = 125530, upload-time = "2026-11-23T01:37:15.532Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/ed/ddcec10b826c5bfaf00d3141494d9c799445b8120d27d33df9328cf3b0e9/omop_emb-3.2.2-py3-none-any.whl", hash = "sha256:f710e11104e7ddf7c90d1b738751bff282cc6b44a9a778fa90118d7eb5b86860", size = 127325, upload-time = "2026-12-03T08:22:36.561Z" },
 ]
 
 [package.optional-dependencies]
