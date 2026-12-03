@@ -1534,6 +1534,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Build and register a new plugin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#use-knowledge-packs-in-a-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use knowledge packs in a plugin
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#supported-plugin-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Supported plugin API
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2050,6 +2078,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Build and register a new plugin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#use-knowledge-packs-in-a-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use knowledge packs in a plugin
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#supported-plugin-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Supported plugin API
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2326,7 +2382,7 @@ own toolsets. When omitted or empty during plugin registration, the server uses
 <code>plugin:&lt;name&gt;</code>, where <code>&lt;name&gt;</code> is the plugin's registered name. Toolsets appear in
 <code>--describe</code> and stay outside MCP tool definitions.</p>
 <p><code>register()</code> adds MCP tools, prompts, or resources against the state returned by <code>build()</code>. The shared MCP registration wrapper supplies the same safe error translation used by core tools. Code-defined prompts can continue to derive their arguments from the callable signature. A plugin publishing data-defined prompts can pass explicit string metadata with <code>PromptArgument</code>; this keeps dynamic pack fields out of Python closure signatures:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">groundworkers.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">PromptArgument</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">groundworkers.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">PromptArgument</span>
 
 <span class="n">server</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span>
     <span class="s2">&quot;my_pack_workflow&quot;</span><span class="p">,</span>
@@ -2367,6 +2423,18 @@ own toolsets. When omitted or empty during plugin registration, the server uses
 <li>Groundworkers' code never imports <code>my_package</code> by name. It only expects four things on the object (<code>name</code>, optional <code>PackageConfigBase</code> class, plus <code>build</code> and <code>register</code> methods, described above).</li>
 <li>The plugin's tools are now callable through the one Groundworkers server.</li>
 </ol>
+<h3 id="use-knowledge-packs-in-a-plugin">Use knowledge packs in a plugin</h3>
+<p>Suppose your plugin needs a code map and a set of shape files to prepare a projection runtime. Decide which pack to use from the deployment’s configuration or the job context. Read that pack with <code>context.knowledge_packs.get_pack(name, layer=...)</code> so the plugin uses the same selected copy as the MCP tools. A standalone context may omit the reader.</p>
+<p>Use <code>PackContent.slots</code> for the pack’s typed data. For a named map, pass its <code>entries</code> to the runtime and keep <code>sha256</code> with any provenance you record. Pass the resolved <code>path</code> of each shape preset in the order supplied. Your consumer validates the assets for its use. For example, the projection runtime checks that a shape’s registry references and map lookups resolve.</p>
+<p>Handle a missing pack as <code>None</code>. A declared file that fails to load raises <code>PackSlotError</code>. See the <a href="../../tools/knowledge/#author-a-pack">slot format and tool responses</a>.</p>
+<h2 id="supported-plugin-api">Supported plugin API</h2>
+<p>Import the plugin contract and these host helpers from <code>groundworkers.plugins</code>:</p>
+<ul>
+<li><code>build_app_config</code> resolves the shared stack configuration for a plugin command.</li>
+<li><code>GroundworkersError</code> and <code>embedding_store_error</code> provide the host's tool error format and embedding store error translation.</li>
+<li><code>PromptArgument</code> declares named string arguments for an MCP prompt.</li>
+<li><code>Command</code>, <code>CommandPlan</code>, and <code>CommandStep</code> describe setup and maintenance work. They require the <code>groundworkers[tui]</code> extra.</li>
+</ul>
 <h2 id="package-configuration">Package configuration</h2>
 <p>A plugin with scalar and <code>RefTo</code> fields receives a setup-console page without any Groundskeeping-aware plugin code:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span><span class="p">,</span> <span class="n">ClassVar</span>
@@ -2429,7 +2497,8 @@ own toolsets. When omitted or empty during plugin registration, the server uses
 </code></pre></div>
 <p>The command prints a JSON report and exits with status 1 if any linter reports an error. Plugins without the optional hook appear under <code>skipped</code>; only plugins with the hook have their settings passed through their package schema and linter. It does not build the Groundworkers runtime or connect to OMOP services. This command covers plugin configuration only; prompt packs and Groundworkers knowledge packs should be validated by their owning subsystems.</p>
 <h2 id="lifecycle-and-diagnostics">Lifecycle and diagnostics</h2>
-<p>Groundworkers discovers the plugin set once per application build, validates its identities, resolves each package configuration, and builds state. MCP registration uses those same discovered objects. <code>groundworkers --describe</code> lists active plugins and safe <code>plugin_issues</code> for plugins skipped because their configuration, prerequisites, build, or registration failed.</p>
+<p>Groundworkers discovers plugins once per application build, validates their identities, resolves their configuration, and builds their state. If multiple plugins use the same name, Groundworkers skips all of them. If MCP registration fails, Groundworkers discards the tools, prompts, and resources added during that registration.</p>
+<p><code>system_status</code> and <code>groundworkers --describe</code> list active plugins and short reasons for skipped plugins. Use the host logs for details.</p>
 
 
 

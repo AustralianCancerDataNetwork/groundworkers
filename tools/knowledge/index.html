@@ -82,7 +82,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#knowledge-tools" class="md-skip">
+        <a href="#work-with-knowledge-packs" class="md-skip">
           Skip to content
         </a>
       
@@ -1001,10 +1001,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#knowledge_catalogue" class="md-nav__link">
+  <a href="#use-a-pack-to-review-a-mapping" class="md-nav__link">
     <span class="md-ellipsis">
       
-        knowledge_catalogue
+        Use a pack to review a mapping
       
     </span>
   </a>
@@ -1012,10 +1012,43 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#knowledge_pack" class="md-nav__link">
+  <a href="#find-the-conventions-for-your-source" class="md-nav__link">
     <span class="md-ellipsis">
       
-        knowledge_pack
+        Find the conventions for your source
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choose-how-to-record-a-convention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choose how to record a convention
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#author-a-pack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Author a pack
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-pack-is-unavailable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a pack is unavailable
       
     </span>
   </a>
@@ -1903,10 +1936,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#knowledge_catalogue" class="md-nav__link">
+  <a href="#use-a-pack-to-review-a-mapping" class="md-nav__link">
     <span class="md-ellipsis">
       
-        knowledge_catalogue
+        Use a pack to review a mapping
       
     </span>
   </a>
@@ -1914,10 +1947,43 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#knowledge_pack" class="md-nav__link">
+  <a href="#find-the-conventions-for-your-source" class="md-nav__link">
     <span class="md-ellipsis">
       
-        knowledge_pack
+        Find the conventions for your source
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choose-how-to-record-a-convention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choose how to record a convention
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#author-a-pack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Author a pack
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-pack-is-unavailable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a pack is unavailable
       
     </span>
   </a>
@@ -2003,35 +2069,132 @@
   
 
 
-<h1 id="knowledge-tools">Knowledge tools</h1>
-<p>Knowledge packs are reusable guidance and rule bundles. Groundworkers ships baseline packs and can layer site-specific or localisation packs from <code>knowledge_packs_root</code>. They are discovered independently of source planning, although a source-planning result often provides useful context for the query.</p>
-<p>The knowledge tools are registered when at least one packs root is available. <code>knowledge_catalogue</code> is the discovery step; <code>knowledge_pack</code> loads the content of a selected pack.</p>
-<h2 id="knowledge_catalogue"><code>knowledge_catalogue</code></h2>
-<p>Find packs whose applicability matches the supplied context. Begin mapping and review jobs by discovering applicable packs with the involved domains, then load them before choosing candidates. Omit filters to list all discovered packs.</p>
+<h1 id="work-with-knowledge-packs">Work with knowledge packs</h1>
+<p>Suppose you are mapping a lab test. The source gives the analyte and specimen, and the vocabulary offers several candidates. One candidate also names a test method. How do you decide whether that extra detail is supported? The bundled measurement guidance says to keep the details the source gives and leave an unstated method out of the mapping.</p>
+<p>A knowledge pack gives you a convention you can consult while making a decision. Groundworkers ships general OMOP and vocabulary guidance. Your team can add packs for particular instruments or deployments. You or your agent choose the applicable guidance and use it to review the candidate evidence.</p>
+<h2 id="use-a-pack-to-review-a-mapping">Use a pack to review a mapping</h2>
+<ol>
+<li><strong>Find the relevant guidance.</strong> Pass the domain you are working in to <code>knowledge_catalogue</code>. The catalogue gives you each pack’s name, scope, and origin. For a lab test, look for the bundled <code>measurement-concept-granularity</code> pack.</li>
+<li><strong>Read the selected pack.</strong> Pass its name and layer to <code>knowledge_pack</code>. Check the guidance against the details you have from the source and the candidate concepts.</li>
+<li><strong>Explain the decision.</strong> In this example, you can record that you kept the analyte and specimen and avoided assuming a method. If the candidates still leave a question open, carry it forward for review.</li>
+</ol>
+<p>You can ask an agent to do this in ordinary language.</p>
+<blockquote>
+<p>Help me review this lab-test mapping. Find the relevant measurement guidance, show
+which details each candidate adds or drops, and explain which choice the source supports.</p>
+</blockquote>
+<p>If you call the tools directly, start with <code>knowledge_catalogue</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;domains&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;Measurement&quot;</span><span class="p">]}</span>
+</code></pre></div>
+<p>Then read the selected pack with <code>knowledge_pack</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;measurement-concept-granularity&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;layer&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;core&quot;</span><span class="p">}</span>
+</code></pre></div>
+<h2 id="find-the-conventions-for-your-source">Find the conventions for your source</h2>
+<p>A source system identifies a platform or format. Many different instruments can use the same platform, and each instrument version can assign its own meaning to the answers. If you know the instrument, pass its exact versioned ID with the rest of the context.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;source_system&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;redcap&quot;</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;domains&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;Condition&quot;</span><span class="p">],</span>
-<span class="w">  </span><span class="nt">&quot;section_names&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;medical_history&quot;</span><span class="p">],</span>
-<span class="w">  </span><span class="nt">&quot;include_local&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">  </span><span class="nt">&quot;instrument&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;publisher/form@2&quot;</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>The response contains manifest metadata, including the pack name, layer, version, scope, mechanisms, and applicability. A configured pack with the same layer and name as a bundled pack takes precedence.</p>
-<h2 id="knowledge_pack"><code>knowledge_pack</code></h2>
-<p>Load a selected pack by name.</p>
-<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;domain-routing&quot;</span><span class="p">}</span>
+<p>A pack with <code>applicability.instrument</code> needs the matching ID in a job query, alongside any other filters you supply. If you have only a source system, domain, or section, the result still includes general guidance that matches that context. Omit the job filters to browse every pack, or read the <code>knowledge://catalogue</code> resource for the full index. Use <code>include_local: false</code> to omit the localisation layer.</p>
+<p>Check <code>origin</code> when you want to know whose copy you are reading. It identifies the bundled or configured root and gives the pack’s directory relative to that root. Configured roots are numbered from zero in load order after duplicate directories have been removed. A bundled pack has a null root index. <a href="../../usage/configuration/#knowledge-packs-knowledge_">Configure knowledge pack roots</a></p>
+<h2 id="choose-how-to-record-a-convention">Choose how to record a convention</h2>
+<p>Use <code>guidance.md</code> for advice a reviewer can read, and keep any existing rules or examples with it. A structured slot gives a consumer data it can look up by name.</p>
+<table>
+<thead>
+<tr>
+<th>The question you need to answer</th>
+<th>Slot</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Does this source code represent a missing answer, and why?</td>
+<td><code>null_codes</code> gives mapping agents the source meaning and a terminology reason.</td>
+</tr>
+<tr>
+<td>Which concept ID or numeric value does this source code map to?</td>
+<td><code>code_maps</code> gives consumers the named lookup table and a digest that identifies its exact entries.</td>
+</tr>
+<tr>
+<td>How should the mapped fields be shaped into OMOP rows?</td>
+<td><code>shape_presets</code> points a projection runtime to the catalogue files to compile.</td>
+</tr>
+</tbody>
+</table>
+<p>Groundworkers loads and serves the files. The mapping agent uses the null-code list when
+interpreting a field, and the projection runtime checks and applies the shapes and maps selected
+by its caller.</p>
+<h2 id="author-a-pack">Author a pack</h2>
+<p>Declare the files the pack provides in the <code>slots</code> block of <code>manifest.yaml</code>. Each path is relative to the pack directory and must resolve to a file inside it.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">slots</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">null_codes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null-codes.yaml</span>
+<span class="w">  </span><span class="nt">code_maps</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">score</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">maps/score.json</span>
+<span class="w">  </span><span class="nt">shape_presets</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shapes/base.yaml</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shapes/overrides.yaml</span>
 </code></pre></div>
-<p>The result includes the manifest and any readable <code>guidance.md</code>, <code>rules.yaml</code>, and <code>examples.yaml</code> content. A missing pack returns <code>NOT_FOUND</code>; a missing optional content file does not make the whole pack unavailable.</p>
+<table>
+<thead>
+<tr>
+<th>Slot</th>
+<th>File format</th>
+<th><code>knowledge_pack</code> response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>null_codes</code></td>
+<td>A YAML mapping from list names to arrays of entries. Each entry has a string <code>code</code>, a nonblank <code>meaning</code>, and a <code>reason</code> with a terminology <code>system</code> URI and <code>code</code>. Quote codes to preserve leading zeros or an empty string. Codes are unique within each list.</td>
+<td>Named lists and their entries.</td>
+</tr>
+<tr>
+<td><code>code_maps</code></td>
+<td>One JSON object per map, with unique source-code strings as keys and finite numbers as values.</td>
+<td>Each map’s <code>entries</code> and <code>sha256</code>. The digest comes from compact JSON with sorted keys and ASCII escaping.</td>
+</tr>
+<tr>
+<td><code>shape_presets</code></td>
+<td>An ordered list of YAML catalogue files. Each file contains a top-level <code>shapes</code> list of mappings. The projection runtime validates the shape definitions when it compiles those files.</td>
+<td>Pack-relative filenames in the order declared.</td>
+</tr>
+</tbody>
+</table>
+<p>Once the root is configured, use <code>knowledge_catalogue</code> to check the pack’s origin and declared
+slots. Read it with <code>knowledge_pack</code> to check the null-code lists, map entries, and preset filenames
+it serves.</p>
+<h2 id="when-a-pack-is-unavailable">When a pack is unavailable</h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NOT_FOUND</code></td>
+<td>Check the name and layer against the catalogue. If you expected a configured override, check the server log for a malformed or duplicate definition.</td>
+</tr>
+<tr>
+<td><code>INVALID_INPUT</code> for a name that appears in multiple layers</td>
+<td>Pass the layer listed for the pack you want.</td>
+</tr>
+<tr>
+<td><code>BACKEND_UNAVAIL</code> with a slot name</td>
+<td>Check the server log for the declared file that is missing or malformed.</td>
+</tr>
+</tbody>
+</table>
+<p>A successful read includes the manifest, <code>guidance</code>, <code>rules</code>, <code>examples</code>, and <code>slots</code>.</p>
 <h2 id="direct-python-use">Direct Python use</h2>
-<p>The underlying <code>KnowledgeCatalogue</code> is useful when a Python application needs discovery without MCP:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">groundworkers.services.knowledge</span><span class="w"> </span><span class="kn">import</span> <span class="n">KnowledgeCatalogue</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">groundworkers.services.knowledge</span><span class="w"> </span><span class="kn">import</span> <span class="n">KnowledgeCatalogue</span>
-
-<span class="n">catalogue</span> <span class="o">=</span> <span class="n">KnowledgeCatalogue</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;/path/to/knowledge&quot;</span><span class="p">))</span>
-<span class="n">packs</span> <span class="o">=</span> <span class="n">catalogue</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">source_system</span><span class="o">=</span><span class="s2">&quot;redcap&quot;</span><span class="p">,</span> <span class="n">domains</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;Condition&quot;</span><span class="p">])</span>
-<span class="n">selected</span> <span class="o">=</span> <span class="n">catalogue</span><span class="o">.</span><span class="n">get_pack</span><span class="p">(</span><span class="n">packs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="k">if</span> <span class="n">packs</span> <span class="k">else</span> <span class="kc">None</span>
+<span class="n">catalogue</span> <span class="o">=</span> <span class="n">KnowledgeCatalogue</span><span class="o">.</span><span class="n">with_bundled</span><span class="p">()</span>
+<span class="n">selected</span> <span class="o">=</span> <span class="n">catalogue</span><span class="o">.</span><span class="n">get_pack</span><span class="p">(</span><span class="s2">&quot;measurement-concept-granularity&quot;</span><span class="p">,</span> <span class="n">layer</span><span class="o">=</span><span class="s2">&quot;core&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p>Knowledge packs provide context. They do not themselves ground a concept, write a CDM row, or carry session state.</p>
+<p>Hosted plugins can read the same catalogue as the MCP tools. See <a href="../../development/plugins/#use-knowledge-packs-in-a-plugin">how to read a pack from a plugin</a>.</p>
 
 
 

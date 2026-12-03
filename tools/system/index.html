@@ -1984,7 +1984,7 @@
 <h1 id="system-tools">System Tools</h1>
 <p>Two tools report on overall availability and the OMOP vocabulary catalogue for a <code>groundworkers</code> deployment. Both are always registered.</p>
 <h2 id="system_status"><code>system_status</code></h2>
-<p>Returns availability and health details for each configured backend. Takes no arguments.</p>
+<p>Returns the health of each configured backend, the names of loaded plugins, and short reasons for plugin failures. Takes no arguments.</p>
 <p><strong>Response</strong>:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;overall&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;healthy&quot;</span><span class="p">,</span>
@@ -1992,6 +1992,8 @@
 <span class="w">    </span><span class="nt">&quot;omop_graph&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">&quot;available&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;db_connected&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;fulltext_available&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;fulltext_detail&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;embedding_resolver_active&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;detail&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
 <span class="w">    </span><span class="p">},</span>
@@ -2001,17 +2003,23 @@
 <span class="w">      </span><span class="nt">&quot;model_count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;model_backend_configured&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;detail&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">&quot;plugins&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;loaded&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">      </span><span class="nt">&quot;issues&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
 <p><code>overall</code> is one of:</p>
 <ul>
-<li><code>healthy</code>: all configured components are available</li>
-<li><code>degraded</code>: at least one configured component is unavailable</li>
-<li><code>unavailable</code>: no configured components are available, or none are configured</li>
+<li><code>healthy</code> when all configured backends are available</li>
+<li><code>degraded</code> when some configured backends are available</li>
+<li><code>unavailable</code> when no configured backend is available</li>
 </ul>
-<p><code>components</code> only includes backends that are configured for the current runtime. For <code>omop_emb</code>, <code>available</code> means the vector store can be inspected and contains at least one registered model. <code>model_backend_configured</code> tells you whether live text search and encoding can call the configured embedding model. Stored-neighbour lookup can still work when this is <code>false</code>.</p>
+<p><code>components</code> lists configured backends and a <code>plugins</code> entry. Backend availability determines <code>overall</code>. <code>plugins.loaded</code> lists plugin names, and <code>plugins.issues</code> maps names to short reasons why those plugins were skipped.</p>
+<p>For <code>omop_graph</code>, <code>fulltext_available</code> reports the optional full-text capability independently of graph health. On DuckDB, a healthy graph reports <code>fulltext_available: false</code>. <code>fulltext_detail</code> explains why this capability is unavailable, when known.</p>
+<p>For <code>omop_emb</code>, <code>available</code> means the vector store can be inspected and contains at least one registered model. <code>model_backend_configured</code> tells you whether live text search and encoding can call the configured embedding model. Stored-neighbour lookup can still work when this is <code>false</code>.</p>
 <p>Use this tool when you want to confirm:</p>
 <ul>
 <li>whether the omop-graph backend is available</li>

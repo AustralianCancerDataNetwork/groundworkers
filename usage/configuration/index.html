@@ -2945,6 +2945,32 @@ required <a href="../installation/#optional-extras">installation extras</a> for 
 </table>
 <p>When enabled and a chat model is configured, assisted source planning can use that model to classify ambiguous columns. Turning this off leaves deterministic source planning available. It does not disable other chat-backed tools.</p>
 <h3 id="knowledge-packs-knowledge_">Knowledge packs (<code>knowledge_*</code>)</h3>
+<p>Add a pack directory when your team needs conventions for its instruments or deployment
+alongside the general guidance bundled with Groundworkers. A <em>root</em> is the directory that
+contains the layer directories. You can start with a shared directory and put your deployment's
+overrides in a second one.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[tools.groundworkers]</span>
+<span class="n">knowledge_packs_roots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;./shared/packs&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;./local/packs&quot;</span><span class="p">]</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>shared/
+  packs/
+    localisation/
+      example-conventions/
+        manifest.yaml
+        guidance.md
+</code></pre></div>
+<p>Paths start at the directory containing the stack TOML when written relative to it. <code>~</code> expands
+to the user's home directory. Repeated directories are used once.</p>
+<p>When a pack appears in several roots, their order decides which copy you use. Groundworkers
+starts with the bundled packs, then reads <code>knowledge_packs_root</code> if set, followed by <code>knowledge_packs_roots</code> in
+the order shown. If both configured directories in this example contain the same <code>localisation</code>
+pack name, the copy in <code>./local/packs</code> supplies the entire pack, including which files are
+present. Check <code>origin</code> in <code>knowledge_catalogue</code> to see which copy the server is using.</p>
+<p>If a pack disappears after you add an override, check the server log. A malformed manifest or
+conflicting definitions in one root remove that layer and name from the catalogue, including an
+earlier copy. Groundworkers uses the directory names when the manifest does not provide a valid
+layer or name. The log identifies the failing and any shadowed locations. A valid definition in
+a higher-priority root can restore the pack.</p>
 <table>
 <thead>
 <tr>
@@ -2959,21 +2985,14 @@ required <a href="../installation/#optional-extras">installation extras</a> for 
 <td><code>str \| null</code></td>
 <td><code>null</code></td>
 </tr>
+<tr>
+<td><code>knowledge_packs_roots</code></td>
+<td><code>list[str]</code></td>
+<td><code>[]</code></td>
+</tr>
 </tbody>
 </table>
-<p><code>groundworkers</code> includes bundled baseline knowledge packs as part of the package. Set <code>knowledge_packs_root</code> when you want to add site-specific or localisation packs on top of that baseline.</p>
-<p>Point <code>knowledge_packs_root</code> directly to the directory containing the layer directories:</p>
-<div class="highlight"><pre><span></span><code><span class="k">[tools.groundworkers]</span>
-<span class="n">knowledge_packs_root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;./my-knowledge/packs&quot;</span>
-</code></pre></div>
-<div class="highlight"><pre><span></span><code>my-knowledge/
-  packs/                 # knowledge_packs_root points here
-    localisation/
-      nacc-uds-v4/
-        manifest.yaml
-        guidance.md
-</code></pre></div>
-<p>Relative paths resolve against the TOML file's directory; <code>~</code> is expanded. A configured pack with the same <code>layer</code> and <code>name</code> replaces the bundled copy. Other bundled packs remain available. These knowledge packs are separate from prompt workflows supplied by plugins; see <a href="../prompt-handling/">Working with prompts</a>.</p>
+<p>To find and read the packs available to a job, see <a href="../../tools/knowledge/">Work with knowledge packs</a>.</p>
 <h2 id="what-becomes-available-at-runtime">What becomes available at runtime</h2>
 <p>Configuration determines which tools are registered. Registration does not establish that a database, model endpoint, or store is ready: check connections, model compatibility, and coverage separately in the console.</p>
 <h3 id="with-cdm_db-alone">With <code>cdm_db</code> alone</h3>

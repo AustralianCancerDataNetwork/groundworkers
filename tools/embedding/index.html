@@ -2097,6 +2097,7 @@
 <span class="p">}</span>
 </code></pre></div>
 <p>All parameters except <code>query</code> are optional.</p>
+<p>Compare <code>returned</code> with <code>requested</code> before treating a short list as evidence that nothing fits. <code>requested</code> is the effective limit (1–50), and <code>returned</code> counts the results after filtering. A short list adds a warning. It can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results.</p>
 <p>With <code>standard_only=true</code>, search can retrieve non-standard concepts and then replace them with standard OMOP <code>Maps to</code> targets in the requested domain. Mapped candidates identify their source and embedding similarity in <code>reached_via</code>. A warning names up to three targets outside the requested domain. A standard-only lookup adds candidates if the wider search found fewer distinct in-domain standard hits than the requested <code>limit</code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Requires a configured embedding model</p>
@@ -2118,7 +2119,7 @@ the tool returns <code>BACKEND_UNAVAIL</code>.</p>
 <span class="p">}</span>
 </code></pre></div>
 <p>All queries in a call share the same domain, vocabulary, model, and concept filters. Partition queries before calling when those constraints differ. The MCP wrapper accepts at most 256 queries; <code>batch_size</code> is the provider batch size and is bounded to 1–128.</p>
-<p>With <code>standard_only=true</code>, each query uses the same post-filter as <code>embedding_search</code>. The batch returns a flat <code>warnings</code> list, even when empty. Each warning begins with the query's one-based position and text.</p>
+<p>With <code>standard_only=true</code>, each query uses the same post-filter as <code>embedding_search</code>. <code>result_counts[i]</code> gives <code>requested</code> and <code>returned</code> for <code>results[i]</code>. The batch returns a flat <code>warnings</code> list, even when empty. Each warning begins with the query's one-based position and text.</p>
 <h2 id="embedding_encode"><code>embedding_encode</code></h2>
 <p>Encodes a text string into one query embedding vector.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>

@@ -3396,8 +3396,30 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.knowledge.catalogue.KnowledgeCatalogue.with_bundled" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        with_bundled
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.knowledge.catalogue.KnowledgePackReader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        KnowledgePackReader
+      
+    </span>
+  </a>
   
 </li>
         
@@ -5185,8 +5207,30 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.knowledge.catalogue.KnowledgeCatalogue.with_bundled" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        with_bundled
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.knowledge.catalogue.KnowledgePackReader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        KnowledgePackReader
+      
+    </span>
+  </a>
   
 </li>
         
@@ -5883,8 +5927,8 @@ and the grounding tools agree on what a domain is and fail the same way.</p>
         <p>Case-insensitive exact match against concept_name and optionally concept_synonym_name.</p>
 <p>standard_only defaults to False so the caller can inspect non-standard candidates
 and decide whether to navigate to their standard equivalents.</p>
-<p>Returns name matches before synonym matches; deduplicates by concept_id so a concept
-that matches both name and synonym only appears once.</p>
+<p>Returns name matches before synonym matches, ordered by concept_id within
+each group. Each concept appears once.</p>
 
 
     </div>
@@ -6753,7 +6797,7 @@ optional ancestry constraints, tier ordering, and response explanation.</p>
 
     <div class="doc doc-contents ">
 
-        <p>MCP-facing candidate bundle with native async query encoding.</p>
+        <p>Build a candidate bundle with native async query encoding.</p>
 
 
     </div>
@@ -8634,7 +8678,7 @@ routes tables to ingestion strategies, and packages the result as a
 
     <div class="doc doc-contents ">
 
-        <p>MCP-facing assisted plan using native async model completion.</p>
+        <p>Plan a source artifact using native async model completion.</p>
 
 
     </div>
@@ -9066,7 +9110,7 @@ It can be called at any phase — not only at source planning time.</p>
 
 
 <h4 id="groundworkers.services.knowledge.catalogue.KnowledgeCatalogue.get_pack" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">get_pack</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">get_pack</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">layer</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h4>
 
@@ -9074,11 +9118,10 @@ It can be called at any phase — not only at source planning time.</p>
     <div class="doc doc-contents ">
 
         <p>Return one pack's manifest plus the content of its bundled files.</p>
-<p>Looks the pack up by <code>name</code> and loads <code>guidance.md</code> (raw markdown)
-and <code>rules.yaml</code> / <code>examples.yaml</code> (parsed YAML). Returns <code>None</code>
-when no pack with that name is discovered. A file that is absent or
-unreadable leaves the corresponding field <code>None</code> rather than failing
-the whole lookup.</p>
+<p>Returns <code>None</code> when there is no match. A name shared by several layers
+requires an explicit layer. Missing guidance, rules or examples yield
+<code>None</code> for that field. A declared slot that cannot be loaded raises
+<code>PackSlotError</code>.</p>
 
 
     </div>
@@ -9107,7 +9150,7 @@ the whole lookup.</p>
 
 
 <h4 id="groundworkers.services.knowledge.catalogue.KnowledgeCatalogue.query" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">query</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">source_system</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">domains</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">section_names</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">layer</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">include_local</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">query</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">source_system</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">domains</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">section_names</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">layer</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">include_local</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">instrument</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h4>
 
@@ -9120,6 +9163,74 @@ the whole lookup.</p>
     </div>
 
 </div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="groundworkers.services.knowledge.catalogue.KnowledgeCatalogue.with_bundled" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">with_bundled</span><span class="p">(</span><span class="n">configured_roots</span><span class="o">=</span><span class="p">())</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Load installed baseline packs, then the configured roots in order.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="groundworkers.services.knowledge.catalogue.KnowledgePackReader" class="doc doc-heading">
+            <code>KnowledgePackReader</code>
+
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Read selected packs using the host's effective catalogue.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
 
 
 

@@ -2836,11 +2836,7 @@ For direct lexical search with retrieval signals see search_tools.py.</p>
 
     <div class="doc doc-contents first">
 
-        <p>MCP tools for the knowledge layer catalogue.</p>
-<p>The knowledge_catalogue tool can be called at any workflow phase — source
-planning, grounding, convention checking, review — to discover which
-knowledge packs apply to a given job context. It is not coupled to
-source_plan and intentionally lives as a standalone lookup.</p>
+        <p>Expose the knowledge pack catalogue and selected pack content over MCP.</p>
 
 
 
@@ -2866,21 +2862,14 @@ source_plan and intentionally lives as a standalone lookup.</p>
 
 
 <h3 id="groundworkers.tools.knowledge_tools.register_knowledge_tools" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">register_knowledge_tools</span><span class="p">(</span><span class="n">server</span><span class="p">,</span> <span class="n">packs_root</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">register_knowledge_tools</span><span class="p">(</span><span class="n">server</span><span class="p">,</span> <span class="n">catalogue</span><span class="p">)</span></code>
 
 </h3>
 
 
     <div class="doc doc-contents ">
 
-        <p>Register the knowledge catalogue tools if a packs root is available.</p>
-<p>Returns True when the tools were registered. The server always includes the
-bundled baseline packs when present. A configured packs root adds site- or
-deployment-specific packs on top, with later duplicates overriding bundled
-entries by layer/name. If no packs root exists at all, the knowledge group
-is not registered — matching the documented rule that tool groups appear
-only when their backing store is available, rather than advertising a tool
-that returns an empty catalogue.</p>
+        <p>Register the knowledge tools and resource when a packs root is available.</p>
 
 
     </div>

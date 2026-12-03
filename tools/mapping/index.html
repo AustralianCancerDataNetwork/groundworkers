@@ -2330,12 +2330,16 @@
 </code></pre></div>
 <p>Representative response sections:</p>
 <ul>
-<li><code>channels</code>: each MCP channel contains only <code>available</code> and <code>count</code></li>
+<li><code>channels</code> reports which searches ran and how many candidates they found</li>
 <li><code>standardized_candidates</code></li>
 <li><code>candidate_union</code></li>
 <li><code>warnings</code></li>
 </ul>
-<p>In MCP, <code>channels</code> has the shape <code>{"exact": {"available": true, "count": 2}}</code>. Each count describes the returned rows for that channel before the merged-list limit. With <code>standard_only=true</code>, the count reflects post-filtering, deduplication within the channel, and its <code>per_channel_limit</code>. The direct Python service and REST endpoint return the channel result lists.</p>
+<p>In MCP, a lexical channel looks like <code>{"available": true, "count": 2}</code>. The embedding channel
+looks like <code>{"available": true, "requested": 5, "returned": 2}</code> when it finds two of five requested candidates. An available embedding channel adds a warning when it returns fewer candidates than requested. A short list can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. An unavailable channel reports zero returned candidates and a warning with the reason it could not run.</p>
+<p>Channel counts apply before the merged-list limit. With <code>standard_only=true</code>, they reflect
+post-filtering, deduplication within each channel, and <code>per_channel_limit</code>. The direct Python
+service and REST endpoint also return each channel's result list.</p>
 <p>With <code>standard_only=true</code>, retrieval can find non-standard sources. Groundworkers replaces those hits with their standard OMOP <code>Maps to</code> targets in the requested domain and deduplicates the results. For each mapped candidate, <code>retrieved_by</code> includes the source retrieval channels and <code>maps_to</code>. Each <code>reached_via</code> entry identifies the source concept, its vocabulary and the channel that found it. Embedding entries also include similarity when available. When a mapping leads outside the requested domain, <code>warnings</code> names up to three such targets with their source names.</p>
 <p>When <code>include_standard_mappings=true</code>, <code>standardized_candidates</code> describes the standard mappings of non-standard sources from the candidate union before post-filtering.</p>
 <p>Hierarchy previews and relationship summaries enrich only the first five

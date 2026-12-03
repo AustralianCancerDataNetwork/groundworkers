@@ -2062,7 +2062,9 @@
 <p>Embeddings can order tied answers or eligible members returned for review. They do not change <code>answer_status</code> or add candidates from outside the list. Without usable embeddings, review candidates appear in concept ID order, with no ranking implied. A failed vocabulary lookup returns a query error.</p>
 <hr />
 <h2 id="concept_search_exact"><code>concept_search_exact</code></h2>
-<p>Case-insensitive exact match of a query string against <code>concept_name</code> and (optionally) <code>concept_synonym_name</code>.</p>
+<p>Case-insensitive exact match of a query string against <code>concept_name</code> and (optionally) <code>concept_synonym_name</code>.
+Name matches come first, followed by synonym matches. Each group is ordered by ascending concept
+ID before the result limit is applied. A concept appears once.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;lung cancer&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;domain&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
