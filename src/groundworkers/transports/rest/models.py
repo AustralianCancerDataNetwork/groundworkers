@@ -52,12 +52,17 @@ class CandidateBundleChannel(BaseModel):
     retrieval_notes: list[str] = Field(default_factory=list)
 
 
+class CandidateBundleEmbeddingChannel(CandidateBundleChannel):
+    requested: int
+    returned: int
+
+
 class CandidateBundleResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str
     constraints: CandidateBundleConstraints
-    channels: dict[str, CandidateBundleChannel]
+    channels: dict[str, CandidateBundleEmbeddingChannel | CandidateBundleChannel]
     standardized_candidates: list[dict[str, Any]] = Field(default_factory=list)
     candidate_union: list[dict[str, Any]] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)

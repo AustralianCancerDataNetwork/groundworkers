@@ -129,7 +129,7 @@ class SourcePlanningService:
         filename: str | None = None,
         caller_hint: str | None = None,
     ) -> PreIngestBundle:
-        """MCP-facing assisted plan using native async model completion."""
+        """Plan a source artifact using native async model completion."""
 
         started = perf_counter()
         raw_content = _coerce_content_bytes(content)

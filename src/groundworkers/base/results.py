@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, TypedDict
 
 from pydantic import BaseModel, Field
 
@@ -36,6 +36,25 @@ class DatasetStatus(BaseModel):
     enabled: bool
     resources: list[str] = Field(default_factory=list)
     issues: list[str] = Field(default_factory=list)
+
+
+class EmbeddingResultCount(TypedDict):
+    requested: int
+    returned: int
+
+
+def embedding_result_count(
+    requested: int,
+    returned: int,
+    warnings: list[str] | None,
+    *,
+    label: str = "Embedding search",
+) -> EmbeddingResultCount:
+    if returned < requested and warnings is not None:
+        warnings.append(
+            f"{label} returned {returned} of {requested} requested results."
+        )
+    return {"requested": requested, "returned": returned}
 
 
 def enum_value(value: object) -> str | None:

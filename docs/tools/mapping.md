@@ -90,12 +90,17 @@ The default source-term search builds one evidence packet by combining:
 
 Representative response sections:
 
-- `channels`: each MCP channel contains only `available` and `count`
+- `channels` reports which searches ran and how many candidates they found
 - `standardized_candidates`
 - `candidate_union`
 - `warnings`
 
-In MCP, `channels` has the shape `{"exact": {"available": true, "count": 2}}`. Each count describes the returned rows for that channel before the merged-list limit. With `standard_only=true`, the count reflects post-filtering, deduplication within the channel, and its `per_channel_limit`. The direct Python service and REST endpoint return the channel result lists.
+In MCP, a lexical channel looks like `{"available": true, "count": 2}`. The embedding channel
+looks like `{"available": true, "requested": 5, "returned": 2}` when it finds two of five requested candidates. An available embedding channel adds a warning when it returns fewer candidates than requested. A short list can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. An unavailable channel reports zero returned candidates and a warning with the reason it could not run.
+
+Channel counts apply before the merged-list limit. With `standard_only=true`, they reflect
+post-filtering, deduplication within each channel, and `per_channel_limit`. The direct Python
+service and REST endpoint also return each channel's result list.
 
 With `standard_only=true`, retrieval can find non-standard sources. Groundworkers replaces those hits with their standard OMOP `Maps to` targets in the requested domain and deduplicates the results. For each mapped candidate, `retrieved_by` includes the source retrieval channels and `maps_to`. Each `reached_via` entry identifies the source concept, its vocabulary and the channel that found it. Embedding entries also include similarity when available. When a mapping leads outside the requested domain, `warnings` names up to three such targets with their source names.
 

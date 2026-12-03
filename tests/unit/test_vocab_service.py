@@ -115,6 +115,42 @@ def _concept(
     }
 
 
+@pytest.mark.parametrize("match_kind", ["name", "synonym"])
+def test_exact_search_breaks_ties_by_concept_id_before_limiting(tmp_path, match_kind):
+    service = _service(tmp_path)
+    query = "Tied label"
+    label = query if match_kind == "name" else "Same underlying name"
+    with service._cdm.engine.begin() as connection:
+        # Make an unordered table scan differ from ascending concept IDs.
+        connection.exec_driver_sql("PRAGMA reverse_unordered_selects=ON")
+        connection.execute(
+            Concept.__table__.insert(),
+            [
+                {**_concept(cid, label, "SNOMED", "S"), "concept_code": "same"}
+                for cid in (12, 11)
+            ],
+        )
+        if match_kind == "synonym":
+            connection.execute(
+                Concept_Synonym.__table__.insert(),
+                [
+                    {
+                        "concept_id": cid,
+                        "concept_synonym_name": query,
+                        "language_concept_id": language,
+                    }
+                    for cid, language in ((12, 0), (11, 0), (11, 1))
+                ],
+            )
+
+    assert [
+        match.concept["concept_id"] for match in service.search_exact(query, limit=2)
+    ] == [11, 12]
+    assert [
+        match.concept["concept_id"] for match in service.search_exact(query, limit=1)
+    ] == [11]
+
+
 def test_vocab_service_exact_normalized_sidecar_and_standard_navigation(
     tmp_path,
 ) -> None:

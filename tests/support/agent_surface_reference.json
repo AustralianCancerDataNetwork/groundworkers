@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9184,
+    "approx_model_visible_tokens": 9263,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 36739,
+    "model_visible_tool_chars": 37055,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
     "tools_exposing_model_name": 11,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 50905,
+    "total_tool_chars": 51224,
     "unbounded_numeric_params": 35
   },
   "tool_metrics": {
@@ -170,13 +170,13 @@
       "unbounded_numeric_params": []
     },
     "concept_candidate_bundle": {
-      "chars": 3287,
-      "description_chars": 371,
+      "chars": 3404,
+      "description_chars": 487,
       "exposes_model_name": true,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 2635,
-      "model_visible_chars": 3030,
+      "model_visible_chars": 3146,
       "output_schema_chars": 90,
       "params": 16,
       "unbounded_numeric_params": [
@@ -489,13 +489,13 @@
       ]
     },
     "embedding_search": {
-      "chars": 1402,
-      "description_chars": 216,
+      "chars": 1495,
+      "description_chars": 308,
       "exposes_model_name": true,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 923,
-      "model_visible_chars": 1155,
+      "model_visible_chars": 1247,
       "output_schema_chars": 82,
       "params": 7,
       "unbounded_numeric_params": [
@@ -503,13 +503,13 @@
       ]
     },
     "embedding_search_batch": {
-      "chars": 1166,
-      "description_chars": 178,
+      "chars": 1275,
+      "description_chars": 286,
       "exposes_model_name": true,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 712,
-      "model_visible_chars": 912,
+      "model_visible_chars": 1020,
       "output_schema_chars": 88,
       "params": 8,
       "unbounded_numeric_params": [
@@ -796,7 +796,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Default first search for a source term. Runs exact, normalized, full-text and embedding\nsearch together and returns one deduplicated candidate list; retrieved_by shows which\nchannels found each candidate. Pass domain when known. Candidates are leads: check\nstandard_concept and domain_id, then the hierarchy (concept_mapping_context,\nconcept_descendants) before choosing.",
+      "description": "Default first search for a source term. Runs exact, normalized, full-text and embedding\nsearch together and returns one deduplicated candidate list; retrieved_by shows which\nchannels found each candidate. Pass domain when known. Candidates are leads: check\nstandard_concept and domain_id, then the hierarchy (concept_mapping_context,\nconcept_descendants) before choosing.\nCompare the embedding channel's returned with requested before treating a short list as evidence that nothing fits.",
       "inputSchema": {
         "properties": {
           "active_only": {
@@ -2630,7 +2630,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Semantic search by meaning. Use it for abbreviations, paraphrases, misspellings or\nnon-English terms that word-based search misses. Similar meaning is not equivalence:\nconfirm hits with concept_get and the hierarchy.",
+      "description": "Semantic search by meaning. Use it for abbreviations, paraphrases, misspellings or\nnon-English terms that word-based search misses. Similar meaning is not equivalence:\nconfirm hits with concept_get and the hierarchy.\nCompare returned with requested before treating a short list as evidence that nothing fits.",
       "inputSchema": {
         "properties": {
           "active_only": {
@@ -2716,7 +2716,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Search the embedding index for multiple queries in one batch.\n\nAll queries share the same search filters. Use separate calls when\ndomain, vocabulary, or model constraints differ.",
+      "description": "Search the embedding index for multiple queries in one batch.\n\nAll queries share the same search filters. Use separate calls when\ndomain, vocabulary, or model constraints differ.\nFor each query, compare returned with requested before treating a short list as evidence that nothing fits.",
       "inputSchema": {
         "properties": {
           "active_only": {

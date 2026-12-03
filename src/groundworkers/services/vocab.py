@@ -419,8 +419,8 @@ class VocabService:
         standard_only defaults to False so the caller can inspect non-standard candidates
         and decide whether to navigate to their standard equivalents.
 
-        Returns name matches before synonym matches; deduplicates by concept_id so a concept
-        that matches both name and synonym only appears once.
+        Returns name matches before synonym matches, ordered by concept_id within
+        each group. Each concept appears once.
         """
         q = query.strip()
         if not q:
@@ -444,7 +444,9 @@ class VocabService:
                             "classification_concept"
                         ),
                         Concept.is_valid_expr().label("is_active"),
-                    ).where(func.lower(Concept.concept_name) == q.lower()),
+                    )
+                    .where(func.lower(Concept.concept_name) == q.lower())
+                    .order_by(Concept.concept_id),
                     domain=domain,
                     vocabulary_id=vocabulary_id,
                     standard_only=standard_only,
@@ -459,6 +461,20 @@ class VocabService:
                 if include_synonyms:
                     remaining = limit - len(results)
                     if remaining > 0:
+                        matching_synonyms = (
+                            select(
+                                Concept_Synonym.concept_id,
+                                func.min(Concept_Synonym.concept_synonym_name).label(
+                                    "concept_synonym_name"
+                                ),
+                            )
+                            .where(
+                                func.lower(Concept_Synonym.concept_synonym_name)
+                                == q.lower()
+                            )
+                            .group_by(Concept_Synonym.concept_id)
+                            .subquery()
+                        )
                         syn_stmt = self._apply_concept_filters(
                             select(
                                 Concept.concept_id,
@@ -472,29 +488,26 @@ class VocabService:
                                     "classification_concept"
                                 ),
                                 Concept.is_valid_expr().label("is_active"),
-                                Concept_Synonym.concept_synonym_name,
-                            )
-                            .join(
-                                Concept_Synonym,
-                                Concept_Synonym.concept_id == Concept.concept_id,
-                            )
-                            .where(
-                                func.lower(Concept_Synonym.concept_synonym_name)
-                                == q.lower()
+                                matching_synonyms.c.concept_synonym_name,
+                            ).join(
+                                matching_synonyms,
+                                matching_synonyms.c.concept_id == Concept.concept_id,
                             ),
                             domain=domain,
                             vocabulary_id=vocabulary_id,
                             standard_only=standard_only,
                             active_only=active_only,
                             parent_ids=parent_ids,
-                        ).limit(remaining)
+                        )
 
                         if seen_ids:
                             syn_stmt = syn_stmt.where(
                                 Concept.concept_id.not_in(list(seen_ids))
                             )
 
-                        for row in session.execute(syn_stmt).all():
+                        for row in session.execute(
+                            syn_stmt.order_by(Concept.concept_id).limit(remaining)
+                        ).all():
                             results.append(
                                 _row_to_match(
                                     row, "synonym", row.concept_synonym_name, None

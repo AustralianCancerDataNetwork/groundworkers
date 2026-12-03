@@ -84,13 +84,15 @@ def create_rest_app(
             503: {"model": ErrorResponse},
         },
     )
-    def mapping_candidate_bundle(request: CandidateBundleRequest) -> CandidateBundleResponse:
+    async def mapping_candidate_bundle(
+        request: CandidateBundleRequest,
+    ) -> CandidateBundleResponse:
         if application.services.mapping is None:
             raise GroundworkersError(
                 "BACKEND_UNAVAIL",
                 "mapping service is unavailable because the OMOP vocabulary backend is not configured",
             )
-        payload = application.services.mapping.concept_candidate_bundle(
+        payload = await application.services.mapping.async_concept_candidate_bundle(
             request.query,
             domain=request.domain,
             vocabulary_id=request.vocabulary_id,
@@ -118,14 +120,16 @@ def create_rest_app(
             503: {"model": ErrorResponse},
         },
     )
-    def source_planning_assisted_plan(request: AssistedPlanRequest) -> AssistedPlanResponse:
+    async def source_planning_assisted_plan(
+        request: AssistedPlanRequest,
+    ) -> AssistedPlanResponse:
         if application.services.source_planning is None:
             raise GroundworkersError(
                 "BACKEND_UNAVAIL",
                 "source planning service is unavailable",
             )
         raw_content = decode_content(request.content, request.content_encoding)
-        bundle = application.services.source_planning.plan_source_assisted(
+        bundle = await application.services.source_planning.async_plan_source_assisted(
             raw_content,
             filename=request.filename,
             caller_hint=request.caller_hint,
