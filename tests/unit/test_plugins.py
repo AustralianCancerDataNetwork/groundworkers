@@ -204,6 +204,10 @@ def test_server_skips_every_duplicate_plugin_and_reports_discovery_issues(
     assert server.call("system_status")["components"]["plugins"] == {
         "loaded": ["fake_plugin"],
         "issues": app.plugin_issues,
+        "build_seconds": {
+            name: round(seconds, 2)
+            for name, seconds in app.plugin_build_seconds.items()
+        },
     }
 
 
@@ -238,6 +242,53 @@ def test_build_application_honors_an_explicit_config_value(
     assert state["greeting"] == "hi there"
     # Default path: reuses the core vector store, no second one is resolved.
     assert state["vector_store"] is config.vector_store
+
+
+def test_system_status_reports_build_duration_for_success_none_and_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class DurationPlugin:
+        config_cls = None
+
+        def __init__(self, name: str, result: object = object(), *, fail: bool = False):
+            self.name = name
+            self.result = result
+            self.fail = fail
+
+        def build(self, context, config):
+            if self.fail:
+                raise RuntimeError("expected test failure")
+            return self.result
+
+        def register(self, server, state) -> None:
+            pass
+
+    plugins = (
+        DurationPlugin("built"),
+        DurationPlugin("empty", None),
+        DurationPlugin("failed", fail=True),
+    )
+    monkeypatch.setattr(
+        "groundworkers.plugins.entry_points",
+        lambda **_kwargs: tuple(FakeEntryPoint(plugin.name, plugin) for plugin in plugins),
+    )
+    timestamps = iter((1.0, 1.126, 2.0, 2.004, 3.0, 3.999))
+    monkeypatch.setattr("groundworkers.app.perf_counter", lambda: next(timestamps))
+
+    config = build_app_config_from_stack(_embedding_stack(tmp_path))
+    app = build_application(config)
+    status = create_server(config, app).call("system_status")["components"]["plugins"]
+
+    assert status["loaded"] == ["built"]
+    assert status["issues"] == {
+        "empty": "plugin prerequisites are unavailable",
+        "failed": "plugin build failed (RuntimeError)",
+    }
+    assert status["build_seconds"] == {
+        "built": 0.13,
+        "empty": 0.0,
+        "failed": 1.0,
+    }
 
 
 def test_build_application_skips_a_plugin_with_an_invalid_config_value(
@@ -401,3 +452,20 @@ def test_readiness_reports_unconfigured_when_plugin_cannot_build() -> None:
     assert not report.configured
     assert not report.ready
     assert "prerequisites" in report.summary
+
+
+def test_plugin_build_failure_names_the_exception_chain_without_its_text() -> None:
+    from groundworkers.app import _short_reason
+
+    class ConnectionTimeout(Exception):
+        pass
+
+    try:
+        try:
+            raise ConnectionTimeout("password=secret-token-must-not-be-logged")
+        except ConnectionTimeout as inner:
+            raise RuntimeError("wrapped secret-token-must-not-be-logged") from inner
+    except RuntimeError as exc:
+        reason = _short_reason(exc)
+
+    assert reason == "RuntimeError caused by ConnectionTimeout"

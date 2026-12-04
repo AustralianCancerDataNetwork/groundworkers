@@ -1,6 +1,9 @@
 import asyncio
 import inspect
 import json
+import os
+import subprocess
+import sys
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -653,6 +656,7 @@ def test_main_launches_setup_tui_subcommand(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_run_rest_api_uses_uvicorn(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PGCONNECT_TIMEOUT", raising=False)
     config = build_app_config_from_stack(_stack_without_backends())
     app = build_application(config)
     captured: dict[str, object] = {}
@@ -672,6 +676,7 @@ def test_run_rest_api_uses_uvicorn(monkeypatch: pytest.MonkeyPatch) -> None:
 
     run_rest_api(config, app, host="0.0.0.0", port=18181)
 
+    assert os.environ["PGCONNECT_TIMEOUT"] == "20"
     assert captured["application"] is app
     assert captured["base_path"] == config.groundworkers.rest_base_path
     assert captured["host"] == "0.0.0.0"
@@ -714,6 +719,44 @@ def test_logging_is_configured_before_the_stack_is_loaded(
     assert configured == [2]
 
 
+@pytest.mark.parametrize("existing, expected", [(None, "20"), ("4", "4")])
+def test_main_sets_default_postgres_connect_timeout_before_loading_config(
+    monkeypatch: pytest.MonkeyPatch, existing: str | None, expected: str
+) -> None:
+    if existing is None:
+        monkeypatch.delenv("PGCONNECT_TIMEOUT", raising=False)
+    else:
+        monkeypatch.setenv("PGCONNECT_TIMEOUT", existing)
+
+    def check_timeout_before_config(*, config_path=None):
+        assert os.environ["PGCONNECT_TIMEOUT"] == expected
+        raise FileNotFoundError("stop before connecting")
+
+    monkeypatch.setattr(
+        "groundworkers.server.build_app_config", check_timeout_before_config
+    )
+    with pytest.raises(SystemExit):
+        main([])
+    assert os.environ["PGCONNECT_TIMEOUT"] == expected
+
+
+def test_importing_groundworkers_does_not_set_postgres_connect_timeout() -> None:
+    environment = os.environ.copy()
+    environment.pop("PGCONNECT_TIMEOUT", None)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import os, groundworkers; print(os.environ.get('PGCONNECT_TIMEOUT', 'unset'))",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=environment,
+    )
+    assert result.stdout.strip() == "unset"
+
+
 def test_logging_reapplies_with_the_stack_once_loaded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -730,7 +773,7 @@ def test_logging_reapplies_with_the_stack_once_loaded(
     )
     monkeypatch.setattr(
         "groundworkers.server.build_application",
-        lambda cfg: SimpleNamespace(plugins={}, plugin_issues={}),
+        lambda cfg: SimpleNamespace(plugins={}, plugin_issues={}, plugin_build_seconds={}),
     )
     monkeypatch.setattr(
         "groundworkers.server.create_server", lambda cfg, app: _DescribeStub()

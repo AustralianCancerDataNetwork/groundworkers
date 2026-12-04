@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass, field
+from time import perf_counter
 from typing import TYPE_CHECKING, Any
 
 from oa_configurator import ConfigurationError, Resolver
@@ -85,6 +86,7 @@ class GroundworkersApp:
     plugins: dict[str, object] = field(default_factory=dict)
     plugin_definitions: tuple[GroundworkersPlugin, ...] = ()
     plugin_issues: dict[str, str] = field(default_factory=dict)
+    plugin_build_seconds: dict[str, float] = field(default_factory=dict)
 
 
 def build_adapters(
@@ -292,7 +294,7 @@ def _build_plugins(
     config: AppConfig,
     context: PluginContext,
     plugin_definitions: tuple[GroundworkersPlugin, ...],
-) -> tuple[dict[str, object], dict[str, str]]:
+) -> tuple[dict[str, object], dict[str, str], dict[str, float]]:
     """Resolve each installed plugin's own config and build its state.
 
     A plugin with no `config_cls` gets `config=None`. A plugin whose config
@@ -302,13 +304,16 @@ def _build_plugins(
 
     plugins: dict[str, object] = {}
     issues: dict[str, str] = {}
+    build_seconds: dict[str, float] = {}
     for plugin in plugin_definitions:
+        started_at = perf_counter()
         state, issue = _build_plugin(config, context, plugin)
+        build_seconds[plugin.name] = perf_counter() - started_at
         if state is not None:
             plugins[plugin.name] = state
         else:
             issues[plugin.name] = issue or "plugin prerequisites are unavailable"
-    return plugins, issues
+    return plugins, issues, build_seconds
 
 
 def _build_plugin(
@@ -329,12 +334,27 @@ def _build_plugin(
             return None, f"invalid configuration ({type(exc).__name__})"
     try:
         state = plugin.build(context, plugin_config)
-    except Exception:
+    except Exception as exc:
         logger.exception("Groundworkers plugin %s failed to build.", plugin.name)
-        return None, "plugin build failed"
+        return None, f"plugin build failed ({_short_reason(exc)})"
     if state is None:
         return None, "plugin prerequisites are unavailable"
     return state, None
+
+
+def _short_reason(exc: BaseException) -> str:
+    """Name the exception chain behind a plugin failure, outermost first.
+
+    Only type names are reported: plugin exception text can carry secrets.
+    """
+
+    names: list[str] = []
+    current: BaseException | None = exc
+    while current is not None and len(names) < 4:
+        if type(current).__name__ not in names:
+            names.append(type(current).__name__)
+        current = current.__cause__ or current.__context__
+    return " caused by ".join(names)
 
 
 def verify_plugin_readiness(
@@ -417,7 +437,9 @@ def build_application(config: AppConfig) -> GroundworkersApp:
     context = _build_plugin_context(config, adapters, services)
     discovered, discovery_issues = discover_plugins()
     plugin_definitions = tuple(discovered)
-    plugins, plugin_issues = _build_plugins(config, context, plugin_definitions)
+    plugins, plugin_issues, plugin_build_seconds = _build_plugins(
+        config, context, plugin_definitions
+    )
     return GroundworkersApp(
         config=config,
         adapters=adapters,
@@ -425,4 +447,5 @@ def build_application(config: AppConfig) -> GroundworkersApp:
         plugins=plugins,
         plugin_definitions=plugin_definitions,
         plugin_issues={**discovery_issues, **plugin_issues},
+        plugin_build_seconds=plugin_build_seconds,
     )
