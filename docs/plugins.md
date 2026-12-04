@@ -31,6 +31,8 @@ flowchart TD
 
 The plugin's service contains its own behaviour. Groundworkers provides discovery, shared runtime access, MCP registration, and common setup features. Registering MCP capabilities does not automatically create REST endpoints; REST exposes a separate set of workflows.
 
+Plugins run inside the Groundworkers process so they can share connections, models, and configuration with the core. Installed plugins are trusted code: Groundworkers contains plugin failures, and plugins extend the host through `groundworkers.plugins` rather than replacing core functions. `build()` runs during start-up before the host serves anything and has no overall time limit, so keep it fast and bound network and model calls. Postgres connection attempts default to 20 seconds; set `PGCONNECT_TIMEOUT` or `connect_timeout` in the resource URL to change this. `system_status` reports each plugin's build time.
+
 ## The interface contract
 
 Every runtime plugin implements four parts:

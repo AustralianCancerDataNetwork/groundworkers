@@ -57,6 +57,7 @@ from groundworkers.transports.rest import create_rest_app
 MCPTransport = Literal["stdio", "sse", "streamable-http"]
 _MCP_TRANSPORTS: tuple[str, ...] = get_args(MCPTransport)
 logger = logging.getLogger(__name__)
+DEFAULT_PGCONNECT_TIMEOUT = "20"
 
 
 def create_server(
@@ -93,6 +94,7 @@ def create_server(
         vocab_service=app.services.vocab,
         plugins=app.plugins,
         plugin_issues=app.plugin_issues,
+        plugin_build_seconds=app.plugin_build_seconds,
     )
     register_system_resources(server, config, app.adapters.omop_graph)
 
@@ -164,6 +166,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> None:
+    os.environ.setdefault("PGCONNECT_TIMEOUT", DEFAULT_PGCONNECT_TIMEOUT)
     args = parse_args(argv)
     # Configured before the stack is loaded, so oa-configurator's own load-time
     # warnings (a config file with loose permissions, for one) are formatted and
@@ -409,6 +412,7 @@ def run_rest_api(
     host: str,
     port: int,
 ) -> None:
+    os.environ.setdefault("PGCONNECT_TIMEOUT", DEFAULT_PGCONNECT_TIMEOUT)
     try:
         import uvicorn
     except ImportError as exc:  # pragma: no cover

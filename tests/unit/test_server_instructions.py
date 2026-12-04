@@ -175,6 +175,7 @@ def test_instructions_are_selected_after_plugin_tool_registration():
         plugin_definitions=(plugin,),
         plugins={plugin.name: object()},
         plugin_issues={},
+        plugin_build_seconds={},
     )
     server = create_server(config, app)
     assert server.describe_instructions()["sections"] == [
@@ -187,7 +188,7 @@ def test_instructions_are_selected_after_plugin_tool_registration():
 
 def test_describe_reports_instruction_presence_length_and_sections(monkeypatch, capsys):
     config = build_app_config_from_stack(build_cdm_stack())
-    app = SimpleNamespace(plugins={}, plugin_issues={})
+    app = SimpleNamespace(plugins={}, plugin_issues={}, plugin_build_seconds={})
     with reference_server() as server:
         monkeypatch.setattr(
             "groundworkers.server.build_app_config", lambda **kwargs: config

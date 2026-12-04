@@ -7,6 +7,8 @@ covers the implementation contract for plugin authors.
 
 Groundworkers plugins are independently installed packages that add an adapter, service, and MCP surface without adding plugin-specific imports to Groundworkers. They register one ready-to-use plugin object under the `groundworkers.plugins` entry-point group.
 
+Plugins run inside the Groundworkers process by design, so they can share connections, models, and configuration with the core. Groundworkers contains plugin failures, not plugin behaviour: an installed plugin is trusted code. Plugins must extend Groundworkers through `groundworkers.plugins` rather than replacing core functions.
+
 ```toml
 [project.entry-points."groundworkers.plugins"]
 my_plugin = "my_package.plugin:plugin"
@@ -85,6 +87,13 @@ The concept-embedding row and the free-text-embedding row look similar but are n
 ## Build and register a new plugin
 
 `build()` receives `PluginContext`. The context provides the resolved CDM database and primary engine, routed `cdm_session_factory`, vocabulary engine, vector store, shared lazy model backend factories, the optional read-only `mapping_context`, and a deliberately narrow resolver for independent named OA resources. Return `None` when a prerequisite is unavailable. Groundworkers then keeps serving its core capabilities and reports why the plugin was not activated.
+
+`build()` runs during start-up, before Groundworkers serves anything, and has no
+overall time limit. Keep it fast and bounded: defer slow work, and set timeouts
+on network and model calls. Postgres connection attempts are limited to 20
+seconds by default; set `PGCONNECT_TIMEOUT` or `connect_timeout` in the resource
+URL to change this. `system_status` shows how long each plugin took to build
+and, for a failed build, the type of error, such as `ConnectionTimeout`.
 
 Use `context.cdm_session_factory` for role-tagged OMOP queries. `context.cdm_engine` remains available for primary-role access. On split-vocabulary stacks, plugins must use the routed factory; an Engine-based OmopGraphAdapter or DomainNameResolver cannot route vocabulary queries and will fail with upgrade guidance.
 

@@ -164,7 +164,9 @@ def test_system_status_overall_unavailable_when_no_adapters_configured():
     server = _server()
     result = server.call("system_status")
     assert result["overall"] == "unavailable"
-    assert result["components"] == {"plugins": {"loaded": [], "issues": {}}}
+    assert result["components"] == {
+        "plugins": {"loaded": [], "issues": {}, "build_seconds": {}}
+    }
 
 
 def test_system_status_overall_healthy_with_only_graph_configured():

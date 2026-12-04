@@ -230,6 +230,7 @@ def test_create_server_applies_plugin_defaults_and_explicit_tags_after_failure()
         plugin_definitions=plugins,
         plugins={plugin.name: object() for plugin in plugins},
         plugin_issues={},
+        plugin_build_seconds={},
     )
     server = create_server(build_app_config_from_stack(build_cdm_stack()), app)
     server.tool("outside")(_stub_tool)
@@ -248,6 +249,7 @@ def test_create_server_applies_plugin_defaults_and_explicit_tags_after_failure()
     assert server.call("system_status")["components"]["plugins"] == {
         "loaded": ["custom"],
         "issues": {"failing": "plugin registration failed"},
+        "build_seconds": {},
     }
     assert described["custom"]["toolsets"] == ["custom:search", "search"]
     assert described["next_default"]["toolsets"] == ["plugin:custom"]
