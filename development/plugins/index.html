@@ -2264,6 +2264,7 @@
 covers the implementation contract for plugin authors.</p>
 <h2 id="what-a-plugin-is">What a plugin is</h2>
 <p>Groundworkers plugins are independently installed packages that add an adapter, service, and MCP surface without adding plugin-specific imports to Groundworkers. They register one ready-to-use plugin object under the <code>groundworkers.plugins</code> entry-point group.</p>
+<p>Plugins run inside the Groundworkers process by design, so they can share connections, models, and configuration with the core. Groundworkers contains plugin failures, not plugin behaviour: an installed plugin is trusted code. Plugins must extend Groundworkers through <code>groundworkers.plugins</code> rather than replacing core functions.</p>
 <div class="highlight"><pre><span></span><code><span class="k">[project.entry-points.</span><span class="s2">&quot;groundworkers.plugins&quot;</span><span class="k">]</span>
 <span class="n">my_plugin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package.plugin:plugin&quot;</span>
 </code></pre></div>
@@ -2376,6 +2377,12 @@ covers the implementation contract for plugin authors.</p>
 </ul>
 <h2 id="build-and-register-a-new-plugin">Build and register a new plugin</h2>
 <p><code>build()</code> receives <code>PluginContext</code>. The context provides the resolved CDM database and primary engine, routed <code>cdm_session_factory</code>, vocabulary engine, vector store, shared lazy model backend factories, the optional read-only <code>mapping_context</code>, and a deliberately narrow resolver for independent named OA resources. Return <code>None</code> when a prerequisite is unavailable. Groundworkers then keeps serving its core capabilities and reports why the plugin was not activated.</p>
+<p><code>build()</code> runs during start-up, before Groundworkers serves anything, and has no
+overall time limit. Keep it fast and bounded: defer slow work, and set timeouts
+on network and model calls. Postgres connection attempts are limited to 20
+seconds by default; set <code>PGCONNECT_TIMEOUT</code> or <code>connect_timeout</code> in the resource
+URL to change this. <code>system_status</code> shows how long each plugin took to build
+and, for a failed build, the type of error, such as <code>ConnectionTimeout</code>.</p>
 <p>Use <code>context.cdm_session_factory</code> for role-tagged OMOP queries. <code>context.cdm_engine</code> remains available for primary-role access. On split-vocabulary stacks, plugins must use the routed factory; an Engine-based OmopGraphAdapter or DomainNameResolver cannot route vocabulary queries and will fail with upgrade guidance.</p>
 <p>Plugins may pass <code>toolsets=("my_toolset",)</code> to <code>server.tool()</code> to declare their
 own toolsets. When omitted or empty during plugin registration, the server uses

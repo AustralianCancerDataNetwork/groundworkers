@@ -2100,6 +2100,7 @@
     BUILD --> MCP["Register tools, prompts and resources<br/>on the shared MCP server"]
 </div>
 <p>The plugin's service contains its own behaviour. Groundworkers provides discovery, shared runtime access, MCP registration, and common setup features. Registering MCP capabilities does not automatically create REST endpoints; REST exposes a separate set of workflows.</p>
+<p>Plugins run inside the Groundworkers process so they can share connections, models, and configuration with the core. Installed plugins are trusted code: Groundworkers contains plugin failures, and plugins extend the host through <code>groundworkers.plugins</code> rather than replacing core functions. <code>build()</code> runs during start-up before the host serves anything and has no overall time limit, so keep it fast and bound network and model calls. Postgres connection attempts default to 20 seconds; set <code>PGCONNECT_TIMEOUT</code> or <code>connect_timeout</code> in the resource URL to change this. <code>system_status</code> reports each plugin's build time.</p>
 <h2 id="the-interface-contract">The interface contract</h2>
 <p>Every runtime plugin implements four parts:</p>
 <table>
