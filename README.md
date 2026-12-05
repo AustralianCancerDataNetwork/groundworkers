@@ -22,6 +22,10 @@ Start with the [documentation home](docs/index.md), or choose a path directly:
 - [Upgrading from 0.6](docs/usage/upgrading-from-0.6.md) lists the 0.7 configuration and runtime changes.
 - [Tools overview](docs/tools/overview.md) maps jobs to the discoverable MCP surface.
 
+## License
+
+Groundworkers is licensed under the [Apache License, Version 2.0](LICENSE).
+
 ## Quick start
 
 Install the package and configure the shared OMOP stack:
