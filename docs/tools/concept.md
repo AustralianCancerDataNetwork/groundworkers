@@ -69,7 +69,7 @@ Returns stored non-self ancestors up to minimum separation `max_depth` (default 
 
 ---
 
-Ancestry is read directly from the stored OMOP closure, with non-self zero-separation ancestors retained. `max_depth` accepts 0..20 and measures stored minimum separation; invalid values are rejected. The response preserves `ancestors` and reports `ancestry_source`, `distance_metric`, effective `max_depth` and `include_self=false`. A zero-distance link does not imply interchangeability. Parent/child primitives expose direct graph relationships. Descendant results use the stored `concept_ancestor` table.
+Ancestry is read directly from the stored OMOP closure, with non-self zero-separation ancestors retained. `max_depth` accepts 0..20 and measures stored minimum separation; invalid values are rejected. The response preserves `ancestors` and reports `ancestry_source`, `distance_metric`, effective `max_depth` and `include_self=false`. `total` counts every ancestor within `max_depth` and `returned` counts the rows in the response. A response that would exceed 64 KB (65,536 bytes) drops the farthest ancestors first and sets `size_limited=true` and `selection_complete=false`; lower `max_depth` to see a complete set. A zero-distance link does not imply interchangeability. Parent/child primitives expose direct graph relationships. Descendant results use the stored `concept_ancestor` table.
 
 ## `concept_descendants`
 
@@ -91,19 +91,23 @@ Returns descendants from the stored `concept_ancestor` table (default depth 3, r
   "total": 12,
   "returned": 2,
   "truncated": true,
+  "next_offset": 2,
+  "size_limited": false,
   "limit": 50,
   "offset": 0,
   "max_depth": 2
 }
 ```
 
-`total` counts all descendants within `max_depth`; `truncated` is true when more rows remain after the returned page. Results are ordered by minimum depth, then `concept_id`.
+`total` counts all matching descendants within `max_depth`. Large pages are cut to fit 64 KB (65,536 bytes), with the last rows removed first. `returned` counts the rows in the response and `size_limited` marks a page cut by size. When `truncated` is true, continue with `offset=next_offset` and the same filters. `next_offset` is null on the last page. If no row fits, narrow the request before retrying.
 
 ---
 
 ## `concept_relationships`
 
 Returns direct relationships (edges) for one concept, grouped by direction. The default limit is 50 rows per direction (`limit` accepts 1..500). `relationship_ids` and `predicate_kinds` filter rows before limiting. Rows sort mapping relationships first, then hierarchy, then other relationships; each group sorts by relationship and concept ID. Edges are not filtered by domain, so cross-domain attribute edges are included.
+
+A response that would exceed 64 KB (65,536 bytes) keeps the same number of leading rows in each direction, so mapping relationships stay. It sets `size_limited=true`, and `returned` and `truncated` describe the rows sent; `direction_totals` and `relationship_counts` still count every matching row. Filter with `relationship_ids` or `predicate_kinds` to see the rest.
 
 ```json
 {
@@ -287,13 +291,15 @@ All parameters except `concept_id` are optional.
 - Edges are followed across domains (unlike `concept_path`'s `within_domain=true` default), so procedure attributes are reachable.
 - `max_depth` accepts `1..4`; `max_nodes` accepts `2..500`. Values outside those ranges are rejected.
 - `max_nodes` counts the starting concept. Each neighbor can include `invalid_reason` when present.
+- When the response would exceed 64 KB (65,536 bytes), the tool keeps the closest neighbours by outgoing hop distance, breaking ties by concept ID. Each edge endpoint must be a retained neighbour or the starting concept. `terminated_early` is true and `terminated_reason` is `"response_size"` in this case. Request fewer nodes or set  `include_edges=false` for a smaller response.
+- `neighbor_count` counts the neighbours returned. `edge_count` counts the edges found by the traversal, including those omitted from the response.
 
 **Response**:
 ```json
 {
   "concept_id": 4119419,
-  "neighbor_count": 2,
-  "edge_count": 2,
+  "neighbor_count": 1,
+  "edge_count": 1,
   "neighbors": [
     {
       "concept_id": 441484,

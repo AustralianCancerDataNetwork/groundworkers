@@ -159,6 +159,8 @@ Possible sections include:
 
 Set `include_descendants=true` to include up to `descendant_limit` rows (default 10, range 1..10) from three stored hierarchy levels. `descendant_scope` reports `max_depth`, `limit`, the full `total`, and whether more rows remain in `truncated`. The row limit does not change which descendants qualify.
 
+A response that would exceed 64 KB (65,536 bytes) is cut in this order: `neighbors`, then `embedding_neighbors`, then `descendants`, then `ancestors`. A later section is cut only after the earlier ones are empty, and rows are removed from the end of each list. The response then has `size_limited=true` and a warning naming how many rows each cut section kept; a cut ancestor or descendant list also sets `truncated` in its scope. Otherwise `size_limited` is false.
+
 ```json
 {
   "descendants": [{"concept_id": 441484, "depth": 1}],

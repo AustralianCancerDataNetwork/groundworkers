@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import partial
 from typing import Annotated, Any
 
 from mcp.types import ToolAnnotations
@@ -21,10 +22,47 @@ from groundworkers.base.params import (
     NeighborLimit,
     ResultLimit,
 )
+from groundworkers.base.results import TOOL_RESPONSE_BUDGET_BYTES, trim_response_lists
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.services import MappingService
 from groundworkers.toolsets import Toolset
+
+# Exploratory sections give way before the hierarchy the review depends on.
+_CONTEXT_TRIM_ORDER = ("neighbors", "embedding_neighbors", "descendants", "ancestors")
+
+
+def _mark_context_trimmed(original: dict[str, Any], candidate: dict[str, Any]) -> None:
+    cut = [
+        key
+        for key in _CONTEXT_TRIM_ORDER
+        if key in original and len(candidate[key]) < len(original[key])
+    ]
+    for key, scope in (
+        ("ancestors", "ancestor_scope"),
+        ("descendants", "descendant_scope"),
+    ):
+        if key in cut:
+            candidate[scope] = {**original[scope], "truncated": True}
+    kept = "; ".join(
+        f"{key} kept {len(candidate[key])} of {len(original[key])}" for key in cut
+    )
+    candidate["size_limited"] = True
+    candidate["warnings"] = [
+        *original.get("warnings", []),
+        f"Response cut to fit {TOOL_RESPONSE_BUDGET_BYTES // 1024} KB: {kept}. "
+        "Lower the limits or leave out sections.",
+    ]
+
+
+def _fit_mapping_context(response: dict[str, Any]) -> dict[str, Any]:
+    response = {**response, "size_limited": False}
+    result, _ = trim_response_lists(
+        response,
+        _CONTEXT_TRIM_ORDER,
+        update_trimmed=partial(_mark_context_trimmed, response),
+    )
+    return result
 
 
 def register_mapping_tools(
@@ -342,7 +380,7 @@ def register_mapping_tools(
         relationship summary and graph neighbours. Set include_descendants=true to also list
         more specific concepts."""
         try:
-            return mapping_service.concept_mapping_context(
+            context = mapping_service.concept_mapping_context(
                 concept_id,
                 include_standard_mapping=include_standard_mapping,
                 include_ancestors=include_ancestors,
@@ -356,6 +394,7 @@ def register_mapping_tools(
                 neighbor_limit=neighbor_limit,
                 embedding_neighbor_limit=embedding_neighbor_limit,
             )
+            return _fit_mapping_context(context)
         except ValueError as exc:
             return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
         except GroundworkersError as exc:

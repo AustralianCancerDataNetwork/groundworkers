@@ -6,8 +6,10 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.memory import create_connected_server_and_client_session
+from pydantic_core import to_json
 
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.results import TOOL_RESPONSE_BUDGET_BYTES
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.tools.mapping_tools import register_mapping_tools
 from groundworkers.tools.search_tools import register_search_tools
@@ -334,3 +336,42 @@ def test_mapping_evaluate_candidates_calls_service():
 
     assert result["summary_metrics"]["accuracy"] == 1.0
     assert service.calls[0][0] == "mapping_evaluate_candidates"
+
+
+def test_concept_mapping_context_size_limit_trims_neighbors_before_hierarchy():
+    def rows(start, count):
+        return [{"concept_id": start + index, "concept_name": "é" * 500} for index in range(count)]
+
+    context = {
+        "concept": {"concept_id": 123},
+        "ancestors": rows(1000, 10),
+        "ancestor_scope": {"limit": 10, "total": 10, "truncated": False},
+        "neighbors": rows(2000, 100),
+        "embedding_neighbors": rows(3000, 20),
+    }
+    service = StubMappingService()
+    service.concept_mapping_context = Mock(return_value=context)
+
+    result = build_server(service).call("concept_mapping_context", concept_id=123)
+
+    assert len(to_json(result, fallback=str, indent=2)) <= TOOL_RESPONSE_BUDGET_BYTES
+    assert result["size_limited"] is True
+    assert result["ancestors"] == context["ancestors"]
+    assert result["ancestor_scope"]["truncated"] is False
+    assert result["embedding_neighbors"] == context["embedding_neighbors"]
+    kept = len(result["neighbors"])
+    assert 0 < kept < 100
+    assert result["neighbors"] == context["neighbors"][:kept]
+    assert result["warnings"] == [
+        f"Response cut to fit {TOOL_RESPONSE_BUDGET_BYTES // 1024} KB: "
+        f"neighbors kept {kept} of 100. "
+        "Lower the limits or leave out sections."
+    ]
+
+
+def test_concept_mapping_context_within_budget_is_unchanged_apart_from_flag():
+    service = StubMappingService()
+
+    result = build_server(service).call("concept_mapping_context", concept_id=123)
+
+    assert result == {"concept": {"concept_id": 123}, "size_limited": False}
