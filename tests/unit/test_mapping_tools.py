@@ -363,7 +363,8 @@ def test_concept_mapping_context_size_limit_trims_neighbors_before_hierarchy():
     assert 0 < kept < 100
     assert result["neighbors"] == context["neighbors"][:kept]
     assert result["warnings"] == [
-        f"Response cut to fit 64 KB: neighbors kept {kept} of 100. "
+        f"Response cut to fit {TOOL_RESPONSE_BUDGET_BYTES // 1024} KB: "
+        f"neighbors kept {kept} of 100. "
         "Lower the limits or leave out sections."
     ]
 

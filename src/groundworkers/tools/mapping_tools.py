@@ -22,7 +22,7 @@ from groundworkers.base.params import (
     NeighborLimit,
     ResultLimit,
 )
-from groundworkers.base.results import trim_response_lists
+from groundworkers.base.results import TOOL_RESPONSE_BUDGET_BYTES, trim_response_lists
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.services import MappingService
@@ -50,7 +50,8 @@ def _mark_context_trimmed(original: dict[str, Any], candidate: dict[str, Any]) -
     candidate["size_limited"] = True
     candidate["warnings"] = [
         *original.get("warnings", []),
-        f"Response cut to fit 64 KB: {kept}. Lower the limits or leave out sections.",
+        f"Response cut to fit {TOOL_RESPONSE_BUDGET_BYTES // 1024} KB: {kept}. "
+        "Lower the limits or leave out sections.",
     ]
 
 
