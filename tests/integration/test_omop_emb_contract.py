@@ -8,12 +8,15 @@ from omop_emb.backends import open_vector_store_reader
 from omop_emb.config import MetricType
 from omop_emb.interface import EmbeddingReaderInterface
 
+from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.adapters.omop_emb import OmopEmbAdapter
 from groundworkers.adapters.omop_graph import OmopGraphAdapter
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.bootstrap import build_app_config
 from groundworkers.services.graph import GraphService
 from groundworkers.services.grounding import ConceptGroundingService
+from groundworkers.services.mapping import MappingService
+from groundworkers.services.vocab import VocabService
 from tests.support.embedding_contract_fixture import (
     MODEL_NAME,
     seed_embedding_contract,
@@ -102,6 +105,33 @@ def test_real_text_search_applies_domain_vocabulary_standard_and_active_filters(
         model_name=MODEL_NAME,
     )
     assert {item["concept_id"] for item in result["results"]} == {201826, 201827, 201828}
+
+
+@pytest.mark.required_integration
+def test_candidate_bundle_embedding_results_stay_under_seeded_parent(embedding_contract):
+    config, adapter = embedding_contract
+    vocab = VocabService(
+        CDMAdapter(
+            config.cdm_engine,
+            vocab_engine=config.cdm_vocab_engine,
+            session_factory=config.cdm_session_factory,
+        )
+    )
+    result = MappingService(vocab, emb_adapter=adapter).concept_candidate_bundle(
+        "a deterministic unrelated phrase",
+        parent_ids=[201827],
+        per_channel_limit=4,
+        include_normalized=False,
+        include_fulltext=False,
+        include_standard_mappings=False,
+        model_name=MODEL_NAME,
+    )
+
+    channel = result["channels"]["embedding"]
+    assert channel["available"] is True
+    assert (channel["requested"], channel["returned"]) == (4, 2)
+    assert [row["concept_id"] for row in channel["results"]] == [201826, 201828]
+    assert [row["concept_id"] for row in result["candidate_union"]] == [201826, 201828]
 
 
 @pytest.mark.required_integration

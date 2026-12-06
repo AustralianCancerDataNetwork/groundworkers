@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9273,
+    "approx_model_visible_tokens": 9260,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 37095,
+    "model_visible_tool_chars": 37040,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
     "tools_exposing_model_name": 0,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 51258,
+    "total_tool_chars": 51203,
     "unbounded_numeric_params": 20
   },
   "tool_metrics": {
@@ -169,13 +169,13 @@
       "unbounded_numeric_params": []
     },
     "concept_candidate_bundle": {
-      "chars": 3291,
+      "chars": 3236,
       "description_chars": 487,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 2522,
-      "model_visible_chars": 3033,
+      "input_schema_chars": 2467,
+      "model_visible_chars": 2978,
       "output_schema_chars": 90,
       "params": 15,
       "unbounded_numeric_params": []
@@ -864,7 +864,7 @@
               }
             ],
             "default": null,
-            "description": "Keep only descendants of these concept_ids. Applies to the exact, normalized and full-text channels, not embedding.",
+            "description": "Keep only concepts under these concept_ids in every channel.",
             "title": "Parent Ids"
           },
           "per_channel_limit": {
