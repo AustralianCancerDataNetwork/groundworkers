@@ -1,0 +1,93 @@
+# Uses the vocabulary seeded for PostgreSQL integration tests.
+probes:
+  - id: descendants-first-page
+    description: The first descendant page reports its total, truncation and next offset.
+    tool: concept_descendants
+    args: {concept_id: 201827, max_depth: 1, limit: 1}
+    checks:
+      - max_bytes: 65536
+      - equals: {path: total, value: 3}
+      - equals: {path: returned, value: 1}
+      - equals: {path: truncated, value: true}
+      - equals: {path: next_offset, value: 1}
+      - ids_equal: {path: "descendants[].concept_id", ids: [201826]}
+
+  - id: descendants-final-page
+    description: A descendant page at the final offset returns the remaining row and ends pagination.
+    tool: concept_descendants
+    args: {concept_id: 201827, max_depth: 1, limit: 1, offset: 2}
+    checks:
+      - max_bytes: 65536
+      - equals: {path: total, value: 3}
+      - equals: {path: returned, value: 1}
+      - equals: {path: truncated, value: false}
+      - equals: {path: next_offset, value: null}
+      - ids_equal: {path: "descendants[].concept_id", ids: [201829]}
+
+  - id: descendant-depth-out-of-range
+    description: concept_descendants rejects max_depth above its schema limit.
+    tool: concept_descendants
+    args: {concept_id: 201827, max_depth: 11}
+    checks:
+      - max_bytes: 65536
+      - rejected: true
+      - message_contains: max_depth
+
+  - id: neighborhood-nodes-out-of-range
+    description: concept_neighbors rejects max_nodes above its schema limit.
+    tool: concept_neighbors
+    args: {concept_id: 201827, max_nodes: 501}
+    checks:
+      - max_bytes: 65536
+      - rejected: true
+      - message_contains: max_nodes
+
+  - id: descendant-limit-out-of-range
+    description: concept_descendants rejects a zero page limit.
+    tool: concept_descendants
+    args: {concept_id: 201827, limit: 0}
+    checks:
+      - max_bytes: 65536
+      - rejected: true
+      - message_contains: limit
+
+  - id: unknown-argument-rejected
+    description: concept_get rejects and names an unknown argument.
+    tool: concept_get
+    args: {concept_id: 201826, vocabulary_idd: SNOMED}
+    checks:
+      - max_bytes: 65536
+      - rejected: true
+      - message_contains: vocabulary_idd
+
+  - id: bundle-respects-parent-ids
+    description: Candidate bundle retrieval keeps only descendants of the requested diabetes parent.
+    tool: concept_candidate_bundle
+    args:
+      query: Type 2 diabetes mellitus
+      parent_ids: [201827]
+      active_only: false
+      include_synonyms: false
+      include_embedding: false
+      include_standard_mappings: false
+    checks:
+      - max_bytes: 65536
+      - ids_include: {path: "candidate_union[].concept_id", ids: [201826]}
+      - all_descend_from: {path: "candidate_union[].concept_id", ancestor: 201827}
+      - equals: {path: channels.exact.count, value: 1}
+
+  - id: standard-only-maps-icd-source
+    description: A standard-only ICD10CM candidate bundle maps the exact source label to its standard target.
+    tool: concept_candidate_bundle
+    args:
+      query: Type 2 diabetes mellitus, unspecified
+      vocabulary_id: ICD10CM
+      standard_only: true
+      include_synonyms: false
+      include_normalized: false
+      include_fulltext: false
+      include_embedding: false
+    checks:
+      - max_bytes: 65536
+      - ids_equal: {path: "candidate_union[].concept_id", ids: [201826]}
+      - equals: {path: "candidate_union[].standard_concept", value: [true]}

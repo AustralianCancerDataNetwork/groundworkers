@@ -1,0 +1,215 @@
+from __future__ import annotations
+
+import asyncio
+import json
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+
+from tests.support import contract_probes as probes
+
+BODY = {
+    "total": 2,
+    "paths": [
+        {"steps": [{"target": {"id": 2}, "predicate": "Is a"}]},
+        {"steps": [{"target": {"id": 3}, "predicate": "Maps to", "active": False}]},
+    ],
+}
+IDS = "paths[].steps[].target.id"
+ROW = {"path": "paths[].steps[]", "where": {"target.id": 3}}
+RESPONSE = {
+    "body": BODY,
+    "text": "invalid argument 'limit'",
+    "bytes": 64,
+    "seconds": 2.0,
+    "is_error": False,
+}
+
+
+@pytest.fixture
+def oracle():
+    oracle = Mock(spec=probes.Oracle)
+    oracle.not_descendants.side_effect = lambda ids, ancestor: (
+        sorted(ids - {2, 3}) if ancestor == 1 else sorted(ids)
+    )
+    return oracle
+
+
+@pytest.mark.parametrize(
+    ("name", "passing", "failing"),
+    [
+        ("max_bytes", 64, 63),
+        ("max_seconds", 2.0, 1.99),
+        ("rejected", False, True),
+        ("equals", {"path": "total", "value": 2}, {"path": "total", "value": 3}),
+        ("gte", {"path": "total", "value": 2}, {"path": "total", "value": 3}),
+        ("ids_equal", {"path": IDS, "ids": [3, 2]}, {"path": IDS, "ids": [2]}),
+        ("ids_include", {"path": IDS, "ids": [2]}, {"path": IDS, "ids": [4]}),
+        ("ids_exclude", {"path": IDS, "ids": [4]}, {"path": IDS, "ids": [3]}),
+        (
+            "none_equal",
+            {"path": "paths[].steps[].predicate", "values": ["Has Module"]},
+            {"path": "paths[].steps[].predicate", "values": ["Maps to"]},
+        ),
+        (
+            "all_descend_from",
+            {"path": IDS, "ancestor": 1},
+            {"path": IDS, "ancestor": 5},
+        ),
+        (
+            "row",
+            {**ROW, "any_of_fields": {"active": [False]}},
+            {**ROW, "any_of_fields": {"active": [True]}},
+        ),
+    ],
+)
+def test_response_checks(name, passing, failing, oracle):
+    assert probes.check_call({name: passing}, RESPONSE, oracle)[0] == probes.PASS
+    assert probes.check_call({name: failing}, RESPONSE, oracle)[0] == probes.FAIL
+
+
+@pytest.mark.parametrize("error_body", [False, True], ids=["mcp-error", "body-error"])
+def test_rejection_and_error_message(error_body, oracle):
+    response = {**RESPONSE, "is_error": not error_body, "body": {"error": error_body}}
+    assert probes.check_call({"rejected": True}, response, oracle)[0] == probes.PASS
+    assert (
+        probes.check_call({"message_contains": "limit"}, response, oracle)[0]
+        == probes.PASS
+    )
+    assert (
+        probes.check_call({"message_contains": "offset"}, response, oracle)[0]
+        == probes.FAIL
+    )
+    assert (
+        probes.check_call({"message_contains": "limit"}, RESPONSE, oracle)[0]
+        == probes.FAIL
+    )
+    assert (
+        probes.check_call(
+            {"equals": {"path": "error", "value": error_body}}, response, oracle
+        )[0]
+        == probes.FAIL
+    )
+
+
+def test_any_of_requires_every_check_in_one_branch(oracle):
+    passes = {"equals": {"path": "total", "value": 2}}
+    fails = {"rejected": True}
+    check = {"any_of": [[fails], [passes, {"max_bytes": 64}]]}
+    assert probes.check_call(check, RESPONSE, oracle)[0] == probes.PASS
+    check = {"any_of": [[passes, fails], [fails, passes]]}
+    assert probes.check_call(check, RESPONSE, oracle)[0] == probes.FAIL
+
+
+def test_resolve_flattens_nested_lists_and_preserves_empty_results():
+    assert probes.resolve(BODY, IDS) == [2, 3]
+    assert probes.resolve(BODY, "total") == 2
+    assert probes.resolve({"paths": []}, IDS) == []
+    assert probes.resolve({"paths": [{"steps": []}]}, IDS) == []
+
+
+@pytest.mark.parametrize("path", ["paths[].steps[].absent", "total[]", "paths.steps"])
+def test_resolve_reports_missing_paths(path, oracle):
+    with pytest.raises(probes.Missing, match=r"not found|not a list"):
+        probes.resolve(BODY, path)
+    assert (
+        probes.check_call({"equals": {"path": path, "value": None}}, RESPONSE, oracle)[
+            0
+        ]
+        == probes.FAIL
+    )
+
+
+@pytest.mark.parametrize(
+    ("heavy", "fast", "expected"),
+    [
+        (6, 1, [probes.PASS, probes.PASS]),
+        (6, 3, [probes.FAIL, probes.PASS]),
+        (4, 1, [probes.PASS, probes.INCONCLUSIVE]),
+    ],
+)
+def test_concurrent_timing_checks(monkeypatch, heavy, fast, expected):
+    async def run():
+        started = asyncio.Event()
+        overlapped = asyncio.Event()
+
+        async def call(tool, args):
+            if tool == "heavy":
+                started.set()
+                await overlapped.wait()
+                return {**RESPONSE, "seconds": heavy}
+            assert started.is_set()
+            overlapped.set()
+            return {**RESPONSE, "seconds": fast}
+
+        async def wait_for_heavy(_delay):
+            await started.wait()
+
+        monkeypatch.setattr(probes.asyncio, "sleep", wait_for_heavy)
+        client = Mock(spec=probes.Client, call=call)
+        probe = {
+            "heavy": {"tool": "heavy", "args": {}},
+            "fast": {"tool": "fast", "args": {}},
+            "checks": [{"fast_max_seconds": 2}, {"min_heavy_seconds": 5}],
+        }
+        return await probes.run_concurrent(probe, client)
+
+    assert [status for status, _ in asyncio.run(run())] == expected
+
+
+@pytest.mark.parametrize(
+    ("check", "pending", "expected"),
+    [
+        ({"max_bytes": 64}, None, (probes.PASS, 0)),
+        ({"max_bytes": 63}, None, (probes.FAIL, 1)),
+        ({"max_bytes": 63}, "tracking a fix", (probes.PENDING, 0)),
+        ({"max_bytes": 64}, "tracking a fix", (probes.NOW_PASSING, 0)),
+        ({"unknown_check": True}, "tracking a fix", (probes.ERROR, 1)),
+    ],
+)
+def test_cli_exit_and_artifacts(
+    tmp_path, monkeypatch, capsys, oracle, check, pending, expected
+):
+    status, exit_code = expected
+    suite = tmp_path / "suites"
+    suite.mkdir()
+    probe = {
+        "id": "selected",
+        "description": "A selected contract.",
+        "tool": "test",
+        "checks": [check],
+    }
+    if pending:
+        probe["pending"] = pending
+    other = {**probe, "id": "other"}
+    (suite / "fixture.yaml").write_text(
+        json.dumps({"probes": [probe, other]}), encoding="utf-8"
+    )
+    monkeypatch.setattr(probes, "SUITE_DIR", suite)
+    client = Mock(spec=probes.Client, call=AsyncMock(return_value=RESPONSE))
+
+    async def run_all(selected):
+        return [await probes.run_probe(p, client, oracle) for p in selected]
+
+    monkeypatch.setattr(probes, "run_all", run_all)
+    output = tmp_path / "output"
+    argv = ["--suite", "fixture", "--only", "selected", "--output-dir", str(output)]
+    assert probes.main(argv) == exit_code
+    client.call.assert_awaited_once_with("test", {})
+    assert {p.name for p in output.iterdir()} == {"selected.json", "summary.md"}
+    artifact = json.loads((output / "selected.json").read_text(encoding="utf-8"))
+    assert artifact["status"] == status
+    assert artifact.get("pending") == pending
+    summary = (output / "summary.md").read_text(encoding="utf-8")
+    assert f"| selected | {status} |" in summary
+    assert summary in capsys.readouterr().out
+
+
+def test_cli_rejects_unknown_selection(monkeypatch, capsys):
+    run_all = AsyncMock()
+    monkeypatch.setattr(probes, "run_all", run_all)
+    with pytest.raises(SystemExit) as exc:
+        probes.main(["--suite", "fixture", "--only", "not-in-the-suite"])
+    assert exc.value.code == 2
+    assert "unknown probe IDs" in capsys.readouterr().err
+    run_all.assert_not_called()
