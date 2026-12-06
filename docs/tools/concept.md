@@ -99,12 +99,7 @@ Returns descendants from the stored `concept_ancestor` table (default depth 3, r
 }
 ```
 
-`total` counts all matching descendants within `max_depth`. Large pages are cut
-to fit 64 KB (65,536 bytes), with the last rows removed first. `returned` counts
-the rows in the response and `size_limited` marks a page cut by size. When
-`truncated` is true, continue with `offset=next_offset` and the same filters.
-`next_offset` is null on the last page. If no row fits, narrow the request before
-retrying.
+`total` counts all matching descendants within `max_depth`. Large pages are cut to fit 64 KB (65,536 bytes), with the last rows removed first. `returned` counts the rows in the response and `size_limited` marks a page cut by size. When `truncated` is true, continue with `offset=next_offset` and the same filters. `next_offset` is null on the last page. If no row fits, narrow the request before retrying.
 
 ---
 
@@ -296,13 +291,8 @@ All parameters except `concept_id` are optional.
 - Edges are followed across domains (unlike `concept_path`'s `within_domain=true` default), so procedure attributes are reachable.
 - `max_depth` accepts `1..4`; `max_nodes` accepts `2..500`. Values outside those ranges are rejected.
 - `max_nodes` counts the starting concept. Each neighbor can include `invalid_reason` when present.
-- When the response would exceed 64 KB (65,536 bytes), the tool keeps the closest
-  neighbours by outgoing hop distance, breaking ties by concept ID. Each edge
-  endpoint must be a retained neighbour or the starting concept.
-  `terminated_early` is true and `terminated_reason` is `"response_size"` in
-  this case. Request fewer nodes or set `include_edges=false` for a smaller response.
-- `neighbor_count` counts the neighbours returned. `edge_count` counts the edges
-  found by the traversal, including those omitted from the response.
+- When the response would exceed 64 KB (65,536 bytes), the tool keeps the closest neighbours by outgoing hop distance, breaking ties by concept ID. Each edge endpoint must be a retained neighbour or the starting concept. `terminated_early` is true and `terminated_reason` is `"response_size"` in this case. Request fewer nodes or set  `include_edges=false` for a smaller response.
+- `neighbor_count` counts the neighbours returned. `edge_count` counts the edges found by the traversal, including those omitted from the response.
 
 **Response**:
 ```json
