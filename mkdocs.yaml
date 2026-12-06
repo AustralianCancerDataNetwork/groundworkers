@@ -66,6 +66,7 @@ nav:
       - Extending groundworkers: development/extending.md
       - Plugin architecture: development/plugins.md
       - Testing: usage/testing.md
+      - Contract probes: development/contract-probes.md
       - CDM adapter: adapters/cdm.md
       - OMOP graph adapter: adapters/omop_graph.md
       - Ancestry and relationship queries: adapters/ancestry.md

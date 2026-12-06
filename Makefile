@@ -1,4 +1,4 @@
-.PHONY: setup test lint typecheck check describe inspector
+.PHONY: setup test lint typecheck check describe inspector contract-probes
 
 PYTHON := .venv/bin/python3
 # Empty = the server-specific lookup (OA_CONFIG_PATH, then ~/.config/omop/config.toml).
@@ -27,3 +27,6 @@ test:
 
 # The three gates build-test.yml enforces on every pull request.
 check: typecheck lint test
+
+contract-probes:
+	$(PYTHON) -m tests.support.contract_probes --suite full

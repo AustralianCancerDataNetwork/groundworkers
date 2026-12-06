@@ -1,0 +1,474 @@
+"""Run Groundworkers response contracts over stdio MCP.
+
+Usage::
+
+    python -m tests.support.contract_probes --suite fixture
+    python -m tests.support.contract_probes --suite full
+    python -m tests.support.contract_probes --suite full --only descendants-paged-and-bounded
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import sys
+import time
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import yaml
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from sqlalchemy import Engine
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SUITE_DIR = Path(__file__).with_suffix("")
+SUITES = ("fixture", "full")
+CALL_TIMEOUT = timedelta(seconds=300)
+PASS, FAIL, INCONCLUSIVE, ERROR = "pass", "fail", "inconclusive", "error"
+PENDING, NOW_PASSING = "pending", "now passing"
+
+CheckResult = tuple[str, str]
+
+
+class Missing(ValueError):
+    """A response path did not resolve."""
+
+
+def _path_value(value: Any, key: str, path: str) -> Any:
+    if not isinstance(value, dict) or key not in value:
+        raise Missing(f"{path!r} not found (no {key!r})")
+    return value[key]
+
+
+def resolve(document: Any, path: str) -> Any:
+    """Resolve a dotted path. Each [] segment flattens its list into the result."""
+    values = [document]
+    flattened = False
+    for token in path.split("."):
+        key = token.removesuffix("[]")
+        values = [_path_value(value, key, path) for value in values]
+        if token.endswith("[]"):
+            if any(not isinstance(value, list) for value in values):
+                raise Missing(f"{path!r}: {key!r} is not a list")
+            values = [item for value in values for item in value]
+            flattened = True
+    return values if flattened else values[0]
+
+
+class Oracle:
+    """Check ancestry in the configured vocabulary independently of the tool."""
+
+    def __init__(self, config_path: str | None) -> None:
+        self.config_path = config_path
+        self._engine: Engine | None = None
+        self._engines: tuple[Engine, ...] = ()
+
+    def _vocabulary_engine(self) -> Engine:
+        if self._engine is None:
+            from groundworkers._env import load_environment
+
+            load_environment()
+            from groundworkers.bootstrap import build_app_config
+
+            config = build_app_config(config_path=self.config_path)
+            self._engine = config.cdm_vocab_engine
+            self._engines = tuple(dict.fromkeys((config.cdm_engine, self._engine)))
+        return self._engine
+
+    def close(self) -> None:
+        for engine in self._engines:
+            engine.dispose()
+
+    def not_descendants(self, ids: set[int], ancestor: int) -> list[int]:
+        from omop_alchemy.cdm.model.vocabulary import Concept_Ancestor
+        from sqlalchemy import select
+
+        if not ids:
+            return []
+        stmt = select(Concept_Ancestor.descendant_concept_id).where(
+            Concept_Ancestor.ancestor_concept_id == ancestor,
+            Concept_Ancestor.descendant_concept_id.in_(ids),
+        )
+        with self._vocabulary_engine().connect() as connection:
+            return sorted(ids.difference(connection.scalars(stmt)))
+
+
+class Client:
+    def __init__(self, session: ClientSession) -> None:
+        self.session = session
+
+    async def call(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
+        started = time.perf_counter()
+        result = await self.session.call_tool(tool, args)
+        seconds = time.perf_counter() - started
+        text = "".join(getattr(block, "text", "") for block in result.content)
+        try:
+            body = json.loads(text)
+        except ValueError:
+            body = None
+        return {
+            "text": text,
+            "body": body,
+            "is_error": bool(result.isError),
+            "bytes": len(text.encode("utf-8")),
+            "seconds": round(seconds, 3),
+        }
+
+
+def _rejected(response: dict[str, Any]) -> bool:
+    body = response["body"]
+    return response["is_error"] or (
+        isinstance(body, dict) and body.get("error") is True
+    )
+
+
+def _row_field(row: Any, path: str) -> Any:
+    try:
+        return resolve(row, path)
+    except Missing:
+        return _ABSENT
+
+
+_ABSENT = object()
+
+
+def _same_value(actual: Any, expected: Any) -> bool:
+    """Compare nested response values while keeping booleans distinct from numbers."""
+    if isinstance(actual, bool) or isinstance(expected, bool):
+        return type(actual) is type(expected) and actual == expected
+    if isinstance(actual, dict) and isinstance(expected, dict):
+        return actual.keys() == expected.keys() and all(
+            _same_value(actual[key], expected[key]) for key in actual
+        )
+    if isinstance(actual, list) and isinstance(expected, list):
+        return len(actual) == len(expected) and all(
+            _same_value(left, right)
+            for left, right in zip(actual, expected, strict=True)
+        )
+    return actual == expected
+
+
+def _response_ids(values: list[Any], path: str) -> set[int]:
+    invalid = [
+        value
+        for value in values
+        if isinstance(value, bool) or not isinstance(value, int)
+    ]
+    if invalid:
+        raise ValueError(f"{path} contains non-integer response IDs: {invalid!r}")
+    return set(values)
+
+
+def _check_row(rows: list[Any], spec: dict[str, Any]) -> CheckResult:
+    matching = [
+        row
+        for row in rows
+        if all(
+            _same_value(_row_field(row, field), value)
+            for field, value in spec["where"].items()
+        )
+    ]
+    if not matching:
+        return FAIL, f"no row in {spec['path']} matching {spec['where']}"
+    for row in matching:
+        for field, allowed in spec["any_of_fields"].items():
+            value = _row_field(row, field)
+            if any(_same_value(value, candidate) for candidate in allowed):
+                return PASS, f"{field}={value!r}"
+    return FAIL, f"matching rows do not satisfy {spec['any_of_fields']}"
+
+
+def _check_ids(
+    name: str, ids: set[int], spec: dict[str, Any], oracle: Oracle
+) -> CheckResult:
+    if name == "all_descend_from":
+        ancestor = spec["ancestor"]
+        outside = oracle.not_descendants(ids, ancestor)
+        return (
+            FAIL if outside else PASS
+        ), f"{len(outside)} of {len(ids)} not under {ancestor}: {outside}"
+    expected = set(spec["ids"])
+    if name == "ids_equal":
+        return (
+            PASS if ids == expected else FAIL
+        ), f"ids={sorted(ids)} (want {sorted(expected)})"
+    if name == "ids_include":
+        missing = sorted(expected - ids)
+        return (
+            FAIL if missing else PASS
+        ), f"missing {missing} of {sorted(expected)} ({len(ids)} returned)"
+    present = sorted(expected & ids)
+    return (FAIL if present else PASS), f"unwanted present: {present}"
+
+
+def _check_body(
+    name: str, spec: dict[str, Any], body: Any, oracle: Oracle
+) -> CheckResult:
+    path = spec["path"]
+    try:
+        value = resolve(body, path)
+    except Missing as exc:
+        return FAIL, str(exc)
+
+    if name == "equals":
+        expected = spec["value"]
+        return (
+            PASS if _same_value(value, expected) else FAIL
+        ), f"{path}={value!r} (want {expected!r})"
+    if name == "gte":
+        minimum = spec["value"]
+        ok = (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and value >= minimum
+        )
+        return (PASS if ok else FAIL), f"{path}={value!r} (want >= {minimum})"
+    if name == "none_equal":
+        hits = [item for item in spec["values"] if item in value]
+        return (FAIL, f"found {hits}") if hits else (PASS, f"none of {spec['values']}")
+    if name == "row":
+        return _check_row(value, spec)
+    return _check_ids(name, _response_ids(value, path), spec, oracle)
+
+
+def _check_any_of(
+    branches: Sequence[Sequence[dict[str, Any]]],
+    response: dict[str, Any],
+    oracle: Oracle,
+) -> CheckResult:
+    if not branches or any(not branch for branch in branches):
+        raise ValueError("any_of needs at least one check in each branch")
+    details = []
+    for branch in branches:
+        outcomes = [check_call(item, response, oracle) for item in branch]
+        detail = "; ".join(message for _, message in outcomes)
+        if all(status == PASS for status, _ in outcomes):
+            return PASS, detail
+        details.append(detail)
+    return FAIL, " | ".join(details)
+
+
+def check_call(
+    check: dict[str, Any], response: dict[str, Any], oracle: Oracle
+) -> CheckResult:
+    ((name, spec),) = check.items()
+    rejected = _rejected(response)
+
+    if name == "any_of":
+        return _check_any_of(spec, response, oracle)
+    if name in {"max_bytes", "max_seconds"}:
+        field = name.removeprefix("max_")
+        value = response[field]
+        return (PASS if value <= spec else FAIL), f"{value} {field} (max {spec})"
+    if name == "rejected":
+        return (PASS if rejected == spec else FAIL), f"rejected={rejected}"
+    if name == "message_contains":
+        found = rejected and spec in response["text"]
+        return (PASS if found else FAIL), f"error mentions {spec!r}: {found}"
+    if name not in {
+        "equals",
+        "gte",
+        "none_equal",
+        "row",
+        "ids_equal",
+        "ids_include",
+        "ids_exclude",
+        "all_descend_from",
+    }:
+        raise ValueError(f"unknown check {name!r}")
+    if rejected:
+        return FAIL, f"call was rejected: {response['text'][:200]}"
+    if response["body"] is None:
+        return FAIL, "response is not JSON"
+    return _check_body(name, spec, response["body"], oracle)
+
+
+async def run_concurrent(probe: dict[str, Any], client: Client) -> list[CheckResult]:
+    async with asyncio.TaskGroup() as calls:
+        heavy_call = calls.create_task(client.call(**probe["heavy"]))
+        await asyncio.sleep(1.0)
+        fast_call = calls.create_task(client.call(**probe["fast"]))
+    slow, fast = heavy_call.result(), fast_call.result()
+    for label, response in (("heavy", slow), ("fast", fast)):
+        if _rejected(response):
+            return [(FAIL, f"{label} call was rejected: {response['text'][:200]}")]
+
+    checks = []
+    for check in probe["checks"]:
+        ((name, spec),) = check.items()
+        if name == "fast_max_seconds":
+            elapsed = fast["seconds"]
+            checks.append(
+                (
+                    PASS if elapsed <= spec else FAIL,
+                    f"fast call {elapsed} s (max {spec})",
+                )
+            )
+        elif name == "min_heavy_seconds":
+            elapsed = slow["seconds"]
+            status = PASS if elapsed >= spec else INCONCLUSIVE
+            checks.append(
+                (status, f"heavy call {elapsed} s (needs at least {spec} for overlap)")
+            )
+        else:
+            raise ValueError(f"unknown concurrent check {name!r}")
+    return checks
+
+
+async def run_probe(
+    probe: dict[str, Any], client: Client, oracle: Oracle
+) -> dict[str, Any]:
+    result = {"id": probe["id"], "description": probe["description"]}
+    try:
+        kind = probe.get("kind", "call")
+        if kind == "concurrent":
+            checks = await run_concurrent(probe, client)
+        elif kind == "call":
+            response = await client.call(probe["tool"], probe.get("args", {}))
+            result["measurement"] = {
+                field: response[field] for field in ("bytes", "seconds", "is_error")
+            }
+            checks = [check_call(check, response, oracle) for check in probe["checks"]]
+        else:
+            raise ValueError(f"unknown probe kind {kind!r}")
+    except Exception as exc:
+        checks = [(ERROR, repr(exc))]
+
+    statuses = {status for status, _ in checks}
+    status = next((s for s in (ERROR, FAIL, INCONCLUSIVE) if s in statuses), PASS)
+    if reason := probe.get("pending"):
+        result["pending"] = reason
+        status = {PASS: NOW_PASSING, FAIL: PENDING}.get(status, status)
+    return {**result, "status": status, "checks": checks}
+
+
+async def run_all(probes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    config_path = os.getenv("GROUNDWORKERS_CONFIG_PATH") or os.getenv(
+        "GROUNDWORKERS_CONFIG"
+    )
+    args = ["-m", "groundworkers.server", "--transport", "stdio"]
+    if config_path:
+        args.extend(["--config-path", config_path])
+    params = StdioServerParameters(
+        command=sys.executable, args=args, env=dict(os.environ)
+    )
+    oracle = Oracle(config_path)
+    try:
+        async with (
+            stdio_client(params) as (read, write),
+            ClientSession(read, write, read_timeout_seconds=CALL_TIMEOUT) as session,
+        ):
+            await session.initialize()
+            client = Client(session)
+            results = []
+            for probe in probes:
+                print(f"{probe['id']} ...", file=sys.stderr, flush=True)
+                results.append(await run_probe(probe, client, oracle))
+            return results
+    finally:
+        oracle.close()
+
+
+def _table_cell(value: str) -> str:
+    return " ".join(value.splitlines()).replace("|", r"\|")
+
+
+def summary_markdown(results: list[dict[str, Any]], suite: str) -> str:
+    statuses = (PASS, FAIL, PENDING, NOW_PASSING, INCONCLUSIVE, ERROR)
+    counts = " · ".join(
+        f"{status}: {sum(r['status'] == status for r in results)}"
+        for status in statuses
+    )
+    lines = [
+        f"# Contract probes · {suite}",
+        "",
+        counts,
+        "",
+        "| Probe | Status | Size / time | Contract | Checks |",
+        "|---|---|---|---|---|",
+    ]
+    for result in results:
+        measurement = result.get("measurement")
+        size = (
+            f"{measurement['bytes']:,} B · {measurement['seconds']} s"
+            if measurement
+            else ""
+        )
+        details = [f"{status}: {detail}"[:300] for status, detail in result["checks"]]
+        if reason := result.get("pending"):
+            details.insert(0, f"Pending reason: {reason}")
+        cells = (
+            result["id"],
+            result["status"],
+            size,
+            result["description"],
+            "<br>".join(details),
+        )
+        lines.append("| " + " | ".join(map(_table_cell, cells)) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def load_probes(suite: str, only: list[str] | None = None) -> list[dict[str, Any]]:
+    probes = yaml.safe_load((SUITE_DIR / f"{suite}.yaml").read_text(encoding="utf-8"))[
+        "probes"
+    ]
+    ids = set()
+    for probe in probes:
+        probe_id = probe["id"]
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", probe_id) or probe_id in ids:
+            raise ValueError(f"invalid or duplicate probe ID: {probe_id!r}")
+        if not probe["checks"]:
+            raise ValueError(f"probe {probe_id!r} needs at least one check")
+        ids.add(probe_id)
+    if not probes:
+        raise ValueError(f"suite {suite!r} has no probes")
+    if only and (unknown := set(only) - ids):
+        raise ValueError(
+            f"unknown probe IDs in {suite!r}: {', '.join(sorted(unknown))}"
+        )
+    return [probe for probe in probes if not only or probe["id"] in only]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--suite", required=True, choices=SUITES)
+    parser.add_argument("--only", nargs="+", help="Run only these probe IDs.")
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        help="Write the Markdown summary and per-probe JSON here.",
+    )
+    args = parser.parse_args(argv)
+    try:
+        probes = load_probes(args.suite, args.only)
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    started = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
+    output = (
+        args.output_dir
+        or REPO_ROOT / "evaluation" / "contract-probes" / f"{started}-{args.suite}"
+    )
+    results = asyncio.run(run_all(probes))
+    summary = summary_markdown(results, args.suite)
+    output.mkdir(parents=True, exist_ok=True)
+    for result in results:
+        (output / f"{result['id']}.json").write_text(
+            json.dumps(result, indent=2) + "\n", encoding="utf-8"
+        )
+    (output / "summary.md").write_text(summary, encoding="utf-8")
+    print(summary, end="")
+    print(f"Results: {output}")
+    return int(
+        any(result["status"] not in {PASS, PENDING, NOW_PASSING} for result in results)
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main())

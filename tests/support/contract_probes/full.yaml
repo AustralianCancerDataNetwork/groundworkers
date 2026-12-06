@@ -1,0 +1,162 @@
+# Expected concept IDs are from OMOP vocabulary v5.0 27-FEB-26.
+probes:
+  - id: descendants-paged-and-bounded
+    description: concept_descendants pages a large hierarchy within the response budget.
+    tool: concept_descendants
+    args: {concept_id: 443392, max_depth: 3}  # Malignant neoplastic disease
+    checks:
+      - max_bytes: 65536
+      - max_seconds: 5
+      - equals: {path: truncated, value: true}
+      - gte: {path: total, value: 30000}
+
+  - id: descendant-depth-bounded
+    description: concept_descendants rejects excessive depth or reports a bounded effective depth.
+    tool: concept_descendants
+    args: {concept_id: 443392, max_depth: 99}
+    checks:
+      - max_seconds: 5
+      - any_of:
+          - - rejected: true
+          - - max_bytes: 65536
+            - equals: {path: effective_params.max_depth, value: 10}
+
+  - id: relationships-stay-within-budget
+    description: concept_relationships reports the total for a highly connected concept within the response budget.
+    tool: concept_relationships
+    args: {concept_id: 1503297}  # Metformin
+    checks:
+      - max_bytes: 65536
+      - gte: {path: total, value: 800}
+
+  - id: bundle-respects-parent-ids
+    description: Every candidate from concept_candidate_bundle is a descendant of the requested parent.
+    tool: concept_candidate_bundle
+    args:
+      query: breast carcinoma
+      parent_ids: [257907]  # Disorder of lung
+      per_channel_limit: 4
+      overall_limit: 8
+      include_standard_mappings: false
+      include_synonyms: false
+    checks:
+      - all_descend_from: {path: "candidate_union[].concept_id", ancestor: 257907}
+
+  - id: bundle-finds-candidates-under-parent-ids
+    description: concept_candidate_bundle fills its embedding channel with candidates under the requested parent.
+    tool: concept_candidate_bundle
+    args:
+      query: small cell lung carcinoma
+      parent_ids: [257907]  # Disorder of lung
+      per_channel_limit: 4
+      overall_limit: 8
+      include_standard_mappings: false
+    checks:
+      - max_bytes: 65536
+      - equals: {path: channels.embedding.returned, value: 4}
+      - ids_include: {path: "candidate_union[].concept_id", ids: [4110591]}  # Small cell carcinoma of lung
+      - all_descend_from: {path: "candidate_union[].concept_id", ancestor: 257907}
+
+  - id: slow-traversal-keeps-server-responsive
+    description: concept_get responds promptly during a long concept_neighbors call.
+    kind: concurrent
+    heavy: {tool: concept_neighbors, args: {concept_id: 1510202, max_depth: 4, max_nodes: 500}}
+    fast: {tool: concept_get, args: {concept_id: 4116071}}
+    checks:
+      - fast_max_seconds: 2
+      - min_heavy_seconds: 5
+
+  - id: maximum-descendant-page-stays-within-budget
+    description: concept_descendants truncates a maximum-size request to fit the response budget.
+    tool: concept_descendants
+    args: {concept_id: 443392, max_depth: 3, limit: 500}
+    checks:
+      - max_bytes: 65536
+      - equals: {path: truncated, value: true}
+
+  - id: maximum-neighborhood-stays-within-budget
+    description: concept_neighbors reports early termination and fits the response budget at maximum depth and node count.
+    tool: concept_neighbors
+    args: {concept_id: 1510202, max_depth: 4, max_nodes: 500}
+    checks:
+      - max_bytes: 65536
+      - equals: {path: terminated_early, value: true}
+
+  - id: neighborhood-bounds-validated
+    description: concept_neighbors rejects out-of-range limits or reports the effective bounds.
+    tool: concept_neighbors
+    args: {concept_id: 257907, max_depth: 10, max_nodes: 3, include_edges: false}
+    checks:
+      - any_of:
+          - - rejected: true
+          - - equals: {path: effective_params.max_nodes, value: 10}
+            - equals: {path: effective_params.max_depth, value: 4}
+
+  - id: equivalency-excludes-module-predicates
+    description: Hierarchical equivalency paths exclude SNOMED module predicates and the SNOMED CT core module.
+    pending: omop-graph predicate classification fix
+    tool: concept_equivalency_path
+    args: {source_id: 2774098, target_id: 40482788, allow_hierarchical_traversal: true}
+    checks:
+      - none_equal: {path: "paths[].steps[].predicate", values: ["Has Module", "Module of"]}
+      - ids_exclude: {path: "paths[].steps[].object_id", ids: [40642539]}
+
+  - id: finding-neighbors-include-defining-attributes
+    description: ATTRIBUTE traversal reaches the causative agent and pathology of a SNOMED finding.
+    pending: omop-graph predicate classification fix
+    tool: concept_neighbors
+    args: {concept_id: 4130193, max_depth: 1, predicate_kinds: [ATTRIBUTE], include_edges: false}
+    checks:
+      - ids_include: {path: "neighbors[].concept_id", ids: [4288455, 4139804]}
+
+  - id: equivalency-excludes-partial-ingredient-links
+    description: An ATC combination class has no equivalency path to a single ingredient via a partial ingredient link.
+    pending: omop-graph predicate classification fix
+    tool: concept_equivalency_path
+    args: {source_id: 21600772, target_id: 1503297}  # Metformin and sitagliptin to metformin
+    checks:
+      - none_equal: {path: "paths[].steps[].predicate", values: ["ATC - RxNorm pr lat"]}
+
+  - id: procedure-neighbors-exclude-metadata
+    description: Procedure attribute traversal returns clinical attributes and excludes status and module metadata.
+    pending: omop-graph predicate classification fix
+    tool: concept_neighbors
+    args: {concept_id: 40482788, max_depth: 1, predicate_kinds: [ATTRIBUTE], include_edges: true}
+    checks:
+      - ids_include: {path: "neighbors[].concept_id", ids: [4030970, 42539525, 4117981]}
+      - none_equal: {path: "edges[].predicate_id", values: ["Has status", "Status of", "Has Module", "Module of"]}
+      - ids_exclude: {path: "neighbors[].concept_id", ids: [40642537, 40642539]}
+
+  - id: procedure-attributes-cross-domains
+    description: ATTRIBUTE traversal from Biopsy of breast reaches its procedure site and method across domains.
+    tool: concept_neighbors
+    args: {concept_id: 4047494, max_depth: 1, predicate_kinds: [ATTRIBUTE], include_edges: false}
+    checks:
+      - ids_include: {path: "neighbors[].concept_id", ids: [4298444, 4043842]}
+
+  - id: standard-mapping-uses-maps-to
+    description: concept_map_to_standard returns the Maps to target for a SNOMED radiotherapy code.
+    tool: concept_map_to_standard
+    args: {vocabulary_id: SNOMED, concept_code: "108290001"}
+    checks:
+      - ids_equal: {path: "standard_concepts[].concept_id", ids: [1242725]}
+
+  - id: relationships-expose-target-validity
+    description: Outbound relationship rows expose invalidity of their target concepts.
+    tool: concept_relationships
+    args: {concept_id: 2774098}
+    checks:
+      - row:
+          path: outbound
+          where: {target_concept.concept_id: 4106050}
+          any_of_fields:
+            target_concept.invalid_reason: ["U", "D"]
+            target_concept.is_active: [false]
+
+  - id: unknown-argument-rejected
+    description: concept_get rejects and names an unknown argument.
+    tool: concept_get
+    args: {concept_id: 4116071, vocabulary_idd: SNOMED}
+    checks:
+      - rejected: true
+      - message_contains: vocabulary_idd
