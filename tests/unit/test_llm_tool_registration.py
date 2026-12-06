@@ -12,6 +12,10 @@ from tests.support.stack_config import add_chat_model, build_cdm_stack
 class FakeLLMAdapter:
     def __init__(self, available: bool) -> None:
         self.available = available
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True
 
     def status(self) -> dict[str, Any]:
         return {"available": self.available, "detail": None if self.available else "offline"}
@@ -20,13 +24,17 @@ class FakeLLMAdapter:
         return self.status()
 
 
-def _server(available: bool):
+def _server_with(llm: FakeLLMAdapter):
     stack = build_cdm_stack()
     add_chat_model(stack)
     config = build_app_config_from_stack(stack)
     app = build_application(config)
-    app.adapters.llm = FakeLLMAdapter(available)  # type: ignore[assignment]
+    app.adapters.llm = llm  # type: ignore[assignment]
     return create_server(config, app)
+
+
+def _server(available: bool):
+    return _server_with(FakeLLMAdapter(available))
 
 
 def test_llm_tools_register_when_health_check_succeeds():
@@ -36,6 +44,34 @@ def test_llm_tools_register_when_health_check_succeeds():
         "text_normalize", "text_disambiguate", "text_decompose",
         "text_mapping_cleanup", "domain_classify", "source_plan_assisted",
     } <= names
+
+
+def test_llm_startup_check_releases_its_backend():
+    llm = FakeLLMAdapter(True)
+    _server_with(llm)
+    assert llm.closed
+
+
+def test_plugin_chat_backend_shares_the_llm_adapter_cache(monkeypatch):
+    import omop_llm
+
+    built: list[object] = []
+
+    def build(resolved):
+        built.append(object())
+        return built[-1]
+
+    monkeypatch.setattr(omop_llm, "build_model_backend_from_resolved", build)
+    stack = build_cdm_stack()
+    add_chat_model(stack)
+    app = build_application(build_app_config_from_stack(stack))
+    assert app.adapters.llm is not None
+    assert app.adapters.chat_backend_factory is not None
+    first = app.adapters.chat_backend_factory()
+    assert app.adapters.llm.backend() is first
+    app.adapters.llm.close()
+    assert app.adapters.chat_backend_factory() is not first
+    assert len(built) == 2
 
 
 def test_llm_tools_and_status_report_when_health_check_fails():

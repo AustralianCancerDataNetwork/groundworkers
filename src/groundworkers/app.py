@@ -177,9 +177,8 @@ def build_adapters(
 
             return build_model_backend_from_resolved(resolved_llm_model)
 
-        get_chat_backend = LazyValue(build_chat_backend).get
-        adapters.llm = LLMAdapter(backend_factory=get_chat_backend)
-        adapters.chat_backend_factory = get_chat_backend
+        adapters.llm = LLMAdapter(backend_factory=build_chat_backend)
+        adapters.chat_backend_factory = adapters.llm.backend
 
     return adapters
 

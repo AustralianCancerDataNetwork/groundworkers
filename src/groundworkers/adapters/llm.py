@@ -48,8 +48,12 @@ class LLMAdapter:
 
         return (await self.async_status())["available"]
 
+    def backend(self) -> ModelBackend:
+        """Return the cached backend, building it on first use."""
+        return self._backend.get()
+
     def close(self) -> None:
-        """Release the cached backend."""
+        """Release the cached backend. The next call builds a new one."""
         self._backend.clear()
 
     def status(self) -> dict[str, Any]:
