@@ -197,6 +197,33 @@ def test_fulltext_probe_uses_the_first_available_concept_label(
     assert queried == ["Diabetes mellitus"]
 
 
+def test_descendant_concept_ids_include_stored_self_ancestry_and_match_lexical_scope(
+    tmp_path,
+) -> None:
+    service = _service(tmp_path)
+    with service._cdm.engine.begin() as connection:
+        connection.execute(
+            Concept_Ancestor.__table__.insert(),
+            [
+                {
+                    "ancestor_concept_id": 1,
+                    "descendant_concept_id": descendant_id,
+                    "min_levels_of_separation": depth,
+                    "max_levels_of_separation": depth,
+                }
+                for descendant_id, depth in ((1, 0), (3, 1))
+            ],
+        )
+
+    assert service.descendant_concept_ids({1, 2, 3, 999}, [1, 999]) == {1, 3}
+    assert service.descendant_concept_ids({1, 3}, []) == set()
+    assert service.search_exact("Diabetes mellitus, unspecified", parent_ids=[1]) == []
+    assert [
+        match.concept_id
+        for match in service.search_exact("Diabetes mellitus", parent_ids=[1])
+    ] == [1]
+
+
 def test_search_tools_expose_the_characterized_vocab_service(tmp_path) -> None:
     server = GroundworkersMCPServer("search-test")
     register_search_tools(server, _service(tmp_path))

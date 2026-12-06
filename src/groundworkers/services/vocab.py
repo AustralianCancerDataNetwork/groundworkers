@@ -49,6 +49,12 @@ logger = logging.getLogger(__name__)
 NORMALIZED_SEARCH_TIMEOUT_MS = 15_000
 
 
+def _descendants_of(parent_ids: Sequence[int]) -> Select[tuple[int]]:
+    return select(Concept_Ancestor.descendant_concept_id).where(
+        Concept_Ancestor.ancestor_concept_id.in_(parent_ids)
+    )
+
+
 @dataclass(frozen=True)
 class VocabularyConceptFacts:
     """Facts about a concept as it appears in the configured vocabulary."""
@@ -198,6 +204,20 @@ class VocabService:
             concept_id: VocabularyConceptFacts(domain_id, active, standard)
             for concept_id, domain_id, active, standard in rows
         }
+
+    def descendant_concept_ids(
+        self, concept_ids: Collection[int], parent_ids: Sequence[int]
+    ) -> set[int]:
+        """Return candidate IDs under any parent, including recorded self-ancestry."""
+        if not concept_ids or not parent_ids:
+            return set()
+        rows = self._read_vocabulary(
+            select(Concept.concept_id).where(
+                Concept.concept_id.in_(tuple(concept_ids)),
+                Concept.concept_id.in_(_descendants_of(parent_ids)),
+            )
+        )
+        return {concept_id for (concept_id,) in rows}
 
     def reverse_relationship_concept_id(self, concept_id: int) -> int | None:
         """Look up the reverse vocabulary relationship by its concept ID."""
@@ -1126,13 +1146,7 @@ class VocabService:
             require_active=active_only,
         ).apply(stmt)
         if parent_ids:
-            stmt = stmt.where(
-                Concept.concept_id.in_(
-                    select(Concept_Ancestor.descendant_concept_id).where(
-                        Concept_Ancestor.ancestor_concept_id.in_(parent_ids)
-                    )
-                )
-            )
+            stmt = stmt.where(Concept.concept_id.in_(_descendants_of(parent_ids)))
         return stmt
 
     def _navigate_relationship(

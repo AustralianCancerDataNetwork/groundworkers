@@ -57,12 +57,21 @@ class CandidateBundleEmbeddingChannel(CandidateBundleChannel):
     returned: int
 
 
+class CandidateBundleNormalizedChannel(CandidateBundleChannel):
+    plan: str
+
+
 class CandidateBundleResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str
     constraints: CandidateBundleConstraints
-    channels: dict[str, CandidateBundleEmbeddingChannel | CandidateBundleChannel]
+    channels: dict[
+        str,
+        CandidateBundleEmbeddingChannel
+        | CandidateBundleNormalizedChannel
+        | CandidateBundleChannel,
+    ]
     standardized_candidates: list[dict[str, Any]] = Field(default_factory=list)
     candidate_union: list[dict[str, Any]] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)

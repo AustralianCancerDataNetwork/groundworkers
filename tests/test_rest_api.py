@@ -21,6 +21,7 @@ from groundworkers.services.source_planning.models import (
 )
 from groundworkers.services.source_planning.service import SourcePlanningService
 from groundworkers.services.source_planning.warnings import PlanningWarning
+from groundworkers.services.vocab import VocabService
 from groundworkers.transports.rest import create_rest_app
 from groundworkers.transports.rest.api import _status_code_for_error
 from tests.support.stack_config import build_cdm_stack
@@ -134,6 +135,27 @@ def test_candidate_bundle_endpoint_calls_mapping_service() -> None:
         overall_limit=30,
         model_name=None,
     )
+
+
+def test_candidate_bundle_endpoint_serializes_scoped_normalized_channel() -> None:
+    vocab = Mock(spec=VocabService)
+    vocab.search_exact.return_value = []
+    vocab.search_normalized_with_plan.return_value = ([], "scoped_scan")
+    client = _client(mapping=MappingService(vocab))
+
+    response = client.post(
+        "/v1/mapping/candidate-bundle",
+        json={
+            "query": "type 2 diabetes",
+            "parent_ids": [201820],
+            "include_embedding": False,
+            "include_fulltext": False,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["channels"]["normalized"]["plan"] == "scoped_scan"
+    assert vocab.search_normalized_with_plan.call_args.kwargs["parent_ids"] == [201820]
 
 
 def test_assisted_plan_endpoint_decodes_and_serializes_bundle() -> None:

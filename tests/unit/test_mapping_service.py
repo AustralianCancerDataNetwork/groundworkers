@@ -686,6 +686,115 @@ def test_standard_candidate_bundle_preserves_opted_in_mapping_summary():
     assert target["reached_via"][0]["channel"] == "exact"
 
 
+@pytest.mark.parametrize(("limit", "expected"), [(2, [12, 11]), (4, [12, 11, 13])])
+def test_parent_scoped_embeddings_keep_rank_and_report_shortfalls(limit, expected):
+    vocab = Mock(spec=VocabService)
+    vocab.search_exact.return_value = []
+    vocab.descendant_concept_ids.return_value = {11, 12, 13}
+    embedding_result = {
+        "results": [
+            {"concept_id": concept_id, "vocabulary_id": "SNOMED"}
+            for concept_id in (99, 12, 11, 13)
+        ]
+    }
+    emb = Mock()
+    emb.search.return_value = embedding_result
+    emb.async_search = AsyncMock(return_value=embedding_result)
+    service = MappingService(vocab, emb_adapter=emb)
+    options = dict(
+        parent_ids=[10, 20],
+        per_channel_limit=limit,
+        include_normalized=False,
+        include_fulltext=False,
+        include_standard_mappings=False,
+    )
+
+    result = service.concept_candidate_bundle("disorder", **options)
+
+    vocab.descendant_concept_ids.assert_called_once_with({11, 12, 13, 99}, [10, 20])
+    channel = result["channels"]["embedding"]
+    assert [row["concept_id"] for row in channel["results"]] == expected
+    assert [row["concept_id"] for row in result["candidate_union"]] == expected
+    assert (channel["requested"], channel["returned"]) == (limit, len(expected))
+    assert channel["retrieval_notes"][-1] == (
+        "Filtered to descendants of parent_ids within the 100 nearest neighbours."
+    )
+    assert result["warnings"] == (
+        [
+            "Embedding channel returned 3 of 4 requested results under parent_ids. "
+            "Try lexical search or a broader parent."
+        ]
+        if limit == 4
+        else []
+    )
+    assert emb.search.call_args.kwargs["limit"] == 100
+    assert (
+        asyncio.run(service.async_concept_candidate_bundle("disorder", **options))
+        == result
+    )
+    assert emb.async_search.call_args.kwargs == emb.search.call_args.kwargs
+
+
+def test_parent_scoped_bundle_filters_targets_after_standardization():
+    vocab = Mock(spec=VocabService)
+    vocab.resolve_domain.return_value = None
+    vocab.search_exact.return_value = StubVocabAdapter().search_normalized("diabetes")
+    vocab.descendant_concept_ids.return_value = {201, 204}
+    outside = {"concept_id": 300, "vocabulary_id": "SNOMED", "standard_concept": True}
+    inside = {"concept_id": 201, "vocabulary_id": "SNOMED", "standard_concept": True}
+    vocab.navigate_to_standard.return_value = [
+        ConceptMappingResult(
+            102, "Lexical source", False, False, [MappedConcept(outside, "Maps to")]
+        ),
+        ConceptMappingResult(
+            103,
+            "Embedding source",
+            False,
+            False,
+            [MappedConcept(outside, "Maps to"), MappedConcept(inside, "Maps to")],
+        ),
+    ]
+    emb = Mock()
+    emb.search.return_value = {
+        "results": [
+            outside,
+            {"concept_id": 103, "vocabulary_id": "ICD10CM", "standard_concept": False},
+            {"concept_id": 204, "vocabulary_id": "SNOMED", "standard_concept": True},
+        ]
+    }
+    emb.async_search = AsyncMock(return_value=emb.search.return_value)
+    service = MappingService(vocab, emb_adapter=emb)
+    options = dict(
+        parent_ids=[200],
+        per_channel_limit=1,
+        overall_limit=4,
+        standard_only=True,
+        include_normalized=False,
+        include_fulltext=False,
+    )
+
+    result = service.concept_candidate_bundle("diabetes", **options)
+
+    vocab.descendant_concept_ids.assert_called_once_with({201, 204, 300}, [200])
+    assert result["channels"]["exact"]["results"] == []
+    assert [
+        row["concept_id"] for row in result["channels"]["embedding"]["results"]
+    ] == [201]
+    (candidate,) = result["candidate_union"]
+    assert candidate["concept_id"] == 201
+    assert candidate["reached_via"][0]["concept_id"] == 103
+    (mapping,) = result["standardized_candidates"]
+    assert [row["concept_id"] for row in mapping["standard_concepts"]] == [201]
+    assert result["warnings"] == []
+    assert emb.search.call_args.kwargs["limit"] == 100
+    assert emb.search.call_args.kwargs["standard_only"] is False
+    assert (
+        asyncio.run(service.async_concept_candidate_bundle("diabetes", **options))
+        == result
+    )
+    assert emb.async_search.call_args.kwargs == emb.search.call_args.kwargs
+
+
 def test_candidate_bundle_without_standard_only_preserves_payload():
     result = MappingService(StubVocabAdapter()).concept_candidate_bundle(
         "  diabetes  ",
@@ -1148,9 +1257,9 @@ def test_active_only_false_propagated_to_all_lexical_channels():
 
 
 def test_parent_ids_propagated_to_all_lexical_channels():
-    service, vocab = _service_with_recording_vocab(emb=StubEmbAdapter())
+    service, vocab = _service_with_recording_vocab()
 
-    service.concept_candidate_bundle("diabetes", parent_ids=[301])
+    service.concept_candidate_bundle("diabetes", parent_ids=[301], include_embedding=False)
 
     assert vocab.received["exact"]["parent_ids"] == [301]
     assert vocab.received["normalized"]["parent_ids"] == [301]
@@ -1167,13 +1276,14 @@ def test_parent_ids_none_propagated_when_not_specified():
     assert vocab.received["fulltext"]["parent_ids"] is None
 
 
-def test_embedding_channel_notes_parent_ids_limitation_when_parent_ids_provided():
+def test_empty_parent_ids_leave_embedding_channel_unscoped():
     service, _ = _service_with_recording_vocab(emb=StubEmbAdapter())
 
-    result = service.concept_candidate_bundle("diabetes", parent_ids=[301])
+    result = service.concept_candidate_bundle("diabetes", parent_ids=[])
 
-    emb_notes = result["channels"]["embedding"]["retrieval_notes"]
-    assert any("parent_ids" in note for note in emb_notes)
+    embedding = result["channels"]["embedding"]
+    assert embedding["retrieval_notes"] == ["semantic retrieval from omop-emb"]
+    assert embedding["returned"] == 1
 
 
 def test_concept_nearest_standard_ancestor_navigates_ancestors_for_exact_non_standard_match():

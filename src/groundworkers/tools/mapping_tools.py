@@ -177,7 +177,7 @@ def register_mapping_tools(
         parent_ids: Annotated[
             list[int] | None,
             Field(
-                description="Keep only descendants of these concept_ids. Applies to the exact, normalized and full-text channels, not embedding."
+                description="Keep only concepts under these concept_ids in every channel."
             ),
         ] = None,
         per_channel_limit: Annotated[

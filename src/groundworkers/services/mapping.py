@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapter
@@ -38,10 +39,54 @@ from groundworkers.services.vocab import (
 MAX_CANDIDATES_PER_CHANNEL = 20
 MAX_CANDIDATE_UNION = 100
 EMBEDDING_CANDIDATE_WINDOW = 25
+EMBEDDING_PARENT_CANDIDATE_WINDOW = 100
 # Allow multiple relationship types per node while bounding each seed's edge payload.
 RELATIONSHIP_EDGES_PER_NODE = 5
 _SYNC_EMBEDDING = object()
 _SYNC_GROUNDING = object()
+
+
+def _bundle_embedding_limit(
+    per_channel_limit: int, standard_only: bool, parent_ids: Sequence[int] | None
+) -> int | CandidateSearchLimits:
+    if parent_ids:
+        # Use one ranked window so ancestry is checked after any Maps-to resolution.
+        return EMBEDDING_PARENT_CANDIDATE_WINDOW
+    if standard_only:
+        return CandidateSearchLimits(EMBEDDING_CANDIDATE_WINDOW, per_channel_limit)
+    return per_channel_limit
+
+
+def _retain_concept_ids(
+    rows: list[dict[str, Any]], concept_ids: set[int]
+) -> list[dict[str, Any]]:
+    return [row for row in rows if row["concept_id"] in concept_ids]
+
+
+def _describe_bundle_embedding(
+    channel: dict[str, Any], warnings: list[str], limit: int, *, parent_scoped: bool
+) -> None:
+    available = channel["available"]
+    returned = len(channel["results"])
+    channel.update(
+        embedding_result_count(
+            limit,
+            returned,
+            warnings if available and not parent_scoped else None,
+            label="Embedding channel",
+        )
+    )
+    if not parent_scoped or not available:
+        return
+    channel["retrieval_notes"].append(
+        "Filtered to descendants of parent_ids within the "
+        f"{EMBEDDING_PARENT_CANDIDATE_WINDOW} nearest neighbours."
+    )
+    if returned < limit:
+        warnings.append(
+            f"Embedding channel returned {returned} of {limit} requested results "
+            "under parent_ids. Try lexical search or a broader parent."
+        )
 
 
 def postfilter_standard_candidates(
@@ -389,14 +434,12 @@ class MappingService:
                     if _embedding_result is _SYNC_EMBEDDING:
                         embedding_result = self._emb.search(
                             query=query,
-                            limit=CandidateSearchLimits(
-                                EMBEDDING_CANDIDATE_WINDOW, per_channel_limit
-                            )
-                            if standard_only
-                            else per_channel_limit,
+                            limit=_bundle_embedding_limit(
+                                per_channel_limit, standard_only, parent_ids
+                            ),
                             domain=embedding_domain,
                             vocabulary=vocabulary_id,
-                            standard_only=standard_only,
+                            standard_only=standard_only and not parent_ids,
                             active_only=active_only,
                             model_name=model_name,
                         )
@@ -405,15 +448,18 @@ class MappingService:
                     else:
                         assert isinstance(_embedding_result, dict)
                         embedding_result = _embedding_result
-                    emb_notes = ["semantic retrieval from omop-emb"]
-                    if parent_ids:
-                        emb_notes.append(
-                            "parent_ids hierarchy filter was not applied at the embedding level"
+                    embedding_rows = embedding_result.get("results", [])
+                    if parent_ids and not standard_only:
+                        eligible_ids = self._vocab.descendant_concept_ids(
+                            {row["concept_id"] for row in embedding_rows}, parent_ids
                         )
+                        embedding_rows = _retain_concept_ids(
+                            embedding_rows, eligible_ids
+                        )[:per_channel_limit]
                     channels["embedding"] = {
                         "available": True,
-                        "results": embedding_result.get("results", []),
-                        "retrieval_notes": emb_notes,
+                        "results": embedding_rows,
+                        "retrieval_notes": ["semantic retrieval from omop-emb"],
                     }
                 except GroundworkersError as exc:
                     channels["embedding"] = {
@@ -423,9 +469,11 @@ class MappingService:
                     }
                     warnings.append(f"embedding channel unavailable: {exc.message}")
 
-        candidate_union = self._build_candidate_union(
-            channels, MAX_CANDIDATE_UNION if standard_only else overall_limit
-        )
+        union_limit: int | None = overall_limit
+        if standard_only:
+            # Scoped candidates need the whole bounded window before mapped targets are filtered.
+            union_limit = None if parent_ids else MAX_CANDIDATE_UNION
+        candidate_union = self._build_candidate_union(channels, union_limit)
         self._backfill_candidate_metadata(candidate_union, warnings)
 
         standardized_candidates: list[dict[str, Any]] = []
@@ -436,6 +484,7 @@ class MappingService:
                 embedding_domain,
                 active_only,
                 per_channel_limit,
+                parent_ids,
             )
             if warning:
                 warnings.append(warning)
@@ -448,13 +497,8 @@ class MappingService:
             standardized_candidates = self._annotate_standard_mappings(candidate_union)
 
         if (embedding := channels.get("embedding")) is not None:
-            embedding.update(
-                embedding_result_count(
-                    per_channel_limit,
-                    len(embedding["results"]),
-                    warnings if embedding["available"] else None,
-                    label="Embedding channel",
-                )
+            _describe_bundle_embedding(
+                embedding, warnings, per_channel_limit, parent_scoped=bool(parent_ids)
             )
 
         if include_hierarchy_context and self._graph is not None:
@@ -527,16 +571,14 @@ class MappingService:
             try:
                 embedding_result = await self._emb.async_search(
                     query=query,
-                    limit=CandidateSearchLimits(
-                        EMBEDDING_CANDIDATE_WINDOW, per_channel_limit
-                    )
-                    if standard_only
-                    else per_channel_limit,
+                    limit=_bundle_embedding_limit(
+                        per_channel_limit, standard_only, parent_ids
+                    ),
                     domain=await run_blocking(self._vocab.resolve_domain, domain)
                     if standard_only
                     else domain,
                     vocabulary=vocabulary_id,
-                    standard_only=standard_only,
+                    standard_only=standard_only and not parent_ids,
                     active_only=active_only,
                     model_name=model_name,
                 )
@@ -570,6 +612,7 @@ class MappingService:
         domain: str | None,
         active_only: bool,
         per_channel_limit: int,
+        parent_ids: list[int] | None,
     ) -> tuple[list[dict[str, Any]], str | None, list[ConceptMappingResult]]:
         groups, mappings = postfilter_standard_candidates(
             self._vocab,
@@ -580,6 +623,24 @@ class MappingService:
             domain=domain,
             active_only=active_only,
         )
+        if parent_ids:
+            eligible_ids = self._vocab.descendant_concept_ids(
+                {row["concept_id"] for rows, _ in groups for row in rows}, parent_ids
+            )
+            groups = [
+                (_retain_concept_ids(rows, eligible_ids), warning)
+                for rows, warning in groups
+            ]
+            scoped_mappings = []
+            for mapping in mappings:
+                targets = [
+                    target
+                    for target in mapping.targets
+                    if target.concept["concept_id"] in eligible_ids
+                ]
+                if targets:
+                    scoped_mappings.append(replace(mapping, targets=targets))
+            mappings = scoped_mappings
         (rows, warning), *filtered_channels = groups
         union_source_ids = {
             row["concept_id"]
@@ -590,6 +651,15 @@ class MappingService:
             channels.values(), filtered_channels, strict=True
         ):
             channel["results"] = channel_rows[:per_channel_limit]
+        if parent_ids:
+            rows = _retain_concept_ids(
+                rows,
+                {
+                    row["concept_id"]
+                    for channel in channels.values()
+                    for row in channel["results"]
+                },
+            )
         return (
             rows,
             warning,
@@ -1195,7 +1265,7 @@ class MappingService:
 
     @staticmethod
     def _build_candidate_union(
-        channels: dict[str, dict[str, Any]], overall_limit: int
+        channels: dict[str, dict[str, Any]], overall_limit: int | None
     ) -> list[dict[str, Any]]:
         union: dict[int, dict[str, Any]] = {}
         channel_order = ("exact", "normalized", "fulltext", "embedding")
