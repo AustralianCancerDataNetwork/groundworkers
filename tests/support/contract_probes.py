@@ -348,16 +348,27 @@ async def run_probe(
     return {**result, "status": status, "checks": checks}
 
 
-async def run_all(probes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+async def run_all(
+    probes: list[dict[str, Any]],
+    *,
+    no_network: bool = False,
+    allow_hosts: list[str] | None = None,
+    network_log: Path | None = None,
+) -> list[dict[str, Any]]:
     config_path = os.getenv("GROUNDWORKERS_CONFIG_PATH") or os.getenv(
         "GROUNDWORKERS_CONFIG"
     )
     args = ["-m", "groundworkers.server", "--transport", "stdio"]
     if config_path:
         args.extend(["--config-path", config_path])
-    params = StdioServerParameters(
-        command=sys.executable, args=args, env=dict(os.environ)
-    )
+    environment = dict(os.environ)
+    if no_network:
+        if network_log is None:
+            raise ValueError("network_log is required for guarded runs")
+        args = ["-m", "tests.support.contract_probe_server", *args[2:]]
+        environment["GROUNDWORKERS_NETWORK_LOG"] = str(network_log)
+        environment["GROUNDWORKERS_NETWORK_ALLOW"] = ",".join(allow_hosts or [])
+    params = StdioServerParameters(command=sys.executable, args=args, env=environment)
     oracle = Oracle(config_path)
     try:
         async with (
@@ -435,15 +446,53 @@ def load_probes(suite: str, only: list[str] | None = None) -> list[dict[str, Any
     return [probe for probe in probes if not only or probe["id"] in only]
 
 
-def main(argv: list[str] | None = None) -> int:
+def _read_blocked_attempts(network_log: Path) -> list[dict[str, Any]]:
+    if not network_log.exists():
+        return []
+    lines = network_log.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines]
+
+
+def _network_section(blocked: list[dict[str, Any]]) -> str:
+    section = f"\n## Network\n\nBlocked attempts: {len(blocked)}\n"
+    if blocked:
+        section += "\n"
+    for attempt in blocked:
+        section += f"- `{attempt['api']}` to `{attempt['host']}:{attempt['port']}`\n"
+        section += f"  Source: `{' → '.join(attempt['stack'])}`\n"
+    return section
+
+
+def _write_json(path: Path, value: Any) -> None:
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--suite", required=True, choices=SUITES)
     parser.add_argument("--only", nargs="+", help="Run only these probe IDs.")
+    parser.add_argument(
+        "--no-network",
+        action="store_true",
+        help="Block and report outbound Python socket connections.",
+    )
+    parser.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        metavar="HOST[:PORT]",
+        help="Allow an additional hostname or host and port.",
+    )
     parser.add_argument(
         "--output-dir",
         type=Path,
         help="Write the Markdown summary and per-probe JSON here.",
     )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _parser()
     args = parser.parse_args(argv)
     try:
         probes = load_probes(args.suite, args.only)
@@ -455,19 +504,37 @@ def main(argv: list[str] | None = None) -> int:
         args.output_dir
         or REPO_ROOT / "evaluation" / "contract-probes" / f"{started}-{args.suite}"
     )
-    results = asyncio.run(run_all(probes))
+    network_log = output / "network.jsonl" if args.no_network else None
+    if network_log:
+        output.mkdir(parents=True, exist_ok=True)
+        network_log.unlink(missing_ok=True)
+    results = asyncio.run(
+        run_all(
+            probes,
+            no_network=args.no_network,
+            allow_hosts=args.allow_host,
+            network_log=network_log,
+        )
+    )
     summary = summary_markdown(results, args.suite)
+    blocked = []
+    if network_log:
+        blocked = _read_blocked_attempts(network_log)
+        guard = {"enabled": True, "allowlist": args.allow_host}
+        for result in results:
+            result["network_guard"] = guard
+        summary += _network_section(blocked)
+        _write_json(output / "network.json", {**guard, "blocked": blocked})
     output.mkdir(parents=True, exist_ok=True)
     for result in results:
-        (output / f"{result['id']}.json").write_text(
-            json.dumps(result, indent=2) + "\n", encoding="utf-8"
-        )
+        _write_json(output / f"{result['id']}.json", result)
     (output / "summary.md").write_text(summary, encoding="utf-8")
     print(summary, end="")
     print(f"Results: {output}")
-    return int(
-        any(result["status"] not in {PASS, PENDING, NOW_PASSING} for result in results)
+    failed = any(
+        result["status"] not in {PASS, PENDING, NOW_PASSING} for result in results
     )
+    return int(failed or bool(blocked))
 
 
 if __name__ == "__main__":

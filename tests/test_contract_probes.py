@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import subprocess
+import sys
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -188,7 +191,7 @@ def test_cli_exit_and_artifacts(
     monkeypatch.setattr(probes, "SUITE_DIR", suite)
     client = Mock(spec=probes.Client, call=AsyncMock(return_value=RESPONSE))
 
-    async def run_all(selected):
+    async def run_all(selected, **_kwargs):
         return [await probes.run_probe(p, client, oracle) for p in selected]
 
     monkeypatch.setattr(probes, "run_all", run_all)
@@ -203,6 +206,41 @@ def test_cli_exit_and_artifacts(
     summary = (output / "summary.md").read_text(encoding="utf-8")
     assert f"| selected | {status} |" in summary
     assert summary in capsys.readouterr().out
+
+
+def test_cli_fails_on_blocked_network_attempt_when_probes_pass(
+    tmp_path, monkeypatch, capsys, oracle
+):
+    suite = tmp_path / "suites"
+    suite.mkdir()
+    probe = {
+        "id": "selected",
+        "description": "A selected contract.",
+        "tool": "test",
+        "checks": [{"max_bytes": 64}],
+    }
+    (suite / "fixture.yaml").write_text(
+        json.dumps({"probes": [probe]}), encoding="utf-8"
+    )
+    monkeypatch.setattr(probes, "SUITE_DIR", suite)
+    client = Mock(spec=probes.Client, call=AsyncMock(return_value=RESPONSE))
+    attempt = {"api": "getaddrinfo", "host": "example.org", "port": 443, "stack": ["x.py:1 in f"]}
+
+    async def run_all(selected, *, network_log, **_kwargs):
+        network_log.write_text(json.dumps(attempt) + "\n", encoding="utf-8")
+        return [await probes.run_probe(p, client, oracle) for p in selected]
+
+    monkeypatch.setattr(probes, "run_all", run_all)
+    output = tmp_path / "output"
+    argv = ["--suite", "fixture", "--no-network", "--output-dir", str(output)]
+    assert probes.main(argv) == 1
+    summary = (output / "summary.md").read_text(encoding="utf-8")
+    assert "| selected | pass |" in summary
+    assert "Blocked attempts: 1" in summary
+    assert "`getaddrinfo` to `example.org:443`" in summary
+    network = json.loads((output / "network.json").read_text(encoding="utf-8"))
+    assert network["blocked"] == [attempt]
+    capsys.readouterr()
 
 
 def test_cli_rejects_unknown_selection(monkeypatch, capsys):
@@ -268,3 +306,84 @@ def test_id_checks_reject_non_integer_response_ids(bad_id, check_name, oracle):
     with pytest.raises(ValueError, match="non-integer response IDs"):
         probes.check_call(check, response, oracle)
     oracle.not_descendants.assert_not_called()
+
+
+def _run_guarded_socket(tmp_path, operation, *, allowlist=""):
+    log_path = tmp_path / "blocked.jsonl"
+    environment = {
+        **os.environ,
+        "GROUNDWORKERS_NETWORK_LOG": str(log_path),
+        "GROUNDWORKERS_NETWORK_ALLOW": allowlist,
+    }
+    source = (
+        "import socket; from tests.support.network_guard import install, _allowed; "
+        f"install(); exec({operation!r})"
+    )
+    return subprocess.run(
+        [sys.executable, "-c", source],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    ), log_path
+
+
+@pytest.mark.parametrize(
+    ("operation", "allowlist"),
+    [
+        (
+            "server=socket.socket(); server.bind(('127.0.0.1', 0)); "
+            "server.listen(); socket.create_connection(server.getsockname()[:2]).close()",
+            "",
+        ),
+        (
+            "server=socket.socket(socket.AF_INET6); server.bind(('::1', 0)); "
+            "server.listen(); socket.create_connection(server.getsockname()[:2]).close()",
+            "",
+        ),
+        (
+            "import tempfile; path=tempfile.mktemp(); server=socket.socket(socket.AF_UNIX); "
+            "server.bind(path); server.listen(); socket.socket(socket.AF_UNIX).connect(path)",
+            "",
+        ),
+        (
+            "assert _allowed('approved.internal', 5432, {'approved.internal:5432'})",
+            "approved.internal:5432",
+        ),
+    ],
+)
+def test_network_guard_allows_local_and_explicit_destinations(
+    tmp_path, operation, allowlist
+):
+    result, log_path = _run_guarded_socket(tmp_path, operation, allowlist=allowlist)
+    assert result.returncode == 0
+    assert not log_path.exists()
+
+
+@pytest.mark.parametrize(
+    ("operation", "api", "host", "port"),
+    [
+        ("socket.socket().connect(('203.0.113.8', 443))", "socket.connect", "203.0.113.8", 443),
+        (
+            "assert socket.socket().connect_ex(('203.0.113.8', 443)) != 0; raise SystemExit(3)",
+            "socket.connect_ex",
+            "203.0.113.8",
+            443,
+        ),
+        ("socket.getaddrinfo('outside.example', 443)", "socket.getaddrinfo", "outside.example", 443),
+        (
+            "socket.create_connection(('outside.example', 443))",
+            "socket.create_connection",
+            "outside.example",
+            443,
+        ),
+    ],
+)
+def test_network_guard_blocks_and_records_outside_destinations(
+    tmp_path, operation, api, host, port
+):
+    result, log_path = _run_guarded_socket(tmp_path, operation)
+    assert result.returncode != 0
+    attempt = json.loads(log_path.read_text(encoding="utf-8"))
+    assert (attempt["api"], attempt["host"], attempt["port"]) == (api, host, port)
+    assert any("in <module>" in frame for frame in attempt["stack"])

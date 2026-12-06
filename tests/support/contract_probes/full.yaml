@@ -160,3 +160,29 @@ probes:
     checks:
       - rejected: true
       - message_contains: vocabulary_idd
+
+  - id: embedding-search-reaches-local-model
+    description: embedding_search returns candidates using the configured local embedding model.
+    tool: embedding_search
+    args: {query: metformin, limit: 5}
+    checks:
+      - rejected: false
+      - gte: {path: returned, value: 1}
+
+  - id: language-model-normalizes-term
+    description: text_normalize uses the configured local language model and returns normalized text.
+    tool: text_normalize
+    args: {text: high blood sugar}
+    checks:
+      - rejected: false
+      - any_of:
+          - - equals: {path: confidence, value: high}
+          - - equals: {path: confidence, value: medium}
+          - - equals: {path: confidence, value: low}
+
+  - id: local-models-report-available
+    description: system_status confirms that the embedding backend and language model are available.
+    tool: system_status
+    checks:
+      - equals: {path: components.omop_emb.available, value: true}
+      - equals: {path: components.llm.available, value: true}

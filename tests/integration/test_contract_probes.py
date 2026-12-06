@@ -9,13 +9,17 @@ from tests.support.pack_concepts import is_seeded_fixture
 
 
 @pytest.mark.required_integration
-def test_fixture_contract_probes(tmp_path):
+@pytest.mark.parametrize("guard", [[], ["--no-network"]], ids=["open", "no-network"])
+def test_fixture_contract_probes(tmp_path, guard):
     if os.getenv("GROUNDWORKERS_REQUIRE_INTEGRATION") != "1":
         pytest.skip(
             "fixture contract probes run against the seeded PostgreSQL vocabulary"
         )
-    exit_code = main(["--suite", "fixture", "--output-dir", str(tmp_path)])
-    assert exit_code == 0, (tmp_path / "summary.md").read_text(encoding="utf-8")
+    exit_code = main(["--suite", "fixture", *guard, "--output-dir", str(tmp_path)])
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert exit_code == 0, summary
+    if guard:
+        assert "Blocked attempts: 0" in summary
 
 
 @pytest.mark.optional_integration
