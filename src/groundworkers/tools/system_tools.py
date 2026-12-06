@@ -16,15 +16,18 @@ Resources:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable, Mapping
+from threading import Lock
 from typing import Any
 
 from groundworkers.adapters.omop_graph import OmopGraphAdapter
 from groundworkers.app import Adapters
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
+from groundworkers.base.workers import run_blocking
 from groundworkers.config import AppConfig
 from groundworkers.services.vocab import VocabService
 from groundworkers.toolsets import Toolset
@@ -94,31 +97,35 @@ def register_system_tools(
     emb_adapter = adapters.omop_emb
     llm_adapter = adapters.llm
     embedding_configuration_detail = adapters.embedding_configuration_detail
+    graph_probe_lock = Lock()
+    embedding_probe_lock = asyncio.Lock()
     probe_cache: dict[str, tuple[float, tuple[bool, str | None]]] = {}
 
     def cached_probe(
         key: str,
         probe: Callable[[], tuple[bool, str | None]],
     ) -> tuple[bool, str | None]:
-        now = time.monotonic()
-        cached = probe_cache.get(key)
-        if cached is not None and now - cached[0] < _HEALTH_PROBE_CACHE_SECONDS:
-            return cached[1]
-        result = probe()
-        probe_cache[key] = (now, result)
-        return result
+        with graph_probe_lock:
+            now = time.monotonic()
+            cached = probe_cache.get(key)
+            if cached is not None and now - cached[0] < _HEALTH_PROBE_CACHE_SECONDS:
+                return cached[1]
+            result = probe()
+            probe_cache[key] = (now, result)
+            return result
 
     async def async_cached_probe(
         key: str,
         probe: Callable[[], Awaitable[tuple[bool, str | None]]],
     ) -> tuple[bool, str | None]:
-        now = time.monotonic()
-        cached = probe_cache.get(key)
-        if cached is not None and now - cached[0] < _HEALTH_PROBE_CACHE_SECONDS:
-            return cached[1]
-        result = await probe()
-        probe_cache[key] = (now, result)
-        return result
+        async with embedding_probe_lock:
+            now = time.monotonic()
+            cached = probe_cache.get(key)
+            if cached is not None and now - cached[0] < _HEALTH_PROBE_CACHE_SECONDS:
+                return cached[1]
+            result = await probe()
+            probe_cache[key] = (now, result)
+            return result
 
     @server.tool("system_status", toolsets=(Toolset.SYSTEM,))
     async def system_status() -> dict[str, Any]:
@@ -140,12 +147,12 @@ def register_system_tools(
         embedding_live: tuple[bool, str | None] | None = None
 
         if graph_adapter is not None:
-            available, detail = graph_adapter.probe()
+            available, detail = await run_blocking(graph_adapter.probe)
             fulltext_available: bool | None = None
             fulltext_detail: str | None = None
             if available and vocab_service is not None:
-                fulltext_available, fulltext_detail = cached_probe(
-                    "fulltext", vocab_service.probe_fulltext
+                fulltext_available, fulltext_detail = await run_blocking(
+                    cached_probe, "fulltext", vocab_service.probe_fulltext
                 )
             components["omop_graph"] = {
                 "available": available,
@@ -158,7 +165,7 @@ def register_system_tools(
 
         if emb_adapter is not None:
             try:
-                status = emb_adapter.index_status()
+                status = await run_blocking(emb_adapter.index_status)
                 live_probe = getattr(emb_adapter, "async_probe_live_query", None)
                 if (
                     status["available"]

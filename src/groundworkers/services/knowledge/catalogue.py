@@ -24,6 +24,7 @@ from typing import Any, cast
 
 import yaml
 
+from groundworkers.base.lazy import LazyValue
 from groundworkers.services.knowledge.models import (
     KNOWLEDGE_LAYERS,
     KnowledgeLayer,
@@ -57,7 +58,7 @@ class KnowledgeCatalogue:
             self._roots.append((bundled, None))
             configured.pop(bundled, None)
         self._roots.extend((root, index) for index, root in enumerate(configured))
-        self._cache: list[PackManifest] | None = None
+        self._cache = LazyValue(self._read_manifests)
 
     @classmethod
     def with_bundled(cls, configured_roots: Iterable[Path] = ()) -> KnowledgeCatalogue:
@@ -122,20 +123,19 @@ class KnowledgeCatalogue:
 
     def invalidate(self) -> None:
         """Clear the manifest cache, forcing a re-read on next query."""
-        self._cache = None
+        self._cache.clear()
 
     def _load(self) -> list[PackManifest]:
-        if self._cache is not None:
-            return self._cache
+        return self._cache.get()
+
+    def _read_manifests(self) -> list[PackManifest]:
         manifests_by_key: dict[_PackKey, PackManifest] = {}
         for root, root_index in self._roots:
             _merge_root(root, root_index, manifests_by_key)
-        manifests = sorted(
+        return sorted(
             manifests_by_key.values(),
             key=lambda manifest: (manifest.layer, manifest.name),
         )
-        self._cache = manifests
-        return manifests
 
 
 class KnowledgePackReader:

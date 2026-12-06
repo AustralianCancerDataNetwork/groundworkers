@@ -12,6 +12,7 @@ classifiers = [
   "License :: OSI Approved :: Apache Software License",
 ]
 dependencies = [
+  "anyio>=4,<5",
   "fastapi>=0.110,<1.0",
   "mcp[cli]>=1,<2",
   "numpy>=1.26,<3",

@@ -32,6 +32,7 @@ from groundworkers.base.relationships import (
     MAPS_TO_UNIT_IDS,
     MAPS_TO_VALUE_IDS,
 )
+from groundworkers.base.workers import run_blocking
 
 __all__ = ["GraphService", "GroundingPlan"]
 
@@ -864,7 +865,7 @@ class GraphService:
                 break
 
         concept_ids = tuple(dict.fromkeys(hit["concept_id"] for hit in results))
-        views = self._adapter.concept_views(concept_ids)
+        views = await run_blocking(self._adapter.concept_views, concept_ids)
         matched_tier = results[0]["match_kind"] if results else None
         used_embedding = any(hit["embedding_score"] is not None for hit in results)
         payload = {

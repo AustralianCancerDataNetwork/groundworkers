@@ -9,28 +9,25 @@ from omop_alchemy.cdm.model.vocabulary import Domain
 from sqlalchemy import select
 from sqlalchemy.engine import Engine
 
+from groundworkers.base.errors import (
+    exception_chain,
+    is_query_canceled,
+    query_timeout_error,
+)
+from groundworkers.base.lazy import LazyValue
+
 logger = logging.getLogger(__name__)
 
 
 def _is_missing_domain_table(exc: Exception) -> bool:
     """Recognize database errors caused specifically by the absent domain table."""
-    pending: list[object] = [exc]
-    seen: set[int] = set()
-    while pending:
-        current = pending.pop()
-        if id(current) in seen:
-            continue
-        seen.add(id(current))
+    for current in exception_chain(exc):
         if "no such table" in str(current).lower():
             return True
         if getattr(current, "sqlstate", None) == "42P01" or getattr(
             current, "pgcode", None
         ) == "42P01":
             return True
-        for attr in ("orig", "__cause__", "__context__"):
-            nested = getattr(current, attr, None)
-            if nested is not None:
-                pending.append(nested)
     return False
 
 
@@ -49,12 +46,12 @@ class DomainNameResolver:
         else:
             self._engine = None
             self._session_factory = engine
-        self._by_lowered: dict[str, str] | None = None
+        self._by_lowered = LazyValue(self._read_domains)
 
     def _load(self) -> dict[str, str]:
-        if self._by_lowered is not None:
-            return self._by_lowered
+        return self._by_lowered.get() or {}
 
+    def _read_domains(self) -> dict[str, str] | None:
         mapping: dict[str, str] = {}
         try:
             if self._session_factory is not None:
@@ -69,6 +66,8 @@ class DomainNameResolver:
                         select(Domain.domain_id, Domain.domain_name)
                     ).all()
         except Exception as exc:
+            if is_query_canceled(exc):
+                raise query_timeout_error() from exc
             logger.warning("Could not read the domain table; domain names unresolved.", exc_info=True)
             if self._engine is not None and (
                 isinstance(exc, CrossDatabaseStatementError) or _is_missing_domain_table(exc)
@@ -82,7 +81,7 @@ class DomainNameResolver:
             if self._engine is not None:
                 raise
             # Leave the cache empty so transient outages are retried next time.
-            return mapping
+            return None
 
         for domain_id, domain_name in rows:
             if not domain_id:
@@ -91,7 +90,6 @@ class DomainNameResolver:
             if domain_name:
                 mapping.setdefault(domain_name.strip().lower(), domain_id)
 
-        self._by_lowered = mapping
         return mapping
 
     def canonical(self, value: str | None) -> str | None:

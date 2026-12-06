@@ -29,7 +29,12 @@ from sqlalchemy.orm import aliased
 from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.base.concept_payload import serialise_concept_view
 from groundworkers.base.domain_names import DomainNameResolver
-from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.errors import (
+    GroundworkersError,
+    is_query_canceled,
+    query_timeout_error,
+)
+from groundworkers.base.lazy import LazyValue
 from groundworkers.base.relationships import (
     MAPS_TO_IDS,
     MAPS_TO_UNIT_IDS,
@@ -173,8 +178,7 @@ class VocabService:
     def __init__(self, cdm: CDMAdapter) -> None:
         self._cdm = cdm
         self._domain_names = DomainNameResolver(cdm.vocab_engine)
-        self._fts_name_sidecar: bool | None = None
-        self._fts_synonym_sidecar: bool | None = None
+        self._fts_sidecars = LazyValue(self._read_fts_sidecars)
 
     def concept_facts(
         self, concept_ids: Collection[int]
@@ -322,7 +326,7 @@ class VocabService:
     # FTS sidecar detection
     # ------------------------------------------------------------------
 
-    def _detect_fts_sidecars(self) -> None:
+    def _read_fts_sidecars(self) -> tuple[bool, bool] | None:
         """Detect and cache tsvector sidecar column presence (runs once).
 
         Reflection ignores ``schema_translate_map``, so the schema has to be
@@ -332,13 +336,9 @@ class VocabService:
         installed and populated -- a silent downgrade to the slower tiers, which
         is why the failure is logged rather than absorbed.
         """
-        if self._fts_name_sidecar is not None:
-            return
         engine = self._cdm.vocab_engine
         if engine.dialect.name == "duckdb":
-            self._fts_name_sidecar = False
-            self._fts_synonym_sidecar = False
-            return
+            return False, False
         schema = physical_schema_of(engine, schema_tag=Role.VOCAB)
         try:
             inspector = sa_inspect(engine)
@@ -349,9 +349,13 @@ class VocabService:
                 c["name"]
                 for c in inspector.get_columns("concept_synonym", schema=schema)
             }
-            self._fts_name_sidecar = "concept_name_tsvector" in concept_cols
-            self._fts_synonym_sidecar = "concept_synonym_name_tsvector" in synonym_cols
-        except Exception:
+            return (
+                "concept_name_tsvector" in concept_cols,
+                "concept_synonym_name_tsvector" in synonym_cols,
+            )
+        except Exception as exc:
+            if is_query_canceled(exc):
+                raise query_timeout_error() from exc
             # Broad except: full-text is optional, so an unreadable vocabulary
             # degrades to the other tiers rather than failing the request. Logged
             # because "no sidecar" and "could not look" are different faults and
@@ -362,14 +366,12 @@ class VocabService:
                 schema,
                 exc_info=True,
             )
-            self._fts_name_sidecar = None
-            self._fts_synonym_sidecar = None
+            return None
 
     @property
     def fts_available(self) -> bool:
         """True when the concept_name_tsvector sidecar column is present."""
-        self._detect_fts_sidecars()
-        return bool(self._fts_name_sidecar)
+        return (self._fts_sidecars.get() or (False, False))[0]
 
     def probe_fulltext(self) -> tuple[bool, str | None]:
         """Smoke-test PostgreSQL full-text search with a representative term.
@@ -396,6 +398,8 @@ class VocabService:
         except GroundworkersError as exc:
             return False, exc.message
         except Exception as exc:
+            if is_query_canceled(exc):
+                raise query_timeout_error() from exc
             return False, f"Full-text query probe failed with {type(exc).__name__}."
         if not available:
             return False, "Full-text sidecar columns are unavailable."
@@ -708,7 +712,7 @@ class VocabService:
         except GroundworkersError:
             raise
         except Exception as exc:
-            if self._is_query_canceled(exc):
+            if is_query_canceled(exc):
                 raise GroundworkersError(
                     "QUERY_TIMEOUT",
                     f"Normalized search exceeded its "
@@ -794,17 +798,6 @@ class VocabService:
             _NORMALIZED_INDEX_CACHE[key] = (found, now)
         return found
 
-    @staticmethod
-    def _is_query_canceled(exc: Exception) -> bool:
-        current: Any = exc
-        while current is not None:
-            if getattr(current, "sqlstate", None) == "57014" or getattr(
-                current, "pgcode", None
-            ) == "57014":
-                return True
-            current = getattr(current, "orig", None) or getattr(current, "__cause__", None)
-        return False
-
     # ------------------------------------------------------------------
     # search_fulltext
     # ------------------------------------------------------------------
@@ -832,8 +825,8 @@ class VocabService:
         threshold. Synonym FTS is included when the synonym sidecar column is also
         present; otherwise synonym results are silently omitted.
         """
-        self._detect_fts_sidecars()
-        if not self._fts_name_sidecar:
+        name_sidecar, synonym_sidecar = self._fts_sidecars.get() or (False, False)
+        if not name_sidecar:
             return [], False
 
         q = query.strip()
@@ -881,7 +874,7 @@ class VocabService:
                     seen_ids.add(int(row.concept_id))
                     results.append(_row_to_match(row, "name", None, float(row.ts_rank)))
 
-                if include_synonyms and self._fts_synonym_sidecar:
+                if include_synonyms and synonym_sidecar:
                     remaining = limit - len(results)
                     if remaining > 0:
                         syn_rank = func.ts_rank(

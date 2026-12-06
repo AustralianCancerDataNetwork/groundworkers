@@ -35,7 +35,13 @@ from groundworkers.adapters._omop_graph_ancestry import (
 )
 from groundworkers.base.concept_payload import serialise_concept_view
 from groundworkers.base.domain_names import DomainNameResolver
-from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.errors import (
+    GroundworkersError,
+    is_query_canceled,
+    query_timeout_error,
+)
+from groundworkers.base.lazy import LazyValue
+from groundworkers.base.workers import run_blocking
 
 if TYPE_CHECKING:
     import numpy as np
@@ -117,8 +123,8 @@ class OmopGraphAdapter:
         self._faiss_cache_dir = faiss_cache_dir
         self._embedding_configuration_error: str | None = None
         self._embedding_configured = False
-        self._kg: KnowledgeGraph | None = None
-        self._model_backend: ModelBackend | None = None
+        self._kg = LazyValue(self._build_kg)
+        self._model_backend = LazyValue(model_backend_factory) if model_backend_factory else None
         self._domain_names = DomainNameResolver(
             engine if self._engine_compatibility_mode else self._cdm_session_factory
         )
@@ -166,7 +172,7 @@ class OmopGraphAdapter:
             return False, f"Graph probe failed with {type(exc).__name__}."
 
     def close(self) -> None:
-        self._kg = None
+        self._kg.clear()
 
     # ------------------------------------------------------------------
     # Normalized concept primitives
@@ -532,22 +538,8 @@ class OmopGraphAdapter:
         Raises ``EmbeddingTierUnavailable`` when an embedding tier cannot be encoded,
         so the caller can fall through to the remaining lexical tiers.
         """
-        pipeline = ResolverPipeline(resolvers=resolvers)
-        query_embedding = (
-            self._encode_query(query) if self._is_embedding_tier(resolvers) else None
-        )
-        try:
-            raw = ground_term(
-                pipeline,
-                self._get_kg(),
-                query,
-                query_embedding=query_embedding,
-                constraints=constraints,
-                max_candidates=limit,
-            )
-        except Exception as exc:
-            raise self._wrap_graph_error(exc, default_code="QUERY_ERROR")
-        return [self._serialise_ground_hit(r) for r in raw]
+        embedding = self._encode_query(query) if self._is_embedding_tier(resolvers) else None
+        return self._ground_tier(resolvers, query, constraints, limit, embedding)
 
     async def async_run_ground_tier(
         self,
@@ -558,19 +550,30 @@ class OmopGraphAdapter:
         limit: int,
     ) -> list[dict[str, Any]]:
         """Run a grounding tier with native async query encoding when needed."""
-
-        pipeline = ResolverPipeline(resolvers=resolvers)
-        query_embedding = (
+        embedding = (
             await self._async_encode_query(query)
             if self._is_embedding_tier(resolvers)
             else None
         )
+        return await run_blocking(
+            self._ground_tier, resolvers, query, constraints, limit, embedding
+        )
+
+    def _ground_tier(
+        self,
+        resolvers: tuple[Any, ...],
+        query: str,
+        constraints: GroundingConstraints,
+        limit: int,
+        embedding: np.ndarray | None,
+    ) -> list[dict[str, Any]]:
+        pipeline = ResolverPipeline(resolvers=resolvers)
         try:
             raw = ground_term(
                 pipeline,
                 self._get_kg(),
                 query,
-                query_embedding=query_embedding,
+                query_embedding=embedding,
                 constraints=constraints,
                 max_candidates=limit,
             )
@@ -591,7 +594,7 @@ class OmopGraphAdapter:
         that never touches the embedding store — using the same ``ModelBackend`` and
         ``EmbeddingRole.QUERY`` role as the embedding tools.
         """
-        if self._model_backend_factory is None:
+        if self._model_backend is None:
             raise EmbeddingTierUnavailable(
                 "The embedding tier needs a configured embedding model to encode the "
                 "query. Configure groundworkers.embedding_model_name."
@@ -599,10 +602,8 @@ class OmopGraphAdapter:
         try:
             from omop_emb import EmbeddingReaderInterface, EmbeddingRole
 
-            if self._model_backend is None:
-                self._model_backend = self._model_backend_factory()
             embedding = EmbeddingReaderInterface.generate_embeddings(
-                self._model_backend,
+                self._model_backend.get(),
                 query,
                 role=EmbeddingRole.QUERY,
             )
@@ -623,7 +624,7 @@ class OmopGraphAdapter:
         return embedding
 
     async def _async_encode_query(self, query: str) -> np.ndarray:
-        if self._model_backend_factory is None:
+        if self._model_backend is None:
             raise EmbeddingTierUnavailable(
                 "The embedding tier needs a configured embedding model to encode the "
                 "query. Configure groundworkers.embedding_model_name."
@@ -632,9 +633,7 @@ class OmopGraphAdapter:
             import numpy as np
             from omop_emb import EmbeddingRole
 
-            if self._model_backend is None:
-                self._model_backend = self._model_backend_factory()
-            vectors = await self._model_backend.async_embed_texts(
+            vectors = await self._model_backend.get().async_embed_texts(
                 [query],
                 role=EmbeddingRole.QUERY,
             )
@@ -738,9 +737,9 @@ class OmopGraphAdapter:
     # ------------------------------------------------------------------
 
     def _get_kg(self) -> KnowledgeGraph:
-        if self._kg is not None:
-            return self._kg
+        return self._kg.get()
 
+    def _build_kg(self) -> KnowledgeGraph:
         # Fail fast with a clear message if the database is unreachable before
         # KnowledgeGraph has a chance to raise something opaque.
         try:
@@ -751,6 +750,8 @@ class OmopGraphAdapter:
                     bind_arguments={"mapper": RelationshipMapping},
                 )
         except Exception as exc:
+            if is_query_canceled(exc):
+                raise query_timeout_error() from exc
             if self._engine_compatibility_mode:
                 raise GroundworkersError(
                     "BACKEND_UNAVAIL",
@@ -790,9 +791,9 @@ class OmopGraphAdapter:
                 logger.warning("%s", self._embedding_configuration_error)
 
         try:
-            self._kg = KnowledgeGraph(self._cdm_session_factory, emb_config=emb_config)
+            return KnowledgeGraph(self._cdm_session_factory, emb_config=emb_config)
         except Exception as exc:
-            if emb_config is None:
+            if emb_config is None or is_query_canceled(exc):
                 self._embedding_configured = False
                 raise self._wrap_graph_error(exc, default_code="BACKEND_UNAVAIL")
             # The graph rejected the embedding configuration itself. Keep lexical
@@ -802,12 +803,11 @@ class OmopGraphAdapter:
             self._embedding_configuration_error = self._embedding_failure_detail(exc)
             logger.warning("%s", self._embedding_configuration_error)
             try:
-                self._kg = KnowledgeGraph(self._cdm_session_factory, emb_config=None)
+                return KnowledgeGraph(self._cdm_session_factory, emb_config=None)
             except Exception as lexical_exc:
                 raise self._wrap_graph_error(
                     lexical_exc, default_code="BACKEND_UNAVAIL"
                 )
-        return self._kg
 
     @staticmethod
     def _embedding_failure_detail(exc: Exception) -> str:
@@ -882,17 +882,14 @@ class OmopGraphAdapter:
 
     @staticmethod
     def _wrap_graph_error(exc: Exception, *, default_code: str) -> GroundworkersError:
+        if is_query_canceled(exc):
+            return query_timeout_error()
         if isinstance(exc, GroundworkersError):
             return exc
         current: BaseException | None = exc
         seen: set[int] = set()
         while current is not None and id(current) not in seen:
             seen.add(id(current))
-            original = getattr(current, "orig", current)
-            if getattr(original, "sqlstate", None) == "57014":
-                return GroundworkersError(
-                    "QUERY_TIMEOUT", "The ancestry or graph query timed out."
-                )
             if isinstance(current, DBAPIError):
                 return GroundworkersError(
                     "BACKEND_UNAVAIL",

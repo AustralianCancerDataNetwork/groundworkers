@@ -1112,6 +1112,7 @@ wheels = [
 name = "groundworkers"
 source = { editable = "." }
 dependencies = [
+    { name = "anyio" },
     { name = "fastapi" },
     { name = "mcp", extra = ["cli"] },
     { name = "numpy" },
@@ -1183,6 +1184,7 @@ xlsx = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anyio", specifier = ">=4,<5" },
     { name = "fastapi", specifier = ">=0.110,<1.0" },
     { name = "groundskeeping", marker = "extra == 'tui'", specifier = ">=0.9.1,<1" },
     { name = "h5py", marker = "extra == 'embedding-artifacts'", specifier = ">=3.10,<4" },

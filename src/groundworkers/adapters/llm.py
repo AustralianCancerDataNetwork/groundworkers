@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.lazy import LazyValue
 
 if TYPE_CHECKING:
     from omop_llm import ModelBackend
@@ -36,8 +37,7 @@ class LLMAdapter:
         *,
         backend_factory: Callable[[], ModelBackend],
     ) -> None:
-        self._backend_factory = backend_factory
-        self._backend: ModelBackend | None = None
+        self._backend = LazyValue(backend_factory)
 
     def is_available(self) -> bool:
         """Return True if the model backend is reachable."""
@@ -50,7 +50,7 @@ class LLMAdapter:
 
     def close(self) -> None:
         """Release the cached backend."""
-        self._backend = None
+        self._backend.clear()
 
     def status(self) -> dict[str, Any]:
         """Return availability and configuration details. Never raises.
@@ -255,15 +255,13 @@ class LLMAdapter:
             ) from exc
 
     def _get_backend(self) -> ModelBackend:
-        if self._backend is None:
-            try:
-                self._backend = self._backend_factory()
-            except Exception as exc:
-                raise GroundworkersError(
-                    "BACKEND_UNAVAIL",
-                    f"LLM backend could not be initialised ({type(exc).__name__}).",
-                ) from exc
-        return self._backend
+        try:
+            return self._backend.get()
+        except Exception as exc:
+            raise GroundworkersError(
+                "BACKEND_UNAVAIL",
+                f"LLM backend could not be initialised ({type(exc).__name__}).",
+            ) from exc
 
     @staticmethod
     def _check_model(backend: ModelBackend, model_name: str | None) -> None:

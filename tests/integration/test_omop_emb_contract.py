@@ -45,9 +45,9 @@ def embedding_contract():
     adapter = OmopEmbAdapter(
         backend_factory=lambda: open_vector_store_reader(config.vector_store),
         backend_type=config.vector_store.backend_type,
+        model_backend_factory=FixedEncoder,
         cdm_session_factory=config.cdm_session_factory,
     )
-    adapter._model_backend_factory = lambda: FixedEncoder()
     try:
         yield config, adapter
     finally:

@@ -13,6 +13,7 @@ from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.adapters.llm import LLMAdapter
 from groundworkers.adapters.omop_emb import OmopEmbAdapter
 from groundworkers.adapters.omop_graph import OmopGraphAdapter
+from groundworkers.base.lazy import LazyValue
 from groundworkers.config import AppConfig
 from groundworkers.plugins import (
     GroundworkersPlugin,
@@ -102,33 +103,25 @@ def build_adapters(
 
     resolved_store = config.vector_store
     resolved_model = config.embedding_model
-    shared_backend: EmbeddingStoreReader | None = None
+    def build_embedding_backend() -> EmbeddingStoreReader:
+        if resolved_store is None:
+            raise RuntimeError("No vector store is configured.")
+        from omop_emb.backends import open_vector_store_reader
 
-    def get_embedding_backend() -> EmbeddingStoreReader:
-        nonlocal shared_backend
-        if shared_backend is None:
-            if resolved_store is None:
-                raise RuntimeError("No vector store is configured.")
-            from omop_emb.backends import open_vector_store_reader
+        backend = open_vector_store_reader(resolved_store)
+        if resources is not None:
+            resources.callback(backend.close)
+        return backend
 
-            shared_backend = open_vector_store_reader(resolved_store)
-            if resources is not None:
-                resources.callback(shared_backend.close)
-        return shared_backend
+    def build_embedding_model() -> ModelBackend:
+        if resolved_model is None:
+            raise RuntimeError("No embedding model is configured for Groundworkers.")
+        from omop_llm import build_model_backend_from_resolved
 
-    shared_model_backend: ModelBackend | None = None
+        return build_model_backend_from_resolved(resolved_model)
 
-    def get_model_backend() -> ModelBackend:
-        nonlocal shared_model_backend
-        if shared_model_backend is None:
-            if resolved_model is None:
-                raise RuntimeError(
-                    "No embedding model is configured for Groundworkers."
-                )
-            from omop_llm import build_model_backend_from_resolved
-
-            shared_model_backend = build_model_backend_from_resolved(resolved_model)
-        return shared_model_backend
+    get_embedding_backend = LazyValue(build_embedding_backend).get
+    get_model_backend = LazyValue(build_embedding_model).get
 
     if resolved_store is not None:
         configuration_detail = None
@@ -179,19 +172,12 @@ def build_adapters(
 
     resolved_llm_model = config.llm_model
     if resolved_llm_model is not None:
-        chat_backend: ModelBackend | None = None
+        def build_chat_backend() -> ModelBackend:
+            from omop_llm import build_model_backend_from_resolved
 
-        def get_chat_backend() -> ModelBackend:
-            # Built lazily and separately from the embedding backend above: chat
-            # and embeddings are distinct [models.*] entries and may resolve to
-            # different providers entirely.
-            nonlocal chat_backend
-            if chat_backend is None:
-                from omop_llm import build_model_backend_from_resolved
+            return build_model_backend_from_resolved(resolved_llm_model)
 
-                chat_backend = build_model_backend_from_resolved(resolved_llm_model)
-            return chat_backend
-
+        get_chat_backend = LazyValue(build_chat_backend).get
         adapters.llm = LLMAdapter(backend_factory=get_chat_backend)
         adapters.chat_backend_factory = get_chat_backend
 

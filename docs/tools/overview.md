@@ -84,3 +84,9 @@ MCP tools return a JSON-safe error object rather than raising across the transpo
 ```
 
 Common codes are `NOT_FOUND`, `INVALID_INPUT`, `BACKEND_UNAVAIL`, `QUERY_ERROR`, and `INTERNAL_ERROR`. Direct Python services raise `GroundworkersError` or `ValueError` instead; REST maps the same categories to HTTP responses.
+
+PostgreSQL cancels each runtime CDM statement that exceeds 60 seconds. The
+tool returns `QUERY_TIMEOUT`, which means the request should be narrowed and
+retried. Normalized search uses a 15 second limit in its transaction. A tool
+that issues several statements can take longer than 60 seconds in total.
+DuckDB has no server-side statement timeout.

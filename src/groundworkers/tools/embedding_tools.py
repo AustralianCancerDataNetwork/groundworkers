@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, TypedDict
@@ -13,6 +12,7 @@ from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.params import ResultLimit
 from groundworkers.base.results import embedding_result_count
 from groundworkers.base.server import GroundworkersMCPServer
+from groundworkers.base.workers import run_blocking, run_in_worker
 from groundworkers.services.mapping import (
     EMBEDDING_CANDIDATE_WINDOW,
     postfilter_standard_candidates,
@@ -51,7 +51,7 @@ async def _search_embedding_candidates(
             "BACKEND_UNAVAIL",
             "The vocabulary service is required for standard-only embedding search.",
         )
-    domain = vocab.resolve_domain(domain)
+    domain = await run_blocking(vocab.resolve_domain, domain)
     result = await search(
         limit=CandidateSearchLimits(max(limit, EMBEDDING_CANDIDATE_WINDOW), limit),
         domain=domain,
@@ -61,7 +61,7 @@ async def _search_embedding_candidates(
     )
     batch = "queries" in kwargs
     rows_by_query = result["results"] if batch else [result["results"]]
-    groups, _ = await asyncio.to_thread(
+    groups, _ = await run_in_worker(
         postfilter_standard_candidates,
         vocab,
         [("embedding", rows) for rows in rows_by_query],

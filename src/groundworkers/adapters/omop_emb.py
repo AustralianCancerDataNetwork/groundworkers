@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 import threading
 from collections.abc import Callable
@@ -23,7 +22,9 @@ from sqlalchemy.orm import Session
 
 from groundworkers.base.concept_payload import serialise_nearest_match
 from groundworkers.base.errors import GroundworkersError, embedding_store_error
+from groundworkers.base.lazy import LazyValue
 from groundworkers.base.results import enum_value
+from groundworkers.base.workers import run_blocking, run_in_worker
 
 logger = logging.getLogger(__name__)
 
@@ -55,15 +56,13 @@ class OmopEmbAdapter:
         faiss_cache_dir: str | None = None,
         configuration_detail: str | None = None,
     ) -> None:
-        self._backend_factory = backend_factory
         self._backend_type = backend_type
         self._default_model_name = default_model_name
-        self._model_backend_factory = model_backend_factory
         self._cdm_session_factory = cdm_session_factory
         self._faiss_cache_dir = faiss_cache_dir
         self._configuration_detail = configuration_detail
-        self._backend: EmbeddingStoreReader | None = None
-        self._model_backend: ModelBackend | None = None
+        self._backend = LazyValue(backend_factory)
+        self._model_backend = LazyValue(model_backend_factory) if model_backend_factory else None
         self._reader_cache: dict[tuple[str, str, str], EmbeddingReaderInterface] = {}
         self._reader_cache_lock = threading.Lock()
 
@@ -75,7 +74,7 @@ class OmopEmbAdapter:
     def has_model_backend(self) -> bool:
         """Return whether live text encoding has a configured model backend."""
 
-        return self._model_backend_factory is not None
+        return self._model_backend is not None
 
     def probe_live_query(self) -> tuple[bool, str | None]:
         """Smoke-test the configured model with one real query embedding.
@@ -115,9 +114,9 @@ class OmopEmbAdapter:
 
         with self._reader_cache_lock:
             self._reader_cache.clear()
-            backend = self._backend
-            self._backend = None
-            self._model_backend = None
+            backend = self._backend.clear()
+            if self._model_backend is not None:
+                self._model_backend.clear()
         close_backend = getattr(backend, "close", None)
         if callable(close_backend):
             close_backend()
@@ -336,9 +335,9 @@ class OmopEmbAdapter:
     ) -> dict[str, Any]:
         """Encode a query asynchronously, then search the registered index."""
 
-        record = self._resolve_model_record(model_name)
+        record = await run_blocking(self._resolve_model_record, model_name)
         model_backend = self._model_backend_for(record)
-        reader = self._build_reader(record)
+        reader = await run_blocking(self._build_reader, record)
         concept_filter = self._build_concept_filter(
             domain=domain,
             vocabulary=vocabulary,
@@ -350,7 +349,8 @@ class OmopEmbAdapter:
                 [query],
                 role=EmbeddingRole.QUERY,
             )
-            raw = _search_embeddings(
+            raw = await run_blocking(
+                _search_embeddings,
                 reader,
                 query_embedding=_embedding_array(vectors, expected_rows=1),
                 concept_filter=concept_filter,
@@ -402,9 +402,9 @@ class OmopEmbAdapter:
         if batch_size <= 0:
             raise GroundworkersError("INVALID_INPUT", "batch_size must be positive")
 
-        record = self._resolve_model_record(model_name)
+        record = await run_blocking(self._resolve_model_record, model_name)
         model_backend = self._model_backend_for(record)
-        reader = self._build_reader(record)
+        reader = await run_blocking(self._build_reader, record)
         concept_filter = self._build_concept_filter(
             domain=domain,
             vocabulary=vocabulary,
@@ -420,7 +420,7 @@ class OmopEmbAdapter:
             query_embeddings = _embedding_array(vectors, expected_rows=len(queries))
             # Database/FAISS search is synchronous in omop-emb. Keep it off the
             # event loop while the provider-facing part remains natively async.
-            raw = await asyncio.to_thread(
+            raw = await run_in_worker(
                 _search_embeddings,
                 reader,
                 query_embedding=query_embeddings,
@@ -461,7 +461,7 @@ class OmopEmbAdapter:
     ) -> dict[str, Any]:
         """Encode text with the model backend's native async API."""
 
-        record = self._resolve_model_record(model_name)
+        record = await run_blocking(self._resolve_model_record, model_name)
         model_backend = self._model_backend_for(record)
         try:
             vectors = await model_backend.async_embed_texts(
@@ -517,12 +517,12 @@ class OmopEmbAdapter:
     ) -> dict[int, float]:
         """Use native async query encoding before comparing the requested vectors."""
         try:
-            record = self._resolve_model_record(None)
+            record = await run_blocking(self._resolve_model_record, None)
             vectors = await self._model_backend_for(record).async_embed_texts(
                 [query], role=EmbeddingRole.QUERY
             )
             query_vector = _embedding_array(vectors, expected_rows=1)[0]
-            return self._score_concept_vectors(record, query_vector, concept_ids)
+            return await run_blocking(self._score_concept_vectors, record, query_vector, concept_ids)
         except GroundworkersError:
             raise
         except Exception as exc:
@@ -552,18 +552,16 @@ class OmopEmbAdapter:
         return scores
 
     def _get_backend(self) -> EmbeddingStoreReader:
-        if self._backend is None:
-            try:
-                self._backend = self._backend_factory()
-            except Exception as exc:
-                translated = embedding_store_error(exc)
-                if translated is not None:
-                    raise translated from exc
-                raise GroundworkersError(
-                    "BACKEND_UNAVAIL",
-                    "The configured embedding store is unavailable.",
-                ) from exc
-        return self._backend
+        try:
+            return self._backend.get()
+        except Exception as exc:
+            translated = embedding_store_error(exc)
+            if translated is not None:
+                raise translated from exc
+            raise GroundworkersError(
+                "BACKEND_UNAVAIL",
+                "The configured embedding store is unavailable.",
+            ) from exc
 
     def _resolve_model_record(self, model_name: str | None) -> EmbeddingModelRecord:
         backend = self._get_backend()
@@ -619,24 +617,23 @@ class OmopEmbAdapter:
             return reader
 
     def _model_backend_for(self, record: EmbeddingModelRecord) -> ModelBackend:
-        if self._model_backend_factory is None:
+        if self._model_backend is None:
             raise GroundworkersError(
                 "BACKEND_UNAVAIL",
                 "Live query encoding requires a configured embedding model.",
             )
-        if self._model_backend is None:
-            try:
-                self._model_backend = self._model_backend_factory()
-            except Exception as exc:
-                raise GroundworkersError(
-                    "BACKEND_UNAVAIL",
-                    "The configured embedding model is unavailable.",
-                ) from exc
+        try:
+            backend = self._model_backend.get()
+        except Exception as exc:
+            raise GroundworkersError(
+                "BACKEND_UNAVAIL",
+                "The configured embedding model is unavailable.",
+            ) from exc
 
-        configured_provider = self._model_backend.provider
+        configured_provider = backend.provider
         record_provider = enum_value(record.provider_type)
         if (
-            record.model_name != self._model_backend.model
+            record.model_name != backend.model
             or record_provider != configured_provider
         ):
             raise GroundworkersError(
@@ -644,7 +641,7 @@ class OmopEmbAdapter:
                 "Live query encoding can only use the configured embedding model; "
                 "use other registered models for stored-vector operations.",
             )
-        return self._model_backend
+        return backend
 
     @staticmethod
     def _build_concept_filter(
