@@ -20,7 +20,7 @@ import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable, Mapping
-from threading import Lock
+from functools import partial
 from typing import Any
 
 from groundworkers.adapters.omop_graph import OmopGraphAdapter
@@ -97,34 +97,20 @@ def register_system_tools(
     emb_adapter = adapters.omop_emb
     llm_adapter = adapters.llm
     embedding_configuration_detail = adapters.embedding_configuration_detail
-    graph_probe_lock = Lock()
-    embedding_probe_lock = asyncio.Lock()
+    probe_locks = {"fulltext": asyncio.Lock(), "embedding": asyncio.Lock()}
     probe_cache: dict[str, tuple[float, tuple[bool, str | None]]] = {}
-
-    def cached_probe(
-        key: str,
-        probe: Callable[[], tuple[bool, str | None]],
-    ) -> tuple[bool, str | None]:
-        with graph_probe_lock:
-            now = time.monotonic()
-            cached = probe_cache.get(key)
-            if cached is not None and now - cached[0] < _HEALTH_PROBE_CACHE_SECONDS:
-                return cached[1]
-            result = probe()
-            probe_cache[key] = (now, result)
-            return result
 
     async def async_cached_probe(
         key: str,
         probe: Callable[[], Awaitable[tuple[bool, str | None]]],
     ) -> tuple[bool, str | None]:
-        async with embedding_probe_lock:
+        async with probe_locks[key]:
             now = time.monotonic()
             cached = probe_cache.get(key)
             if cached is not None and now - cached[0] < _HEALTH_PROBE_CACHE_SECONDS:
                 return cached[1]
             result = await probe()
-            probe_cache[key] = (now, result)
+            probe_cache[key] = (time.monotonic(), result)
             return result
 
     @server.tool("system_status", toolsets=(Toolset.SYSTEM,))
@@ -147,19 +133,21 @@ def register_system_tools(
         embedding_live: tuple[bool, str | None] | None = None
 
         if graph_adapter is not None:
-            available, detail = await run_blocking(graph_adapter.probe)
+            available, detail, embedding_active = await run_blocking(
+                _probe_graph, graph_adapter
+            )
             fulltext_available: bool | None = None
             fulltext_detail: str | None = None
             if available and vocab_service is not None:
-                fulltext_available, fulltext_detail = await run_blocking(
-                    cached_probe, "fulltext", vocab_service.probe_fulltext
+                fulltext_available, fulltext_detail = await async_cached_probe(
+                    "fulltext", partial(run_blocking, vocab_service.probe_fulltext)
                 )
             components["omop_graph"] = {
                 "available": available,
                 "db_connected": available,
                 "fulltext_available": fulltext_available,
                 "fulltext_detail": fulltext_detail,
-                "embedding_resolver_active": graph_adapter.embedding_resolver_active,
+                "embedding_resolver_active": embedding_active,
                 "detail": detail,
             }
 
@@ -275,6 +263,11 @@ def register_system_tools(
             return graph_adapter.get_vocabulary_catalogue()
         except GroundworkersError as exc:
             return exc.to_dict()
+
+
+def _probe_graph(graph: OmopGraphAdapter) -> tuple[bool, str | None, bool]:
+    available, detail = graph.probe()
+    return available, detail, available and graph.embedding_resolver_active
 
 
 def _join_details(first: str | None, second: str | None) -> str | None:

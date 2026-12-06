@@ -419,7 +419,7 @@ class VocabService:
             return False, exc.message
         except Exception as exc:
             if is_query_canceled(exc):
-                raise query_timeout_error() from exc
+                return False, query_timeout_error().message
             return False, f"Full-text query probe failed with {type(exc).__name__}."
         if not available:
             return False, "Full-text sidecar columns are unavailable."

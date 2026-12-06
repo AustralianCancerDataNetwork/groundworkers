@@ -1,8 +1,16 @@
+import asyncio
+from threading import Event, get_ident
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from anyio import wait_all_tasks_blocked
+from mcp.server.fastmcp import FastMCP
+from sqlalchemy.exc import DBAPIError
 
+from groundworkers.adapters.omop_graph import OmopGraphAdapter
 from groundworkers.app import Adapters
+from groundworkers.base.errors import query_timeout_error
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.vocab import VocabService
 from groundworkers.tools.system_tools import register_system_tools
@@ -129,6 +137,13 @@ def _server(
     return server
 
 
+def _mcp_app(server: GroundworkersMCPServer, monkeypatch) -> FastMCP:
+    apps: list[FastMCP] = []
+    monkeypatch.setattr(FastMCP, "run", lambda app, **_: apps.append(app))
+    server.run()
+    return apps[0]
+
+
 # ---------------------------------------------------------------------------
 # system_status — overall field
 # ---------------------------------------------------------------------------
@@ -206,6 +221,28 @@ def test_system_status_omop_graph_unavailable_includes_detail():
     assert "connect" in comp["detail"]
 
 
+def test_mcp_status_does_not_retry_a_failed_graph_probe(monkeypatch):
+    builds: list[int] = []
+
+    def timed_out_build(_adapter):
+        builds.append(get_ident())
+        raise query_timeout_error()
+
+    monkeypatch.setattr(OmopGraphAdapter, "_build_kg", timed_out_build)
+    graph = OmopGraphAdapter(None, cdm_session_factory=MagicMock())
+    app = _mcp_app(_server(graph=graph), monkeypatch)
+    event_loop_thread = get_ident()
+
+    _, status = asyncio.run(app.call_tool("system_status", {}))
+
+    assert len(builds) == 1
+    assert builds[0] != event_loop_thread
+    component = status["components"]["omop_graph"]
+    assert component["available"] is False
+    assert component["embedding_resolver_active"] is False
+    assert "timed out" in component["detail"]
+
+
 def test_system_status_embedding_resolver_active_true_when_wired():
     server = _server(graph=StubGraphAdapter(available=True, emb_active=True))
     result = server.call("system_status")
@@ -254,6 +291,28 @@ def test_system_status_reports_fulltext_smoke_failure():
     assert comp["detail"] is None
 
 
+def test_mcp_status_preserves_components_after_a_fulltext_timeout(monkeypatch):
+    class QueryCanceled(Exception):
+        sqlstate = "57014"
+
+    cdm = MagicMock()
+    cdm.vocab_engine.dialect.name = "postgresql"
+    session = cdm.session.return_value.__enter__.return_value
+    session.execute.side_effect = DBAPIError(None, None, QueryCanceled())
+    server = _server(
+        graph=StubGraphAdapter(), llm=StubLLMAdapter(), vocab=VocabService(cdm)
+    )
+    app = _mcp_app(server, monkeypatch)
+
+    _, status = asyncio.run(app.call_tool("system_status", {}))
+
+    graph = status["components"]["omop_graph"]
+    assert graph["db_connected"] is True
+    assert graph["fulltext_available"] is False
+    assert "timed out" in graph["fulltext_detail"]
+    assert status["components"]["llm"]["available"] is True
+
+
 @pytest.mark.parametrize(
     ("dialect", "fulltext_available", "detail"),
     [
@@ -288,6 +347,62 @@ def test_system_status_caches_live_probes_briefly():
     server.call("system_status")
 
     assert vocab.calls == 1
+
+
+def test_mcp_status_shares_a_slow_fulltext_probe_without_filling_workers(monkeypatch):
+    vocab = StubVocabService()
+    graph = StubGraphAdapter()
+    server = _server(graph=graph, vocab=vocab)
+    release = Event()
+    now = 0.0
+    monkeypatch.setattr(
+        "groundworkers.tools.system_tools.time", SimpleNamespace(monotonic=lambda: now)
+    )
+
+    @server.tool()
+    def fast() -> dict[str, bool]:
+        return {"ready": True}
+
+    app = _mcp_app(server, monkeypatch)
+
+    async def invoke():
+        nonlocal now
+        loop = asyncio.get_running_loop()
+        probe_started = asyncio.Event()
+        graph_checks: asyncio.Queue[None] = asyncio.Queue()
+
+        def probe_graph():
+            loop.call_soon_threadsafe(graph_checks.put_nowait, None)
+            return True, None
+
+        def probe_fulltext():
+            loop.call_soon_threadsafe(probe_started.set)
+            assert release.wait(timeout=10)
+            return StubVocabService.probe_fulltext(vocab)
+
+        monkeypatch.setattr(graph, "probe", probe_graph)
+        monkeypatch.setattr(vocab, "probe_fulltext", probe_fulltext)
+        status_calls = [
+            asyncio.create_task(app.call_tool("system_status", {})) for _ in range(5)
+        ]
+        try:
+            await asyncio.wait_for(probe_started.wait(), timeout=3)
+            for _ in status_calls:
+                await asyncio.wait_for(graph_checks.get(), timeout=3)
+            await wait_all_tasks_blocked()
+            _, result = await asyncio.wait_for(app.call_tool("fast", {}), timeout=3)
+            assert result == {"ready": True}
+        finally:
+            now += 60
+            release.set()
+            statuses = await asyncio.gather(*status_calls)
+        assert all(
+            status["components"]["omop_graph"]["fulltext_available"]
+            for _, status in statuses
+        )
+        assert vocab.calls == 1
+
+    asyncio.run(invoke())
 
 
 def test_system_status_omop_emb_backend_failure_reflected_in_component():
