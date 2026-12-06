@@ -129,31 +129,46 @@ class StubGraphAdapter:
         return {
             "source": source,
             "standard_concepts": [_concept(456, name="Standard concept")],
+            "value_concepts": [],
+            "other_links": [],
         }
 
-    def get_edges(self, concept_id: int) -> dict:
-        self.calls.append(("get_edges", (concept_id,)))
+    def get_edges(
+        self, concept_id: int, *, limit: int, relationship_ids=None, predicate_kinds=None
+    ) -> dict:
+        self.calls.append(("get_edges", {
+            "concept_id": concept_id,
+            "limit": limit,
+            "relationship_ids": relationship_ids,
+            "predicate_kinds": predicate_kinds,
+        }))
         if concept_id == 999:
             raise GroundworkersError("NOT_FOUND", f"Concept {concept_id} was not found")
         return {
+            "concept_id": concept_id,
             "outbound": [
                 {
                     "relationship_id": "Is a",
                     "predicate_kind": "HIERARCHY",
-                    "target_concept_id": 200,
-                    "target_concept_name": "Diabetes mellitus",
-                    "valid": True,
+                    "target_concept": _concept(200, name="Diabetes mellitus"),
+                    "relationship_valid": True,
                 }
             ],
             "inbound": [
                 {
                     "relationship_id": "Subsumes",
                     "predicate_kind": "HIERARCHY",
-                    "source_concept_id": 50,
-                    "source_concept_name": "T2DM subtype",
-                    "valid": True,
+                    "source_concept": _concept(50, name="T2DM subtype"),
+                    "relationship_valid": True,
                 }
             ],
+            "total": 2,
+            "returned": 2,
+            "truncated": False,
+            "direction_totals": {"outbound": 1, "inbound": 1},
+            "relationship_counts": {
+                "outbound": {"Is a": 1}, "inbound": {"Subsumes": 1}
+            },
         }
 
     def get_associations(
@@ -185,13 +200,8 @@ class StubGraphAdapter:
                 {
                     "relationship_id": "Has cytotox chemo Rx",
                     "predicate_subkind": "Therapeutic",
-                    "target_concept_id": 955632,
-                    "target_concept_name": "fluorouracil",
-                    "vocabulary_id": "RxNorm",
-                    "domain_id": "Drug",
-                    "concept_class_id": "Ingredient",
-                    "standard_concept": "S",
-                    "valid": True,
+                    "target_concept": _concept(955632, name="fluorouracil"),
+                    "relationship_valid": True,
                 }
             ]
         if direction in ("in", "both"):
@@ -227,13 +237,8 @@ class StubGraphAdapter:
                 {
                     "relationship_id": "Is a",
                     "predicate_subkind": "Taxonomic - up",
-                    "target_concept_id": 200,
-                    "target_concept_name": "Diabetes mellitus",
-                    "vocabulary_id": "SNOMED",
-                    "domain_id": "Condition",
-                    "concept_class_id": "Clinical Finding",
-                    "standard_concept": True,
-                    "valid": True,
+                    "target_concept": _concept(200, name="Diabetes mellitus"),
+                    "relationship_valid": True,
                 }
             ]
         if direction in ("in", "both"):
@@ -792,24 +797,24 @@ def test_concept_neighbors_rejects_non_positive_id():
     assert adapter.calls == []
 
 
-def test_concept_neighbors_clamps_max_depth_to_four():
+def test_concept_neighbors_passes_bounded_max_depth():
     adapter = StubGraphAdapter()
     server = build_server(adapter)
 
-    server.call("concept_neighbors", concept_id=100, max_depth=99)
+    server.call("concept_neighbors", concept_id=100, max_depth=4)
 
     call = adapter.calls[0]
     assert call[1]["max_depth"] == 4
 
 
-def test_concept_neighbors_clamps_max_nodes():
+def test_concept_neighbors_passes_bounded_max_nodes():
     adapter = StubGraphAdapter()
     server = build_server(adapter)
 
-    server.call("concept_neighbors", concept_id=100, max_nodes=10000)
+    server.call("concept_neighbors", concept_id=100, max_nodes=2)
 
     call = adapter.calls[0]
-    assert call[1]["max_nodes"] == 500
+    assert call[1]["max_nodes"] == 2
 
 
 def test_concept_neighbors_passes_predicate_kinds_to_adapter():
@@ -858,7 +863,8 @@ def test_concept_relationships_unknown_concept_returns_not_found():
 
     assert result["error"] is True
     assert result["code"] == "NOT_FOUND"
-    assert adapter.calls == [("get_edges", (999,))]
+    assert adapter.calls[0][0] == "get_edges"
+    assert adapter.calls[0][1]["concept_id"] == 999
 
 
 _VALID_PREDICATE_KINDS = {
@@ -877,12 +883,47 @@ def test_concept_relationships_known_concept_returns_edge_structure():
     result = server.call("concept_relationships", concept_id=123)
 
     assert result["concept_id"] == 123
+    assert result["direction_totals"] == {"outbound": 1, "inbound": 1}
+    assert result["relationship_counts"] == {
+        "outbound": {"Is a": 1},
+        "inbound": {"Subsumes": 1},
+    }
+    assert result["total"] == 2
+    assert result["returned"] == 2
+    assert result["truncated"] is False
     assert "inbound" in result
     assert "outbound" in result
     for edge in result["outbound"]:
         assert edge["predicate_kind"] in _VALID_PREDICATE_KINDS
     for edge in result["inbound"]:
         assert edge["predicate_kind"] in _VALID_PREDICATE_KINDS
+
+
+def test_concept_relationships_passes_filters_and_limit_to_service():
+    adapter = StubGraphAdapter()
+    response = {"concept_id": 123, "outbound": [], "inbound": [], "total": 0,
+                "returned": 0, "truncated": False,
+                "direction_totals": {"outbound": 0, "inbound": 0},
+                "relationship_counts": {"outbound": {}, "inbound": {}}}
+
+    def get_edges(_concept_id, *, limit, relationship_ids, predicate_kinds):
+        adapter.calls.append(("get_edges_args", {
+            "limit": limit, "relationship_ids": relationship_ids,
+            "predicate_kinds": predicate_kinds,
+        }))
+        return response
+
+    adapter.get_edges = get_edges
+    server = build_server(adapter)
+    result = server.call(
+        "concept_relationships", concept_id=123, limit=1,
+        relationship_ids=["Is a"], predicate_kinds=["HIERARCHY"],
+    )
+    assert result == response
+    assert adapter.calls[-1] == ("get_edges_args", {
+        "limit": 1, "relationship_ids": ["Is a"],
+        "predicate_kinds": ["HIERARCHY"],
+    })
 
 
 def test_concept_path_same_source_and_target_returns_empty_steps():
@@ -929,6 +970,8 @@ def test_concept_map_to_standard_returns_source_and_standard_concepts():
 
     assert "source" in result
     assert "standard_concepts" in result
+    assert "value_concepts" in result
+    assert "other_links" in result
     assert isinstance(result["standard_concepts"], list)
 
 
@@ -944,11 +987,12 @@ def test_concept_associations_returns_expected_shape():
     assert result["concept_id"] == 35806596
     assert result["predicate_kind"] == "Association"
     assert result["outbound"][0]["relationship_id"] == "Has cytotox chemo Rx"
-    assert result["outbound"][0]["standard_concept"] == "S"
+    assert result["outbound"][0]["target_concept"]["standard_concept"] is True
+    assert result["outbound"][0]["relationship_valid"] is True
     assert adapter.calls[0][0] == "get_associations"
 
 
-def test_concept_associations_passes_filters_and_clamps_limit():
+def test_concept_associations_passes_filters_and_bounded_limit():
     adapter = StubGraphAdapter()
     server = build_server(adapter)
 
@@ -958,7 +1002,7 @@ def test_concept_associations_passes_filters_and_clamps_limit():
         direction="both",
         predicate_subkinds=["Therapeutic"],
         active_only=False,
-        limit=10000,
+        limit=200,
     )
 
     call = adapter.calls[0][1]

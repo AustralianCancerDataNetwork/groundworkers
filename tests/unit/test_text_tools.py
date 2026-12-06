@@ -147,14 +147,14 @@ def test_text_normalize_query_error_surfaced():
     assert result["code"] == "QUERY_ERROR"
 
 
-def test_text_normalize_passes_domain_hint_and_model_name():
+def test_text_normalize_uses_configured_model_and_passes_domain_hint():
     svc = StubTextService(normalize_result=NormalizeResult(
         normalized="myocardial infarction", original="MI", confidence="high",
     ))
-    _server(svc).call("text_normalize", text="MI", domain_hint="Condition", model_name="gpt-4o")
+    _server(svc).call("text_normalize", text="MI", domain_hint="Condition")
     call = svc.normalize_calls[0]
     assert call["domain_hint"] == "Condition"
-    assert call["model_name"] == "gpt-4o"
+    assert call["model_name"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -184,7 +184,7 @@ def test_text_mapping_cleanup_invalid_input_from_service():
     assert result["code"] == "INVALID_INPUT"
 
 
-def test_text_mapping_cleanup_passes_context_domain_and_model_name():
+def test_text_mapping_cleanup_uses_configured_model_and_passes_context_domain():
     svc = StubTextService(mapping_cleanup_result=MappingCleanupResult(
         replacement="orientation difficulty with time relationships",
         original="Questionable = 0.5 Fully oriented except for slight difficulty with time relationships",
@@ -197,12 +197,11 @@ def test_text_mapping_cleanup_passes_context_domain_and_model_name():
         text="Questionable = 0.5 Fully oriented except for slight difficulty with time relationships",
         context={"parent_label": "2. Orientation"},
         domain_hint="Measurement",
-        model_name="gpt-4o",
     )
     call = svc.mapping_cleanup_calls[0]
     assert call["context"] == {"parent_label": "2. Orientation"}
     assert call["domain_hint"] == "Measurement"
-    assert call["model_name"] == "gpt-4o"
+    assert call["model_name"] is None
 
 
 # ---------------------------------------------------------------------------

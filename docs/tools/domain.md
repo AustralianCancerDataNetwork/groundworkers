@@ -1,6 +1,6 @@
 # Domain Tools
 
-`domain_classify` is the MCP surface for batch OMOP domain classification of structured field labels. It is registered only when `llm` is configured.
+`domain_classify` is the MCP surface for batch OMOP domain classification of structured field labels. It is registered only when a chat model is configured and answers the startup check, which has a 5-second limit.
 
 This tool is meant for structured sources such as data dictionaries, schema-like field inventories, and form definitions. It is not a concept grounding tool.
 
@@ -18,14 +18,11 @@ Uses a language model to guess the domain of each field from its label and at mo
     "haemoglobin": ["12.1", "13.4", "11.8"],
     "smoking status": ["current", "former", "never"],
     "biopsy performed": ["yes", "no"]
-  },
-  "model_name": null
+  }
 }
 ```
 
 `label_values` is required. It maps each field label to a list of example response-value strings. Use an empty list when no values are known.
-
-`model_name` is optional and accepts only the configured chat model or null.
 
 **Response:**
 
@@ -66,7 +63,7 @@ Prefer text tools when you need to normalize or decompose clinical phrases. Pref
 
 | Error code | Condition |
 |---|---|
-| `BACKEND_UNAVAIL` | Configured LLM API unreachable or authentication failure |
+| `BACKEND_UNAVAIL` | The chat model stopped answering after the startup check |
 | `QUERY_ERROR` | Model API error or response could not be parsed |
 
 ## Typical downstream use

@@ -30,6 +30,11 @@ from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.base.concept_payload import serialise_concept_view
 from groundworkers.base.domain_names import DomainNameResolver
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.relationships import (
+    MAPS_TO_IDS,
+    MAPS_TO_UNIT_IDS,
+    MAPS_TO_VALUE_IDS,
+)
 from groundworkers.base.sql import (
     NormalizationProfile,
     normalization_match_expression,
@@ -161,9 +166,9 @@ class VocabService:
     Raises ValueError for invalid arguments.
     """
 
-    IDENTITY_RELATIONSHIP_IDS: frozenset[str] = frozenset({"Maps to"})
-    VALUE_RELATIONSHIP_IDS: frozenset[str] = frozenset({"Maps to value"})
-    UNIT_RELATIONSHIP_IDS: frozenset[str] = frozenset({"Maps to unit"})
+    IDENTITY_RELATIONSHIP_IDS = MAPS_TO_IDS
+    VALUE_RELATIONSHIP_IDS = MAPS_TO_VALUE_IDS
+    UNIT_RELATIONSHIP_IDS = MAPS_TO_UNIT_IDS
 
     def __init__(self, cdm: CDMAdapter) -> None:
         self._cdm = cdm

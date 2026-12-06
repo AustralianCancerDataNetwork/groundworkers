@@ -14,7 +14,7 @@ from tests.support.stack_config import build_cdm_stack
 
 
 @pytest.mark.parametrize("split", [False, True])
-def test_classified_edges_read_primary_mapping_and_vocab_edges(
+def test_classified_edges_use_canonical_nested_concept_payload(
     tmp_path, split: bool
 ) -> None:
     stack = build_cdm_stack(sqlite_path=str(tmp_path / "primary.db"))
@@ -34,9 +34,9 @@ def test_classified_edges_read_primary_mapping_and_vocab_edges(
         connection.execute(
             RelationshipMapping.__table__.insert(),
             {
-                "relationship_id": "Is a",
-                "predicate_kind": "Hierarchy",
-                "predicate_subkind": "Taxonomic - up",
+                "relationship_id": "Has therapeutic ingredient",
+                "predicate_kind": "Association",
+                "predicate_subkind": "Therapeutic",
             },
         )
     with vocab.begin() as connection:
@@ -59,7 +59,7 @@ def test_classified_edges_read_primary_mapping_and_vocab_edges(
             {
                 "concept_id_1": 1,
                 "concept_id_2": 2,
-                "relationship_id": "Is a",
+                "relationship_id": "Has therapeutic ingredient",
                 "valid_start_date": date(2000, 1, 1),
                 "valid_end_date": date(2099, 12, 31),
             },
@@ -71,7 +71,7 @@ def test_classified_edges_read_primary_mapping_and_vocab_edges(
             rows = GraphService._query_classified_edges(
                 session,
                 1,
-                "Hierarchy",
+                "Association",
                 None,
                 False,
                 10,
@@ -79,15 +79,60 @@ def test_classified_edges_read_primary_mapping_and_vocab_edges(
             )
         assert rows == [
             {
-                "relationship_id": "Is a",
-                "predicate_subkind": "Taxonomic - up",
-                "target_concept_id": 2,
-                "target_concept_name": "Target",
-                "vocabulary_id": "SNOMED",
-                "domain_id": "Condition",
-                "concept_class_id": "Clinical Finding",
-                "standard_concept": "S",
-                "valid": True,
+                "relationship_id": "Has therapeutic ingredient",
+                "predicate_subkind": "Therapeutic",
+                "other_concept_id": 2,
+                "relationship_valid": True,
+            }
+        ]
+        class Adapter:
+            def get_concept(self, concept_id):
+                return {"concept_id": concept_id}
+
+            def concept_views(self, concept_ids):
+                return {
+                    2: {
+                        "concept_id": 2,
+                        "concept_name": "Target",
+                        "vocabulary_id": "SNOMED",
+                        "domain_id": "Condition",
+                        "concept_code": "2",
+                        "concept_class_id": "Clinical Finding",
+                        "standard_concept": True,
+                        "classification_concept": False,
+                        "is_active": True,
+                        "valid_start_date": "2000-01-01",
+                        "valid_end_date": "2099-12-31",
+                        "invalid_reason": None,
+                    }
+                }
+
+        class Cdm:
+            def session(self):
+                return session_factory()
+
+        result = GraphService(Adapter(), Cdm()).get_associations(
+            1, direction="out", active_only=False
+        )
+        assert result["outbound"] == [
+            {
+                "relationship_id": "Has therapeutic ingredient",
+                "predicate_subkind": "Therapeutic",
+                "target_concept": {
+                    "concept_id": 2,
+                    "concept_name": "Target",
+                    "vocabulary_id": "SNOMED",
+                    "domain_id": "Condition",
+                    "concept_code": "2",
+                    "concept_class_id": "Clinical Finding",
+                    "standard_concept": True,
+                    "classification_concept": False,
+                    "is_active": True,
+                    "valid_start_date": "2000-01-01",
+                    "valid_end_date": "2099-12-31",
+                    "invalid_reason": None,
+                },
+                "relationship_valid": True,
             }
         ]
     finally:

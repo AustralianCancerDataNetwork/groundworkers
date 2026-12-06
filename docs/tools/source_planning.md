@@ -20,7 +20,7 @@ The result may include detected source format, normalized and annotated tables, 
 
 ## `source_plan_assisted`
 
-Runs the same pipeline with an explicit LLM-assisted classification step. Use it after deterministic planning when the available structural and header evidence is not sufficient. The result records whether the LLM tier was used; it does not hide the fallback provenance.
+Runs the same pipeline with an explicit LLM-assisted classification step. Use it after deterministic planning when the available structural and header evidence is not sufficient. The result records whether the LLM tier was used; it does not hide the fallback provenance. The tool is hidden when a configured chat model does not answer the 5-second startup check.
 
 ```json
 {
@@ -31,7 +31,7 @@ Runs the same pipeline with an explicit LLM-assisted classification step. Use it
 }
 ```
 
-For extracted tables, this path returns `BACKEND_UNAVAIL` when no chat model is configured or `source_planning_llm_assisted_enabled` is false. A source with no extracted tables returns its plan without requiring model assistance. The deterministic `source_plan` path does not require an LLM.
+For extracted tables, this path returns `BACKEND_UNAVAIL` if no assistant is configured, assisted planning is disabled, or the chat model stops answering after startup. When a configured model fails the startup check, the tool is hidden. A source with no extracted tables returns its plan without requiring model assistance. The deterministic `source_plan` path does not require an LLM.
 
 ## Supporting MCP resources
 

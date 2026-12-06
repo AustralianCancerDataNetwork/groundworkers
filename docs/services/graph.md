@@ -42,7 +42,7 @@ Read the stored `concept_ancestor` table with bounded minimum separation and ser
 
 ### `get_edges(...)` and `get_neighbors(...)`
 
-Expose direct relationships or a bounded multi-hop neighborhood for one concept. `get_edges(...)` returns relationship summaries; `get_neighbors(...)` returns a bounded neighborhood packet with optional edges and termination metadata.
+Expose direct relationships or a bounded multi-hop neighborhood for one concept. `get_edges(...)` filters, sorts and counts each direction, applying its limit when provided; it returns `target_concept` or `source_concept` as a full serialized concept. Mapping relationships sort first, then hierarchy, then other relationships; ties sort by relationship ID and the related concept ID. `get_neighbors(...)` returns full serialized neighbor concepts and a bounded edge list with termination metadata.
 
 ### `find_path(...)` and `find_equivalency_path(...)`
 
@@ -50,7 +50,7 @@ Return shortest graph paths, either across all predicate kinds or restricted to 
 
 ### `map_to_standard(...)`
 
-Resolve a vocabulary code to standard OMOP concept targets.
+Resolve a vocabulary code into `standard_concepts` (`Maps to`), `value_concepts` (`Maps to value` and `Maps to unit`) and `other_links` (other identity relationships, not mappings).
 
 ## Relationship to transports
 

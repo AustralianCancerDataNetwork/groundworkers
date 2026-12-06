@@ -35,6 +35,21 @@ Returns the health of each configured backend, the names of loaded plugins, and 
 }
 ```
 
+When a configured chat model does not answer the startup check, the `llm` component reports the registration decision:
+
+```json
+{
+  "llm": {
+    "available": false,
+    "tools_available": false,
+    "hidden_tools": ["domain_classify", "source_plan_assisted", "text_decompose", "text_disambiguate", "text_mapping_cleanup", "text_normalize"],
+    "startup_check_detail": "LLM health check timed out after 5 seconds."
+  }
+}
+```
+
+`tools_available` says whether the LLM-backed tools are exposed. `hidden_tools` lists the hidden names, and `startup_check_detail` explains the startup check result. This health check runs once when the server starts.
+
 `overall` is one of:
 
 - `healthy` when all configured backends are available

@@ -21,7 +21,6 @@ def register_text_tools(
             str | None,
             Field(description="Optional context, used only to resolve ambiguity."),
         ] = None,
-        model_name: str | None = None,
     ) -> dict[str, Any]:
         """Language-model expansion of a short term: clear abbreviations, lay wording and obvious
         misspellings, keeping meaning and specificity. Use it when word-based search fails on
@@ -31,7 +30,6 @@ def register_text_tools(
             result = await text_service.async_normalize(
                 text,
                 domain_hint=domain_hint,
-                model_name=model_name,
             )
             return result.model_dump()
         except ValueError as exc:
@@ -49,7 +47,6 @@ def register_text_tools(
             ),
         ] = None,
         domain_hint: str | None = None,
-        model_name: str | None = None,
     ) -> dict[str, Any]:
         """Language-model rewrite of one data-dictionary label or value into the best single search
         phrase, removing form noise (scoring syntax, code prefixes, duplicated fragments) while
@@ -60,7 +57,6 @@ def register_text_tools(
                 text,
                 context=context,
                 domain_hint=domain_hint,
-                model_name=model_name,
             )
             return result.model_dump()
         except ValueError as exc:
@@ -80,7 +76,6 @@ def register_text_tools(
         max_terms: Annotated[
             int, Field(description="Requested maximum number of terms, 1-20.")
         ] = 10,
-        model_name: str | None = None,
     ) -> dict[str, Any]:
         """Language-model split of free text naming several concepts (criteria, note excerpts) into
         the distinct clinical terms it states, each normalised, to ground one by one with
@@ -91,7 +86,6 @@ def register_text_tools(
                 text,
                 domain_hint=domain_hint,
                 max_terms=max_terms,
-                model_name=model_name,
             )
             return result.model_dump()
         except ValueError as exc:
@@ -111,7 +105,6 @@ def register_text_tools(
         max_interpretations: Annotated[
             int, Field(description="Requested maximum number of meanings, 1-10.")
         ] = 5,
-        model_name: str | None = None,
     ) -> dict[str, Any]:
         """Language-model list of the plausible meanings of an ambiguous term or abbreviation, most
         likely first given the context (no frequency data is used), with is_ambiguous. Ground
@@ -122,7 +115,6 @@ def register_text_tools(
                 text,
                 domain_hint=domain_hint,
                 max_interpretations=max_interpretations,
-                model_name=model_name,
             )
             return result.model_dump()
         except ValueError as exc:

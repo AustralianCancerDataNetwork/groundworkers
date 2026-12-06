@@ -34,10 +34,10 @@ Returns the nearest embedding-space neighbours for one OMOP concept by looking u
 By default `standard_only` and `active_only` are both `true`, matching the partial HNSW index predicate. Set either to `false` to widen the result set.
 
 ```json
-{"concept_id": 4119419, "limit": 10, "model_name": "qwen3-embedding:0.6b"}
+{"concept_id": 4119419, "limit": 10}
 ```
 
-`model_name` is optional; if omitted the default model is used. `limit` is clamped to `[1, 50]`.
+`limit` accepts `[1, 50]`; values outside the range are rejected. The configured embedding model is used.
 
 **Response**:
 ```json
@@ -63,8 +63,7 @@ Encodes a text query on the fly and returns the nearest concepts by vector simil
   "domain": "Condition",
   "vocabulary": "SNOMED",
   "standard_only": true,
-  "active_only": true,
-  "model_name": null
+  "active_only": true
 }
 ```
 
@@ -96,7 +95,7 @@ Encodes and searches multiple query strings in one provider/index operation. The
 }
 ```
 
-All queries in a call share the same domain, vocabulary, model, and concept filters. Partition queries before calling when those constraints differ. The MCP wrapper accepts at most 256 queries; `batch_size` is the provider batch size and is bounded to 1–128.
+All queries in a call share the same domain, vocabulary, configured model, and concept filters. Partition queries before calling when those constraints differ. The MCP wrapper accepts at most 256 queries; `batch_size` is the provider batch size and is bounded to 1–128.
 
 With `standard_only=true`, each query uses the same post-filter as `embedding_search`. `result_counts[i]` gives `requested` and `returned` for `results[i]`. The batch returns a flat `warnings` list, even when empty. Each warning begins with the query's one-based position and text.
 
@@ -106,8 +105,7 @@ Encodes a text string into one query embedding vector.
 
 ```json
 {
-  "text": "lung adenocarcinoma",
-  "model_name": null
+  "text": "lung adenocarcinoma"
 }
 ```
 

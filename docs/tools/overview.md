@@ -30,9 +30,9 @@ The MCP surface is organized by the job a caller is trying to do. Core vocabular
 | Search | `concept_search_exact`, `concept_search_fulltext`, `concept_navigate_to_standard` | CDM vocabulary runtime |
 | Mapping | `concept_search_normalized`, `concept_candidate_bundle`, `concept_nearest_standard_ancestor`, `concept_shared_standard_ancestor`, `concept_mapping_context`, `concept_map_to_value`, `concept_resolve_mapping_expression`, `mapping_evaluate_candidates` | CDM runtime; some operations also require graph or embeddings |
 | Embedding | `embedding_index_status`, `embedding_neighbours`, `embedding_search`, `embedding_search_batch`, `embedding_encode` | `omop_emb` configured |
-| Text | `text_normalize`, `text_mapping_cleanup`, `text_decompose`, `text_disambiguate` | Chat model configured |
-| Domain | `domain_classify` | Chat model configured |
-| Source planning | `source_plan`, `source_plan_assisted` | Source-planning service; assisted path also needs chat |
+| Text | `text_normalize`, `text_mapping_cleanup`, `text_decompose`, `text_disambiguate` | Chat model configured and reachable at startup |
+| Domain | `domain_classify` | Chat model configured and reachable at startup |
+| Source planning | `source_plan`, `source_plan_assisted` | Source-planning service; chat model configured and reachable at startup for the assisted tool |
 | Knowledge | `knowledge_catalogue`, `knowledge_pack` | Bundled or configured packs available |
 | System | `system_status`, `system_vocabulary_catalogue` | Always registered |
 
@@ -75,7 +75,7 @@ the mapping section. Stdio, SSE and streamable HTTP use the same selection.
 sections. The section text and declared tool dependencies live in
 `src/groundworkers/server_instructions.py`.
 
-`system_status` and `system_vocabulary_catalogue` are always registered so a client can inspect the deployment before assuming optional capabilities exist. Other tool groups are omitted when their backing runtime is not configured. Use `groundworkers --describe` to inspect the exact active surface.
+`system_status` and `system_vocabulary_catalogue` are always registered so a client can inspect the deployment before assuming optional capabilities exist. Optional tool groups are omitted when their backing runtime is not configured, and LLM-backed tools are omitted when the configured chat model does not answer at startup. Use `groundworkers --describe` to inspect the exact active surface.
 
 MCP tools return a JSON-safe error object rather than raising across the transport boundary:
 

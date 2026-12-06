@@ -10,6 +10,7 @@ from pydantic import Field
 from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapter
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.params import ResultLimit
 from groundworkers.base.results import embedding_result_count
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.mapping import (
@@ -25,7 +26,6 @@ class _SearchOptions(TypedDict):
     domain: str | None
     vocabulary: str | None
     active_only: bool
-    model_name: str | None
 
 
 class _SingleSearchOptions(_SearchOptions):
@@ -122,8 +122,7 @@ def register_embedding_tools(
     @server.tool("embedding_neighbours", toolsets=(Toolset.EMBEDDING,))
     def embedding_neighbours(
         concept_id: int,
-        limit: int = 10,
-        model_name: str | None = None,
+        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 10,
         standard_only: bool = True,
         active_only: bool = True,
     ) -> dict[str, Any]:
@@ -138,18 +137,10 @@ def register_embedding_tools(
                 "code": "INVALID_INPUT",
                 "message": "concept_id must be a positive integer",
             }
-        safe_limit = max(1, min(limit, 50))
-        if model_name is not None and not model_name.strip():
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "model_name must be a non-empty string",
-            }
         try:
             return emb_adapter.get_neighbours(
                 concept_id=concept_id,
-                limit=safe_limit,
-                model_name=model_name,
+                limit=limit,
                 standard_only=standard_only,
                 active_only=active_only,
             )
@@ -159,7 +150,7 @@ def register_embedding_tools(
     @server.tool("embedding_search", toolsets=(Toolset.SEARCH, Toolset.EMBEDDING))
     async def embedding_search(
         query: Annotated[str, Field(description="Text to search for by meaning.")],
-        limit: Annotated[int, Field(description="Maximum results.")] = 10,
+        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 10,
         domain: Annotated[
             str | None, Field(description="OMOP domain_id filter.")
         ] = None,
@@ -172,10 +163,6 @@ def register_embedding_tools(
         active_only: Annotated[
             bool, Field(description="Exclude retired concepts.")
         ] = True,
-        model_name: Annotated[
-            str | None,
-            Field(description="Embedding model; omit to use the configured default."),
-        ] = None,
     ) -> dict[str, Any]:
         """Semantic search by meaning. Use it for abbreviations, paraphrases, misspellings or
         non-English terms that word-based search misses. Similar meaning is not equivalence:
@@ -187,14 +174,12 @@ def register_embedding_tools(
                 "code": "INVALID_INPUT",
                 "message": "query must be a non-empty string",
             }
-        safe_limit = max(1, min(limit, 50))
         options = _SingleSearchOptions(
             query=query,
-            limit=safe_limit,
+            limit=limit,
             domain=domain,
             vocabulary=vocabulary,
             active_only=active_only,
-            model_name=model_name,
         )
         try:
             if standard_only:
@@ -209,7 +194,7 @@ def register_embedding_tools(
             return exc.to_dict()
         result.update(
             embedding_result_count(
-                safe_limit, len(result["results"]), result.setdefault("warnings", [])
+                limit, len(result["results"]), result.setdefault("warnings", [])
             )
         )
         return result
@@ -217,12 +202,11 @@ def register_embedding_tools(
     @server.tool("embedding_search_batch", toolsets=(Toolset.SEARCH, Toolset.EMBEDDING))
     async def embedding_search_batch(
         queries: list[str],
-        limit: int = 10,
+        limit: Annotated[ResultLimit, Field(description="Maximum results per query.")] = 10,
         domain: str | None = None,
         vocabulary: str | None = None,
         standard_only: bool = False,
         active_only: bool = True,
-        model_name: str | None = None,
         batch_size: int = 32,
     ) -> dict[str, Any]:
         """Search the embedding index for multiple queries in one batch.
@@ -245,14 +229,12 @@ def register_embedding_tools(
             raise GroundworkersError(
                 "INVALID_INPUT", "batch_size must be between 1 and 128"
             )
-        safe_limit = max(1, min(limit, 50))
         options = _BatchSearchOptions(
             queries=queries,
-            limit=safe_limit,
+            limit=limit,
             domain=domain,
             vocabulary=vocabulary,
             active_only=active_only,
-            model_name=model_name,
             batch_size=batch_size,
         )
         try:
@@ -269,7 +251,7 @@ def register_embedding_tools(
         warnings = result.setdefault("warnings", [])
         result["result_counts"] = [
             embedding_result_count(
-                safe_limit, len(rows), warnings, label=f"query {index} ({query!r})"
+                limit, len(rows), warnings, label=f"query {index} ({query!r})"
             )
             for index, (query, rows) in enumerate(
                 zip(queries, result["results"], strict=True), start=1
@@ -280,12 +262,6 @@ def register_embedding_tools(
     @server.tool("embedding_encode", toolsets=(Toolset.OFFLINE,))
     async def embedding_encode(
         text: str,
-        model_name: Annotated[
-            str | None,
-            Field(
-                description="Omit to use the configured live model; no other model is accepted."
-            ),
-        ] = None,
     ) -> dict[str, Any]:
         """Return the raw embedding vector for a text, using the configured embedding model. For
         diagnostics only: embedding_search encodes internally. The vector is large."""
@@ -295,13 +271,7 @@ def register_embedding_tools(
                 "code": "INVALID_INPUT",
                 "message": "text must be a non-empty string",
             }
-        if model_name is not None and not model_name.strip():
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "model_name must be a non-empty string",
-            }
         try:
-            return await emb_adapter.async_encode(text=text, model_name=model_name)
+            return await emb_adapter.async_encode(text=text)
         except GroundworkersError as exc:
             return exc.to_dict()

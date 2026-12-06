@@ -59,7 +59,7 @@ Returns stored non-self ancestors up to minimum separation `max_depth` (default 
 **Response**:
 ```json
 {
-  "concept_id": 4119419,
+  "concept_id": 1,
   "ancestors": [
     {"concept_id": 441484, "concept_name": "Neoplasm", "vocabulary_id": "SNOMED", "domain_id": "Condition", "standard_concept": true, "depth": 1},
     {"concept_id": 4008453, "concept_name": "Disease", "vocabulary_id": "SNOMED", "domain_id": "Condition", "standard_concept": true, "depth": 2}
@@ -103,38 +103,75 @@ Returns descendants from the stored `concept_ancestor` table (default depth 3, r
 
 ## `concept_relationships`
 
-Returns all direct relationships (edges) for one concept, grouped by direction. Edges are not filtered by domain, so cross-domain attribute edges (a Procedure's `Has method` → Observation, `Has dir proc site` → Spec Anatomic Site) are included.
+Returns direct relationships (edges) for one concept, grouped by direction. The default limit is 50 rows per direction (`limit` accepts 1..500). `relationship_ids` and `predicate_kinds` filter rows before limiting. Rows sort mapping relationships first, then hierarchy, then other relationships; each group sorts by relationship and concept ID. Edges are not filtered by domain, so cross-domain attribute edges are included.
 
 ```json
-{"concept_id": 4119419}
+{
+  "concept_id": 1,
+  "limit": 50
+}
 ```
 
 **Response**:
 ```json
 {
-  "concept_id": 4119419,
+  "concept_id": 1,
   "outbound": [
     {
       "relationship_id": "Is a",
       "predicate_kind": "HIERARCHY",
-      "target_concept_id": 441484,
-      "target_concept_name": "Neoplasm",
-      "valid": true
+      "relationship_valid": true,
+      "target_concept": {
+        "concept_id": 2,
+        "concept_name": "Concept 2",
+        "vocabulary_id": "SNOMED",
+        "domain_id": "Condition",
+        "concept_code": "2",
+        "concept_class_id": "Clinical Finding",
+        "standard_concept": true,
+        "classification_concept": false,
+        "is_active": true,
+        "valid_start_date": "2000-01-01",
+        "valid_end_date": "2099-12-31",
+        "invalid_reason": null
+      }
     }
   ],
   "inbound": [
     {
       "relationship_id": "Subsumes",
       "predicate_kind": "HIERARCHY",
-      "source_concept_id": 4248978,
-      "source_concept_name": "Adenocarcinoma of lung",
-      "valid": true
+      "relationship_valid": true,
+      "source_concept": {
+        "concept_id": 3,
+        "concept_name": "Concept 3",
+        "vocabulary_id": "SNOMED",
+        "domain_id": "Condition",
+        "concept_code": "3",
+        "concept_class_id": "Clinical Finding",
+        "standard_concept": true,
+        "classification_concept": false,
+        "is_active": true,
+        "valid_start_date": "2000-01-01",
+        "valid_end_date": "2099-12-31",
+        "invalid_reason": null
+      }
     }
-  ]
+  ],
+  "total": 2,
+  "returned": 2,
+  "truncated": false,
+  "direction_totals": {"outbound": 1, "inbound": 1},
+  "relationship_counts": {
+    "outbound": {"Is a": 1},
+    "inbound": {"Subsumes": 1}
+  }
 }
 ```
 
-`predicate_kind` is one of `HIERARCHY`, `IDENTITY`, `ATTRIBUTE`, `COMPOSITION`, `ASSOCIATION`.
+`relationship_counts` counts matching rows after filters and before the limit. If `truncated` is true, use these counts to choose `relationship_ids` or `predicate_kinds` for a narrower call. A selected group that still exceeds `limit` cannot be paged within this tool.
+
+`predicate_kinds` inputs are case-insensitive; an unknown kind is rejected with the installed valid values.
 
 ---
 
@@ -246,10 +283,10 @@ Returns a bounded multi-hop neighborhood around one concept.
 
 All parameters except `concept_id` are optional.
 
-- `predicate_kinds` restricts traversal to specific relationship families.
+- `predicate_kinds` restricts traversal to relationship kinds; names are case-insensitive, and an unknown kind is rejected with the installed valid values.
 - Edges are followed across domains (unlike `concept_path`'s `within_domain=true` default), so procedure attributes are reachable.
-- `max_depth` is clamped to `1..4`.
-- `max_nodes` is clamped to `10..500`.
+- `max_depth` accepts `1..4`; `max_nodes` accepts `2..500`. Values outside those ranges are rejected.
+- `max_nodes` counts the starting concept. Each neighbor can include `invalid_reason` when present.
 
 **Response**:
 ```json
@@ -264,7 +301,13 @@ All parameters except `concept_id` are optional.
       "vocabulary_id": "SNOMED",
       "domain_id": "Condition",
       "concept_class_id": "Clinical Finding",
-      "standard_concept": true
+      "concept_code": "55342001",
+      "standard_concept": true,
+      "classification_concept": false,
+      "is_active": true,
+      "valid_start_date": "2002-01-31",
+      "valid_end_date": "2099-12-31",
+      "invalid_reason": null
     }
   ],
   "edges": [
@@ -298,7 +341,31 @@ Enumerates classified `ASSOCIATION` edges such as therapeutic links between a re
 }
 ```
 
-`direction` is `out`, `in`, or `both`. `limit` is clamped to `1..200`. The result includes the related concept and relationship classification for each edge.
+`direction` is `out`, `in`, or `both`. `limit` accepts `1..200`; out-of-range values are rejected. Each row nests its related concept under `target_concept` or `source_concept` using the full concept shape, plus `predicate_subkind` and `relationship_valid`.
+
+**Response row**:
+
+```json
+{
+  "relationship_id": "Has therapeutic ingredient",
+  "predicate_subkind": "Therapeutic",
+  "target_concept": {
+    "concept_id": 2,
+    "concept_name": "Target",
+    "vocabulary_id": "SNOMED",
+    "domain_id": "Condition",
+    "concept_code": "2",
+    "concept_class_id": "Clinical Finding",
+    "standard_concept": true,
+    "classification_concept": false,
+    "is_active": true,
+    "valid_start_date": "2000-01-01",
+    "valid_end_date": "2099-12-31",
+    "invalid_reason": null
+  },
+  "relationship_valid": true
+}
+```
 
 ## `concept_extended_inheritance`
 
@@ -314,13 +381,15 @@ Enumerates raw `HIERARCHY`-classified relationship edges, including single-hop t
 }
 ```
 
-Use the ancestor/descendant tools for the usual “what is this a kind of?” question. Use this tool when the edge-level classification graph itself matters, including cross-vocabulary or non-standard relationships. `direction` is `out`, `in`, or `both`; `limit` is clamped to `1..200`.
+Use the ancestor/descendant tools for the usual “what is this a kind of?” question. Use this tool when the edge-level classification graph itself matters, including cross-vocabulary or non-standard relationships. `direction` is `out`, `in`, or `both`; `limit` accepts `1..200`, and out-of-range values are rejected. Each row nests its related concept under `target_concept` or `source_concept` using the full concept shape, plus `predicate_subkind` and `relationship_valid`.
+
+Each row has the same nested full concept shape shown for `concept_associations`.
 
 ---
 
 ## `concept_map_to_standard`
 
-Resolves a vocabulary/code pair through all IDENTITY-type relationship edges. These include `Maps to value` and `Maps to unit`, so standard value or unit targets can appear alongside the `Maps to` target. For `Maps to` targets alone, use `concept_navigate_to_standard` with the source concept ID.
+Resolves a vocabulary/code pair into three lists: `standard_concepts` contains standard `Maps to` targets; `value_concepts` contains standard `Maps to value` and `Maps to unit` targets, each with its `relationship_id`; `other_links` contains other identity links, each with its `relationship_id` and target concept. Other links are not mappings. For concept IDs, use `concept_navigate_to_standard`; for the value part alone, use `concept_map_to_value`.
 
 ```json
 {"vocabulary_id": "ICD10CM", "concept_code": "C34.1"}
@@ -332,8 +401,15 @@ Resolves a vocabulary/code pair through all IDENTITY-type relationship edges. Th
   "source": {"concept_id": 45542442, "vocabulary_id": "ICD10CM", "standard_concept": false, ...},
   "standard_concepts": [
     {"concept_id": 4119419, "vocabulary_id": "SNOMED", "standard_concept": true, ...}
+  ],
+  "value_concepts": [
+    {"relationship_id": "Maps to value", "target_concept": {"concept_id": 123, "standard_concept": true, ...}},
+    {"relationship_id": "Maps to unit", "target_concept": {"concept_id": 456, "standard_concept": true, ...}}
+  ],
+  "other_links": [
+    {"relationship_id": "SNOMED - CPT4 eq", "target_concept": {"concept_id": 789, "standard_concept": true, ...}}
   ]
 }
 ```
 
-`standard_concepts` is an empty list if no standard mapping exists. When the source concept is already standard, it is returned as-is in `standard_concepts`.
+`standard_concepts` is empty if no `Maps to` target exists. When the source concept is already standard, it is returned as-is in `standard_concepts`; `value_concepts` and `other_links` are empty.

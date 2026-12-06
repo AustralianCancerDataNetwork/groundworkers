@@ -1,54 +1,7 @@
-import os
-
 import pytest
 
-from groundworkers.app import build_adapters
-from groundworkers.bootstrap import build_app_config
 from groundworkers.services.graph import GraphService
 from groundworkers.services.grounding import ConceptGroundingService
-
-
-def _integration_prerequisite_failure(message, error=None):
-    if os.getenv("GROUNDWORKERS_REQUIRE_INTEGRATION") == "1":
-        if error is not None:
-            raise error
-        raise AssertionError(message)
-    pytest.skip(message)
-
-
-def _load_graph_adapter():
-    try:
-        import omop_graph  # noqa: F401
-    except ImportError:
-        _integration_prerequisite_failure(
-            "omop_graph is not installed in this environment",
-            RuntimeError("required graph integration needs omop-graph installed"),
-        )
-
-    config_path = os.getenv("GROUNDWORKERS_CONFIG_PATH") or os.getenv(
-        "GROUNDWORKERS_CONFIG"
-    )
-    if config_path is None:
-        message = (
-            "an explicit integration config path is required; set "
-            "GROUNDWORKERS_CONFIG_PATH"
-        )
-        _integration_prerequisite_failure(message, RuntimeError(message))
-    try:
-        config = build_app_config(config_path=config_path)
-    except (FileNotFoundError, ValueError) as exc:
-        _integration_prerequisite_failure(
-            f"shared stack config is unavailable: {exc}", exc
-        )
-    adapter = build_adapters(config).omop_graph
-    if adapter is None:
-        _integration_prerequisite_failure("omop_graph adapter was not built")
-    if not adapter.is_available():
-        _integration_prerequisite_failure(
-            "omop_graph backend is not available in this environment"
-        )
-    adapter._integration_vocab_engine = config.cdm_vocab_engine
-    return adapter
 
 
 def _require_seeded_concepts(adapter, concept_ids):
@@ -58,15 +11,15 @@ def _require_seeded_concepts(adapter, concept_ids):
 
 
 @pytest.mark.required_integration
-def test_required_graph_fixture_concepts_are_seeded():
-    adapter = _load_graph_adapter()
+def test_required_graph_fixture_concepts_are_seeded(graph_adapter):
+    adapter = graph_adapter
 
     _require_seeded_concepts(adapter, (201826, 201827, 201828, 201837, 201838))
 
 
 @pytest.mark.required_integration
-def test_get_concept_by_known_id():
-    adapter = _load_graph_adapter()
+def test_get_concept_by_known_id(graph_adapter):
+    adapter = graph_adapter
 
     concept = adapter.get_concept(201826)
 
@@ -75,8 +28,8 @@ def test_get_concept_by_known_id():
 
 
 @pytest.mark.required_integration
-def test_get_concept_returns_correct_fields():
-    adapter = _load_graph_adapter()
+def test_get_concept_returns_correct_fields(graph_adapter):
+    adapter = graph_adapter
 
     concept = adapter.get_concept(201826)
 
@@ -98,8 +51,8 @@ def test_get_concept_returns_correct_fields():
 
 
 @pytest.mark.required_integration
-def test_ancestors_match_seeded_relationships_and_depths():
-    adapter = _load_graph_adapter()
+def test_ancestors_match_seeded_relationships_and_depths(graph_adapter):
+    adapter = graph_adapter
     graph = GraphService(adapter)
 
     ancestors = graph.get_ancestors(201826, max_depth=5)
@@ -108,8 +61,8 @@ def test_ancestors_match_seeded_relationships_and_depths():
 
 
 @pytest.mark.required_integration
-def test_descendants_match_seeded_relationships_and_depths():
-    adapter = _load_graph_adapter()
+def test_descendants_match_seeded_relationships_and_depths(graph_adapter):
+    adapter = graph_adapter
     graph = GraphService(adapter)
 
     descendants = graph.get_descendants(201827, max_depth=1)
@@ -120,8 +73,8 @@ def test_descendants_match_seeded_relationships_and_depths():
 
 
 @pytest.mark.required_integration
-def test_concept_by_code_snomed():
-    adapter = _load_graph_adapter()
+def test_concept_by_code_snomed(graph_adapter):
+    adapter = graph_adapter
 
     concepts = adapter.get_concept_by_code("SNOMED", "44054006")
 
@@ -130,8 +83,8 @@ def test_concept_by_code_snomed():
 
 
 @pytest.mark.required_integration
-def test_ground_exact_match():
-    adapter = _load_graph_adapter()
+def test_ground_exact_match(graph_adapter):
+    adapter = graph_adapter
     service = ConceptGroundingService(GraphService(adapter))
 
     result = service.ground(
@@ -149,8 +102,8 @@ def test_ground_exact_match():
 
 
 @pytest.mark.required_integration
-def test_ground_partial_match():
-    adapter = _load_graph_adapter()
+def test_ground_partial_match(graph_adapter):
+    adapter = graph_adapter
     service = ConceptGroundingService(GraphService(adapter))
 
     result = service.ground("type 2 diabet", limit=5, domain=None, vocabulary_id=None)
@@ -162,8 +115,8 @@ def test_ground_partial_match():
 
 
 @pytest.mark.required_integration
-def test_ground_returns_standard_concepts_only():
-    adapter = _load_graph_adapter()
+def test_ground_returns_standard_concepts_only(graph_adapter):
+    adapter = graph_adapter
     service = ConceptGroundingService(GraphService(adapter))
 
     result = service.ground("diabetes", limit=10, domain=None, vocabulary_id=None)
@@ -177,8 +130,8 @@ def test_ground_returns_standard_concepts_only():
 
 
 @pytest.mark.required_integration
-def test_ground_parentless_condition_term_standardizes_nonstandard_source():
-    adapter = _load_graph_adapter()
+def test_ground_parentless_condition_term_standardizes_nonstandard_source(graph_adapter):
+    adapter = graph_adapter
     service = ConceptGroundingService(GraphService(adapter))
     query = "Source diabetes mellitus"
 
@@ -200,9 +153,9 @@ def test_ground_parentless_condition_term_standardizes_nonstandard_source():
 
 
 @pytest.mark.required_integration
-def test_standard_flags_distinguish_s_from_c():
+def test_standard_flags_distinguish_s_from_c(graph_adapter):
     """The strict flag contract distinguishes raw OMOP ``S`` and ``C`` rows."""
-    adapter = _load_graph_adapter()
+    adapter = graph_adapter
 
     views = adapter.concept_views([201826, 201834])
     assert views[201826]["standard_concept"] is True
@@ -212,9 +165,9 @@ def test_standard_flags_distinguish_s_from_c():
 
 
 @pytest.mark.required_integration
-def test_classification_concept_is_not_standard():
+def test_classification_concept_is_not_standard(graph_adapter):
     """A classification concept is never exposed as a standard mapping target."""
-    adapter = _load_graph_adapter()
+    adapter = graph_adapter
 
     classification = adapter.get_concept(201834)
 
@@ -224,8 +177,8 @@ def test_classification_concept_is_not_standard():
 
 
 @pytest.mark.required_integration
-def test_grounding_flags_are_mutually_exclusive_across_a_query_set():
-    adapter = _load_graph_adapter()
+def test_grounding_flags_are_mutually_exclusive_across_a_query_set(graph_adapter):
+    adapter = graph_adapter
     service = ConceptGroundingService(GraphService(adapter))
 
     for query, domain, expected_id in (
@@ -243,13 +196,13 @@ def test_grounding_flags_are_mutually_exclusive_across_a_query_set():
 
 
 @pytest.mark.optional_integration
-def test_embedding_tier_produces_candidates_when_configured():
+def test_embedding_tier_produces_candidates_when_configured(graph_adapter):
     """Read-only (write=False) grounding must still be able to use the embedding tier.
 
     omop-graph only encodes queries on demand through a write-capable interface, so
     this fails if Groundworkers stops supplying the query vector itself.
     """
-    adapter = _load_graph_adapter()
+    adapter = graph_adapter
     if not adapter.embedding_resolver_active:
         pytest.skip("no complete embedding configuration in this environment")
     service = ConceptGroundingService(GraphService(adapter))
@@ -269,8 +222,8 @@ def test_embedding_tier_produces_candidates_when_configured():
 
 
 @pytest.mark.required_integration
-def test_standard_only_and_active_only_exclude_seeded_decoys():
-    adapter = _load_graph_adapter()
+def test_standard_only_and_active_only_exclude_seeded_decoys(graph_adapter):
+    adapter = graph_adapter
     service = ConceptGroundingService(GraphService(adapter))
 
     source_query = "Active nonstandard fixture source"
@@ -308,26 +261,26 @@ def test_standard_only_and_active_only_exclude_seeded_decoys():
 
 
 @pytest.mark.required_integration
-def test_get_edges_match_seeded_relationships():
-    adapter = _load_graph_adapter()
+def test_get_edges_match_seeded_relationships(graph_adapter):
+    adapter = graph_adapter
     graph = GraphService(adapter)
 
-    edges = graph.get_edges(201826)
+    edges = graph.get_edges(201826, limit=50)
 
     assert "outbound" in edges
     assert "inbound" in edges
-    assert [(e["relationship_id"], e["target_concept_id"]) for e in edges["outbound"]] == [
+    assert [(e["relationship_id"], e["target_concept"]["concept_id"]) for e in edges["outbound"]] == [
         ("Is a", 201827)
     ]
-    assert [(e["relationship_id"], e["source_concept_id"]) for e in edges["inbound"]] == [
+    assert [(e["relationship_id"], e["source_concept"]["concept_id"]) for e in edges["inbound"]] == [
         ("Maps to", 201832), ("Maps to", 201833), ("Maps to", 201837)
     ]
     assert edges["outbound"][0]["predicate_kind"] == "HIERARCHY"
 
 
 @pytest.mark.required_integration
-def test_find_path_between_concept_and_its_ancestor():
-    adapter = _load_graph_adapter()
+def test_find_path_between_concept_and_its_ancestor(graph_adapter):
+    adapter = graph_adapter
     graph = GraphService(adapter)
 
     result = graph.find_path(201826, 201827, max_depth=5)
@@ -342,8 +295,8 @@ def test_find_path_between_concept_and_its_ancestor():
 
 
 @pytest.mark.required_integration
-def test_map_icd_code_to_standard_snomed():
-    adapter = _load_graph_adapter()
+def test_map_icd_code_to_standard_snomed(graph_adapter):
+    adapter = graph_adapter
     graph = GraphService(adapter)
 
     result = graph.map_to_standard("ICD10CM", "E11.9")

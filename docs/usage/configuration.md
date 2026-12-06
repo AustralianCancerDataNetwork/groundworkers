@@ -178,7 +178,7 @@ These sections point to the shared resources; they do not duplicate connection d
 
 `cdm_db` defaults to the name `cdm_db`, which must resolve to a CDM database entry. The other references are optional.
 
-`embedding_model_name` selects the model for concept embeddings and live query encoding; `llm_model_name` selects the chat model. They can use different providers, and either can be left unset. They can share a model entry if it supports both capabilities. Chat tools are registered when `llm_model_name` resolves; use the console checks to verify that the provider and model actually work.
+`embedding_model_name` selects the model for concept embeddings and live query encoding; `llm_model_name` selects the chat model. They can use different providers, and either can be left unset. They can share a model entry if it supports both capabilities. Chat tools are registered when the configured model answers the startup check within 5 seconds; use the console checks to verify provider and model readiness.
 
 ### A separate vocabulary connection
 
@@ -342,7 +342,7 @@ To find and read the packs available to a job, see [Work with knowledge packs](.
 
 ## What becomes available at runtime
 
-Configuration determines which tools are registered. Registration does not establish that a database, model endpoint, or store is ready: check connections, model compatibility, and coverage separately in the console.
+Configuration determines which tools are eligible for registration. At startup, Groundworkers checks whether the configured chat model answers within 5 seconds; LLM-backed tools are hidden when it does not. The check is not repeated during the session. Registration does not establish that a database, model endpoint, or store will remain ready: check connections, model compatibility, and coverage separately in the console.
 
 ### With `cdm_db` alone
 

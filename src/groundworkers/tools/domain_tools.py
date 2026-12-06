@@ -21,7 +21,6 @@ def register_domain_tools(
                 description="Map of field label to example values; the first 10 per label are used."
             ),
         ],
-        model_name: str | None = None,
     ) -> dict[str, Any]:
         """Model-based guess of where data-dictionary fields belong: Measurement, Condition,
         Observation, Procedure, Drug, Device, or the non-OMOP labels Metadata (administrative
@@ -31,7 +30,6 @@ def register_domain_tools(
         try:
             result = await domain_service.async_classify_attributes(
                 label_values,
-                model_name=model_name,
             )
             return {"classifications": result}
         except ValueError as exc:

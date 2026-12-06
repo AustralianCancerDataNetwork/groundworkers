@@ -36,7 +36,7 @@ class StubEmbAdapter:
         self,
         concept_id: int,
         limit: int,
-        model_name: str | None,
+        model_name: str | None = None,
         standard_only: bool = False,
         active_only: bool = True,
     ) -> dict:
@@ -66,7 +66,7 @@ class StubEmbAdapter:
         vocabulary: str | None,
         standard_only: bool,
         active_only: bool,
-        model_name: str | None,
+        model_name: str | None = None,
     ) -> dict:
         self.calls.append(
             (
@@ -96,7 +96,7 @@ class StubEmbAdapter:
             ],
         }
 
-    def encode(self, text: str, model_name: str | None) -> dict:
+    def encode(self, text: str, model_name: str | None = None) -> dict:
         self.calls.append(("encode", {"text": text, "model_name": model_name}))
         return {
             "text": text,
@@ -112,11 +112,11 @@ class StubEmbAdapter:
         self.calls.append(("search_batch", kwargs))
         return {
             "query_texts": kwargs["queries"],
-            "model_name": kwargs["model_name"] or "demo-model",
+            "model_name": kwargs.get("model_name") or "demo-model",
             "results": [[] for _ in kwargs["queries"]],
         }
 
-    async def async_encode(self, text: str, model_name: str | None) -> dict:
+    async def async_encode(self, text: str, model_name: str | None = None) -> dict:
         return self.encode(text=text, model_name=model_name)
 
 
@@ -126,11 +126,11 @@ def build_server(adapter, vocab=None) -> GroundworkersMCPServer:
     return server
 
 
-def test_embedding_neighbours_calls_adapter_with_clamped_limit():
+def test_embedding_neighbours_passes_bounded_limit_to_adapter():
     adapter = StubEmbAdapter()
     server = build_server(adapter)
 
-    result = server.call("embedding_neighbours", concept_id=123, limit=500, model_name=None)
+    result = server.call("embedding_neighbours", concept_id=123, limit=50)
 
     assert result["query_concept_id"] == 123
     assert adapter.calls == [
@@ -157,7 +157,6 @@ def test_embedding_neighbours_forwards_concept_filters():
         "embedding_neighbours",
         concept_id=123,
         limit=5,
-        model_name=None,
         standard_only=True,
         active_only=True,
     )
@@ -172,7 +171,7 @@ def test_embedding_neighbours_returns_error_dict_for_cava_error():
             self,
             concept_id: int,
             limit: int,
-            model_name: str | None,
+            model_name: str | None = None,
             standard_only: bool = False,
             active_only: bool = True,
         ) -> dict:
@@ -180,7 +179,7 @@ def test_embedding_neighbours_returns_error_dict_for_cava_error():
 
     server = build_server(NotFoundAdapter())
 
-    result = server.call("embedding_neighbours", concept_id=999, limit=5, model_name=None)
+    result = server.call("embedding_neighbours", concept_id=999, limit=5)
 
     assert result == {"error": True, "code": "NOT_FOUND", "message": "missing concept"}
 
@@ -200,7 +199,7 @@ def test_embedding_neighbours_rejects_invalid_concept_id():
     adapter = StubEmbAdapter()
     server = build_server(adapter)
 
-    result = server.call("embedding_neighbours", concept_id=0, limit=10, model_name=None)
+    result = server.call("embedding_neighbours", concept_id=0, limit=10)
 
     assert result == {
         "error": True,
@@ -210,19 +209,18 @@ def test_embedding_neighbours_rejects_invalid_concept_id():
     assert adapter.calls == []
 
 
-def test_embedding_search_calls_adapter_with_clamped_limit_and_filters():
+def test_embedding_search_passes_bounded_limit_and_filters():
     adapter = StubEmbAdapter()
     server = build_server(adapter)
 
     result = server.call(
         "embedding_search",
         query="hypertension",
-        limit=500,
+        limit=50,
         domain="Condition",
         vocabulary="SNOMED",
         standard_only=False,
         active_only=False,
-        model_name="demo-model",
     )
 
     assert result == {
@@ -251,7 +249,7 @@ def test_embedding_search_calls_adapter_with_clamped_limit_and_filters():
                 "vocabulary": "SNOMED",
                 "standard_only": False,
                 "active_only": False,
-                "model_name": "demo-model",
+                "model_name": None,
             },
         )
     ]
@@ -271,14 +269,14 @@ def test_embedding_search_rejects_empty_query():
     assert adapter.calls == []
 
 
-def test_embedding_search_batch_passes_shared_filters_and_batch_size():
+def test_embedding_search_batch_passes_bounded_limit_and_filters():
     adapter = StubEmbAdapter()
     server = build_server(adapter)
 
     result = server.call(
         "embedding_search_batch",
         queries=["hypertension", "diabetes"],
-        limit=500,
+        limit=50,
         domain="Condition",
         standard_only=False,
         batch_size=16,
@@ -304,7 +302,6 @@ def test_embedding_search_batch_passes_shared_filters_and_batch_size():
                 "vocabulary": None,
                 "standard_only": False,
                 "active_only": True,
-                "model_name": None,
                 "batch_size": 16,
             },
         )
@@ -497,7 +494,7 @@ def test_embedding_search_returns_error_dict_for_cava_error():
             vocabulary: str | None,
             standard_only: bool,
             active_only: bool,
-            model_name: str | None,
+            model_name: str | None = None,
         ) -> dict:
             raise GroundworkersError("BACKEND_UNAVAIL", "no client configured")
 
@@ -512,7 +509,7 @@ def test_embedding_encode_returns_adapter_result():
     adapter = StubEmbAdapter()
     server = build_server(adapter)
 
-    result = server.call("embedding_encode", text="diabetes mellitus", model_name=None)
+    result = server.call("embedding_encode", text="diabetes mellitus")
 
     assert result["dimensions"] == 3
     assert adapter.calls == [("encode", {"text": "diabetes mellitus", "model_name": None})]
@@ -522,7 +519,7 @@ def test_embedding_encode_rejects_empty_text():
     adapter = StubEmbAdapter()
     server = build_server(adapter)
 
-    result = server.call("embedding_encode", text="   ", model_name=None)
+    result = server.call("embedding_encode", text="   ")
 
     assert result == {
         "error": True,

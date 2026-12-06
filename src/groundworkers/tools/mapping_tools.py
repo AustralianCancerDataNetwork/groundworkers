@@ -15,6 +15,12 @@ from groundworkers.base.ancestry import (
     validate_ancestor_depth,
 )
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.params import (
+    DescendantLimit,
+    EmbeddingNeighborLimit,
+    NeighborLimit,
+    ResultLimit,
+)
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.services import MappingService
@@ -50,7 +56,7 @@ def register_mapping_tools(
         remove_stop_phrases: Annotated[
             bool, Field(description="Strip common stop phrases before matching.")
         ] = True,
-        limit: Annotated[int, Field(description="Maximum results.")] = 20,
+        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 20,
         allow_unindexed_scan: Annotated[
             bool,
             Field(
@@ -63,7 +69,6 @@ def register_mapping_tools(
         a strict near-exact check."""
         # Without a normalized index, use a domain, vocabulary or parent scope for a
         # time-limited scan; an unscoped scan requires explicit opt-in.
-        safe_limit = max(1, min(limit, 50))
         try:
             return mapping_service.concept_search_normalized(
                 query,
@@ -74,7 +79,7 @@ def register_mapping_tools(
                 include_synonyms=include_synonyms,
                 normalization_profile=normalization_profile,
                 remove_stop_phrases=remove_stop_phrases,
-                limit=safe_limit,
+                limit=limit,
                 allow_unindexed_scan=allow_unindexed_scan,
             )
         except ValueError as exc:
@@ -138,15 +143,11 @@ def register_mapping_tools(
             ),
         ] = None,
         per_channel_limit: Annotated[
-            int, Field(description="Maximum results per channel.")
+            ResultLimit, Field(description="Maximum results per channel.")
         ] = 10,
         overall_limit: Annotated[
-            int, Field(description="Maximum candidates in the merged list.")
+            int, Field(ge=1, le=100, description="Maximum candidates in the merged list.")
         ] = 30,
-        model_name: Annotated[
-            str | None,
-            Field(description="Embedding model; omit to use the configured default."),
-        ] = None,
     ) -> dict[str, Any]:
         """Default first search for a source term. Runs exact, normalized, full-text and embedding
         search together and returns one deduplicated candidate list; retrieved_by shows which
@@ -173,7 +174,6 @@ def register_mapping_tools(
                 parent_ids=parent_ids,
                 per_channel_limit=per_channel_limit,
                 overall_limit=overall_limit,
-                model_name=model_name,
             )
             return {
                 **result,
@@ -277,7 +277,7 @@ def register_mapping_tools(
             AncestorDepth, Field(description="Maximum stored separation, 0-20.")
         ] = 5,
         candidate_limit: Annotated[
-            int, Field(description="Maximum grounded seeds retrieved in query mode.")
+            int, Field(ge=1, le=20, description="Maximum grounded seeds retrieved in query mode.")
         ] = 10,
     ) -> dict[str, Any]:
         """When no standard concept matches the source at its precision, find the closest broader
@@ -286,7 +286,6 @@ def register_mapping_tools(
         # Stored separation includes zero-distance ancestry. Query mode uses the
         # first ranked seed; Maps-to fallback is reported separately from ancestry.
         safe_depth = validate_ancestor_depth(max_depth)
-        safe_limit = max(1, min(candidate_limit, 20))
         try:
             return await mapping_service.async_concept_nearest_standard_ancestor(
                 query=query,
@@ -295,7 +294,7 @@ def register_mapping_tools(
                 vocabulary_id=vocabulary_id,
                 parent_ids=parent_ids,
                 max_depth=safe_depth,
-                candidate_limit=safe_limit,
+                candidate_limit=candidate_limit,
             )
         except ValueError as exc:
             return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
@@ -330,18 +329,14 @@ def register_mapping_tools(
             AncestorDepth, Field(description="Maximum ancestor separation.")
         ] = 5,
         descendant_limit: Annotated[
-            int, Field(ge=1, le=10, description="Maximum descendants.")
+            DescendantLimit, Field(description="Maximum descendants.")
         ] = 10,
         neighbor_limit: Annotated[
-            int, Field(ge=1, le=100, description="Maximum neighbours.")
+            NeighborLimit, Field(description="Maximum neighbours.")
         ] = 15,
         embedding_neighbor_limit: Annotated[
-            int, Field(ge=1, le=20, description="Maximum embedding neighbours.")
+            EmbeddingNeighborLimit, Field(description="Maximum embedding neighbours.")
         ] = 10,
-        model_name: Annotated[
-            str | None,
-            Field(description="Embedding model; omit to use the configured default."),
-        ] = None,
     ) -> dict[str, Any]:
         """One-call review of a candidate before committing to it: standard mapping, ancestors,
         relationship summary and graph neighbours. Set include_descendants=true to also list
@@ -357,10 +352,9 @@ def register_mapping_tools(
                 include_embedding_neighbors=include_embedding_neighbors,
                 ancestor_limit=ancestor_limit,
                 ancestor_max_depth=ancestor_max_depth,
-                descendant_limit=max(1, min(descendant_limit, 10)),
-                neighbor_limit=max(1, min(neighbor_limit, 100)),
-                embedding_neighbor_limit=max(1, min(embedding_neighbor_limit, 20)),
-                model_name=model_name,
+                descendant_limit=descendant_limit,
+                neighbor_limit=neighbor_limit,
+                embedding_neighbor_limit=embedding_neighbor_limit,
             )
         except ValueError as exc:
             return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}

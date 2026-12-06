@@ -63,7 +63,7 @@ Add an MCP tool when the capability should participate in tool discovery or be a
 
 Tool expectations:
 
-1. validate and clamp inputs
+1. validate inputs; reject out-of-range values, with bounds defined in the schema
 2. call a service
 3. call an adapter directly only when the capability is intentionally adapter-shaped and there is no service abstraction
 4. translate exceptions into MCP-safe error dicts

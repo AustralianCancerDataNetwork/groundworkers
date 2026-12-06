@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.conftest import _missing_required_tests, _required_test_failures
-from tests.integration import test_omop_graph_adapter as graph_integration
+from tests.integration import conftest as graph_integration
 
 
 @pytest.fixture(autouse=True)

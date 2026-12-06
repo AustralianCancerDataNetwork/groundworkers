@@ -214,8 +214,8 @@ def collect_surface(
 def reference_server() -> Iterator[Any]:
     """The fixed reference stack: CDM + embedding store + chat model, no plugins.
 
-    Backends are lazy, so nothing is contacted. Registration currently follows
-    configuration rather than health, so every configured tool is listed.
+    The health decision is pinned to available so the reference stays stable
+    when the local LLM provider is unavailable.
     """
     from groundworkers.bootstrap import build_app_config_from_stack
     from groundworkers.server import create_server
@@ -226,7 +226,10 @@ def reference_server() -> Iterator[Any]:
         stack.connections["embedding_main"].database_name = str(Path(tmp) / "emb.db")
         add_chat_model(stack)
         config = build_app_config_from_stack(stack)
-        with patch("groundworkers.plugins.entry_points", return_value=()):
+        with patch("groundworkers.plugins.entry_points", return_value=()), patch(
+            "groundworkers.adapters.llm.LLMAdapter.status",
+            return_value={"available": True, "detail": None},
+        ):
             yield create_server(config)
 
 

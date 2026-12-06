@@ -37,7 +37,7 @@ concept itself:
   `valid_end_date = 2099-12-31`).
 
 A valid relationship row does not guarantee a valid target concept. In
-particular, `valid = true` describes the relationship row; it does not mean
+particular, `relationship_valid = true` describes the relationship row; it does not mean
 the target concept is active or standard. If a `Maps to` target is retired or
 updated, follow the replacement only when an active, standard successor is
 available. Otherwise preserve the source and flag the mapping for review.
