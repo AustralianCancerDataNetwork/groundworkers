@@ -46,6 +46,25 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def parse_predicate_kinds(
+    names: list[str] | None,
+) -> frozenset[PredicateKind] | None:
+    """Parse relationship kinds case-insensitively, rejecting unknown names."""
+    if names is None:
+        return None
+    by_name = {kind.name.upper(): kind for kind in PredicateKind}
+    parsed: set[PredicateKind] = set()
+    for name in names:
+        kind = by_name.get(name.upper())
+        if kind is None:
+            raise GroundworkersError(
+                "INVALID_INPUT",
+                f"Unknown predicate_kind {name!r}. Valid values: {sorted(by_name)}",
+            )
+        parsed.add(kind)
+    return frozenset(parsed)
+
+
 class EmbeddingTierUnavailable(GroundworkersError):
     """The embedding tier could not run; lexical tiers remain usable.
 
@@ -446,11 +465,6 @@ class OmopGraphAdapter:
     # Neighbourhood primitive
     # ------------------------------------------------------------------
 
-    # Valid predicate kind names accepted by traverse_neighborhood (case-insensitive).
-    _PREDICATE_KIND_NAMES: ClassVar[dict[str, PredicateKind]] = {
-        pk.name.upper(): pk for pk in PredicateKind
-    }
-
     def traverse_neighborhood(
         self,
         concept_id: int,
@@ -466,24 +480,13 @@ class OmopGraphAdapter:
         and ``neighbor_ids`` excludes the seed. Raises INVALID_INPUT for an unknown
         predicate-kind name.
         """
-        pk_set: set[PredicateKind] | None = None
-        if predicate_kind_names is not None:
-            pk_set = set()
-            for pk_name in predicate_kind_names:
-                key = pk_name.upper()
-                if key not in self._PREDICATE_KIND_NAMES:
-                    valid = sorted(self._PREDICATE_KIND_NAMES)
-                    raise GroundworkersError(
-                        "INVALID_INPUT",
-                        f"Unknown predicate_kind {pk_name!r}. Valid values: {valid}",
-                    )
-                pk_set.add(self._PREDICATE_KIND_NAMES[key])
+        pk_set = parse_predicate_kinds(predicate_kind_names)
 
         try:
             subgraph, graph_trace = traverse(
                 kg=self._get_kg(),
                 seeds=(concept_id,),
-                predicate_kinds=pk_set,
+                predicate_kinds=set(pk_set) if pk_set is not None else None,
                 max_depth=max_depth,
                 on=None,
                 max_nodes=max_nodes,

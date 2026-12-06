@@ -2,6 +2,7 @@ import asyncio
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from pydantic import ValidationError
 
 from groundworkers.adapters.omop_emb import CandidateSearchLimits
 from groundworkers.base.errors import GroundworkersError
@@ -298,15 +299,16 @@ class StubGraphAdapter:
             ]
         return []
 
-    def get_edges(self, concept_id: int):
+    def get_edges(
+        self, concept_id: int, *, limit: int, relationship_ids=None, predicate_kinds=None
+    ):
         return {
             "outbound": [
                 {
                     "relationship_id": "Is a",
                     "predicate_kind": "HIERARCHY",
-                    "target_concept_id": 301,
-                    "target_concept_name": "Diabetes mellitus",
-                    "valid": True,
+                    "target_concept": {"concept_id": 301},
+                    "relationship_valid": True,
                 }
             ],
             "inbound": [],
@@ -958,6 +960,54 @@ def test_concept_mapping_context_assembles_requested_context():
     assert result["standard_mapping"]["standard_concepts"][0]["concept_id"] == 201
     assert result["ancestors"][0]["concept_id"] == 301
     assert result["embedding_neighbors"][0]["concept_id"] == 888
+
+
+def test_concept_mapping_context_keeps_internal_neighbor_fetch_floor():
+    graph = Mock()
+    graph.get_concept.return_value = {"concept_id": 102, "vocabulary_id": "SNOMED", "concept_code": "x"}
+    graph.get_neighbors.return_value = {
+        "neighbors": [{"concept_id": i} for i in range(10)]
+    }
+    service = build_service(graph)
+
+    result = service.concept_mapping_context(
+        102,
+        include_standard_mapping=False,
+        include_ancestors=False,
+        include_relationship_summary=False,
+        neighbor_limit=1,
+    )
+
+    assert graph.get_neighbors.call_args.kwargs["max_nodes"] == 10
+    assert result["neighbors"] == [{"concept_id": 0}]
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("descendant_limit", 0),
+        ("descendant_limit", 11),
+        ("neighbor_limit", 0),
+        ("neighbor_limit", 101),
+        ("embedding_neighbor_limit", 0),
+        ("embedding_neighbor_limit", 21),
+    ],
+)
+def test_concept_mapping_context_rejects_out_of_range_limits(name, value):
+    service = build_service()
+
+    with pytest.raises(ValueError) as raised:
+        service.concept_mapping_context(
+            102,
+            include_standard_mapping=False,
+            include_ancestors=False,
+            include_relationship_summary=False,
+            include_neighbors=False,
+            include_embedding_neighbors=False,
+            **{name: value},
+        )
+    assert name in str(raised.value)
+    assert isinstance(raised.value.__cause__, ValidationError)
 
 
 def test_concept_map_to_value_returns_related_concepts():

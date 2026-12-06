@@ -4,13 +4,14 @@ import asyncio
 import inspect
 import json
 import logging
-from collections.abc import Awaitable, Callable, Collection, Iterator
+from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import copy_context
 from dataclasses import dataclass
 from difflib import get_close_matches
 from functools import wraps
 from threading import Lock, Thread
+from types import MappingProxyType
 from typing import Annotated, Any, Literal, get_origin, get_type_hints
 from weakref import finalize
 
@@ -142,6 +143,7 @@ class GroundworkersMCPServer:
         self._tools: dict[str, Callable[..., Any]] = {}
         self._tool_annotations: dict[str, ToolAnnotations | None] = {}
         self._tool_metadata: dict[str, ToolMeta] = {}
+        self._disabled_toolsets: dict[str, str] = {}
         self._registration_toolsets: frozenset[str] = frozenset()
         self._prompts: dict[str, _RegisteredPrompt] = {}
         self._resources: dict[str, tuple[Callable[..., Any], str | None]] = {}
@@ -279,7 +281,24 @@ class GroundworkersMCPServer:
         return select_tools(
             {name: self._tool_metadata[name].toolsets for name in self._tools},
             include=None,
-            exclude=(),
+            exclude=self._disabled_toolsets.keys(),
+        )
+
+    @property
+    def disabled_toolsets(self) -> Mapping[str, str]:
+        """Read-only reasons for toolsets hidden from the advertised surface."""
+        return MappingProxyType(self._disabled_toolsets)
+
+    def disable_toolsets(self, toolsets: Collection[str], reason: str) -> None:
+        """Hide all tools in selected toolsets from the advertised MCP surface."""
+        self._disabled_toolsets.update({toolset: reason for toolset in toolsets})
+
+    def toolset_members(self, toolset: str) -> list[str]:
+        """Return every registered tool name assigned to a toolset, including hidden tools."""
+        return sorted(
+            name
+            for name, metadata in self._tool_metadata.items()
+            if toolset in metadata.toolsets
         )
 
     def list_prompts(self) -> list[str]:

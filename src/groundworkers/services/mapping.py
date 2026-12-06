@@ -8,10 +8,13 @@ from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapte
 from groundworkers.base.ancestry import (
     SharedAncestorRequest,
     validate_ancestor_depth,
-    validate_ancestor_limit,
 )
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.params import (
+    validate_mapping_context_limits,
+)
+from groundworkers.base.relationships import MAPS_TO_IDS
 from groundworkers.base.results import embedding_result_count
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.services.ancestry import (
@@ -61,7 +64,7 @@ def postfilter_standard_candidates(
         mapping.source_concept_id: [
             target.concept
             for target in mapping.targets
-            if target.relationship_id == "Maps to"
+            if target.relationship_id in MAPS_TO_IDS
             and (not active_only or target.concept.get("is_active") is not False)
         ]
         for mapping in mappings
@@ -474,7 +477,7 @@ class MappingService:
         if include_relationship_summary and self._graph is not None:
             for row in candidate_union[: min(5, len(candidate_union))]:
                 try:
-                    edges = self._graph.get_edges(row["concept_id"])
+                    edges = self._graph.get_edges(row["concept_id"], limit=None)
                     row["relationship_summary"] = self._summarise_edges(edges)
                 except Exception:
                     row["relationship_summary"] = {}
@@ -876,6 +879,19 @@ class MappingService:
         embedding_neighbor_limit: int = 10,
         model_name: str | None = None,
     ) -> dict[str, Any]:
+        (
+            ancestor_limit,
+            ancestor_max_depth,
+            descendant_limit,
+            neighbor_limit,
+            embedding_neighbor_limit,
+        ) = validate_mapping_context_limits(
+            ancestor_limit,
+            ancestor_max_depth,
+            descendant_limit,
+            neighbor_limit,
+            embedding_neighbor_limit,
+        )
         if self._graph is None:
             raise GroundworkersError(
                 "BACKEND_UNAVAIL", "omop_graph backend is not configured"
@@ -893,8 +909,6 @@ class MappingService:
                 concept["concept_code"],
             )
         if include_ancestors:
-            ancestor_limit = validate_ancestor_limit(ancestor_limit)
-            ancestor_max_depth = validate_ancestor_depth(ancestor_max_depth)
             ancestors = self._graph.get_ancestors(concept_id, ancestor_max_depth)
             result["ancestors"] = ancestors[:ancestor_limit]
             result["ancestor_scope"] = {
@@ -906,7 +920,6 @@ class MappingService:
                 "include_self": False,
             }
         if include_descendants:
-            descendant_limit = max(1, min(descendant_limit, 10))
             descendant_page = self._graph.get_descendants(
                 concept_id, 3, limit=descendant_limit
             )
@@ -919,14 +932,14 @@ class MappingService:
             }
         if include_relationship_summary:
             result["relationship_summary"] = self._summarise_edges(
-                self._graph.get_edges(concept_id)
+                self._graph.get_edges(concept_id, limit=None)
             )
         if include_neighbors:
             neighbors = self._graph.get_neighbors(
                 concept_id=concept_id,
                 max_depth=2,
                 predicate_kinds=None,
-                max_nodes=max(10, min(neighbor_limit, 100)),
+                max_nodes=max(10, neighbor_limit),
                 include_edges=False,
             )
             result["neighbors"] = neighbors.get("neighbors", [])[:neighbor_limit]
@@ -939,7 +952,7 @@ class MappingService:
             else:
                 result["embedding_neighbors"] = self._emb.get_neighbours(
                     concept_id=concept_id,
-                    limit=max(1, min(embedding_neighbor_limit, 20)),
+                    limit=embedding_neighbor_limit,
                     model_name=model_name,
                 ).get("results", [])
         return result

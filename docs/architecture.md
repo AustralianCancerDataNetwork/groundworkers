@@ -128,7 +128,7 @@ Some services also depend on other services or optional adapters as part of the 
 
 The transport layers should stay thin:
 
-1. validate or clamp request inputs
+1. validate request inputs and reject out-of-range values; bounds live in the schema
 2. call a service
 3. call an adapter directly only for intentionally adapter-shaped primitives that do not have a service abstraction
 4. translate exceptions into transport-appropriate error responses

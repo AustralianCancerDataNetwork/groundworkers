@@ -89,14 +89,13 @@ def test_domain_classify_tool_returns_classifications() -> None:
     result = server.call(
         "domain_classify",
         label_values={"haemoglobin": ["12.1", "13.4"]},
-        model_name="demo-model",
     )
 
     assert result == {"classifications": {"haemoglobin": "Measurement"}}
     assert service.calls == [
         {
             "label_values": {"haemoglobin": ["12.1", "13.4"]},
-            "model_name": "demo-model",
+            "model_name": None,
         }
     ]
 

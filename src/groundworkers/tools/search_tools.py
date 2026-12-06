@@ -6,6 +6,7 @@ from pydantic import Field
 
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.params import ResultLimit
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.vocab import (
     VocabService,
@@ -35,7 +36,7 @@ def register_search_tools(
         include_synonyms: Annotated[
             bool, Field(description="Also match synonyms.")
         ] = True,
-        limit: Annotated[int, Field(description="Maximum results.")] = 20,
+        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 20,
     ) -> dict[str, Any]:
         """Exact, case-insensitive match on concept name or synonym. concept_candidate_bundle
         already runs this channel; call it directly only to confirm that an exact name exists.
@@ -48,7 +49,6 @@ def register_search_tools(
                 "code": "INVALID_INPUT",
                 "message": "query must be a non-empty string",
             }
-        safe_limit = max(1, min(limit, 50))
         try:
             results = vocab_service.search_exact(
                 query,
@@ -56,7 +56,7 @@ def register_search_tools(
                 vocabulary_id=vocabulary_id or None,
                 standard_only=standard_only,
                 include_synonyms=include_synonyms,
-                limit=safe_limit,
+                limit=limit,
             )
             return {
                 "query": query.strip(),
@@ -105,7 +105,6 @@ def register_search_tools(
                 "code": "INVALID_INPUT",
                 "message": "min_rank must be between 0.0 and 1.0",
             }
-        safe_limit = max(1, min(limit, 30))
         try:
             results, fts_available = vocab_service.search_fulltext(
                 query,
@@ -114,7 +113,7 @@ def register_search_tools(
                 standard_only=standard_only,
                 include_synonyms=include_synonyms,
                 min_rank=min_rank,
-                limit=safe_limit,
+                limit=limit,
             )
             return {
                 "query": query.strip(),

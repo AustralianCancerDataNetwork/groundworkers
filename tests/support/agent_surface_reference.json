@@ -117,17 +117,17 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9253,
+    "approx_model_visible_tokens": 9258,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 37012,
+    "model_visible_tool_chars": 37035,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
-    "tools_exposing_model_name": 11,
+    "tools_exposing_model_name": 0,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 51180,
-    "unbounded_numeric_params": 35
+    "total_tool_chars": 51197,
+    "unbounded_numeric_params": 20
   },
   "tool_metrics": {
     "concept_ancestors": {
@@ -143,18 +143,17 @@
       "unbounded_numeric_params": []
     },
     "concept_associations": {
-      "chars": 1013,
-      "description_chars": 262,
+      "chars": 1105,
+      "description_chars": 283,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 479,
-      "model_visible_chars": 761,
+      "input_schema_chars": 549,
+      "model_visible_chars": 852,
       "output_schema_chars": 86,
       "params": 5,
       "unbounded_numeric_params": [
-        "concept_id",
-        "limit"
+        "concept_id"
       ]
     },
     "concept_by_code": {
@@ -170,19 +169,16 @@
       "unbounded_numeric_params": []
     },
     "concept_candidate_bundle": {
-      "chars": 3404,
+      "chars": 3291,
       "description_chars": 487,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 2635,
-      "model_visible_chars": 3146,
+      "input_schema_chars": 2522,
+      "model_visible_chars": 3033,
       "output_schema_chars": 90,
-      "params": 16,
-      "unbounded_numeric_params": [
-        "overall_limit",
-        "per_channel_limit"
-      ]
+      "params": 15,
+      "unbounded_numeric_params": []
     },
     "concept_descendants": {
       "chars": 1653,
@@ -200,34 +196,32 @@
       ]
     },
     "concept_equivalency_path": {
-      "chars": 943,
+      "chars": 968,
       "description_chars": 280,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 383,
-      "model_visible_chars": 687,
+      "input_schema_chars": 408,
+      "model_visible_chars": 712,
       "output_schema_chars": 90,
       "params": 4,
       "unbounded_numeric_params": [
-        "max_depth",
         "source_id",
         "target_id"
       ]
     },
     "concept_extended_inheritance": {
-      "chars": 1058,
+      "chars": 1128,
       "description_chars": 283,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 487,
-      "model_visible_chars": 798,
+      "input_schema_chars": 557,
+      "model_visible_chars": 868,
       "output_schema_chars": 94,
       "params": 5,
       "unbounded_numeric_params": [
-        "concept_id",
-        "limit"
+        "concept_id"
       ]
     },
     "concept_get": {
@@ -245,27 +239,25 @@
       ]
     },
     "concept_ground": {
-      "chars": 2368,
+      "chars": 2393,
       "description_chars": 590,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 1514,
-      "model_visible_chars": 2118,
+      "input_schema_chars": 1539,
+      "model_visible_chars": 2143,
       "output_schema_chars": 80,
       "params": 9,
-      "unbounded_numeric_params": [
-        "limit"
-      ]
+      "unbounded_numeric_params": []
     },
     "concept_map_to_standard": {
-      "chars": 808,
-      "description_chars": 216,
+      "chars": 862,
+      "description_chars": 269,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 315,
-      "model_visible_chars": 554,
+      "model_visible_chars": 607,
       "output_schema_chars": 89,
       "params": 2,
       "unbounded_numeric_params": []
@@ -283,15 +275,15 @@
       "unbounded_numeric_params": []
     },
     "concept_mapping_context": {
-      "chars": 2409,
+      "chars": 2245,
       "description_chars": 193,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 1939,
-      "model_visible_chars": 2155,
+      "input_schema_chars": 1775,
+      "model_visible_chars": 1991,
       "output_schema_chars": 89,
-      "params": 13,
+      "params": 12,
       "unbounded_numeric_params": [
         "concept_id"
       ]
@@ -309,62 +301,58 @@
       "unbounded_numeric_params": []
     },
     "concept_nearest_standard_ancestor": {
-      "chars": 1682,
+      "chars": 1707,
       "description_chars": 195,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 1190,
-      "model_visible_chars": 1418,
+      "input_schema_chars": 1215,
+      "model_visible_chars": 1443,
       "output_schema_chars": 99,
       "params": 7,
       "unbounded_numeric_params": [
-        "candidate_limit",
         "concept_id"
       ]
     },
     "concept_neighbors": {
-      "chars": 1090,
-      "description_chars": 342,
+      "chars": 1200,
+      "description_chars": 252,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 480,
-      "model_visible_chars": 839,
+      "input_schema_chars": 683,
+      "model_visible_chars": 952,
       "output_schema_chars": 83,
       "params": 5,
       "unbounded_numeric_params": [
-        "concept_id",
-        "max_depth",
-        "max_nodes"
+        "concept_id"
       ]
     },
     "concept_path": {
-      "chars": 813,
+      "chars": 838,
       "description_chars": 218,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 340,
-      "model_visible_chars": 570,
+      "input_schema_chars": 365,
+      "model_visible_chars": 595,
       "output_schema_chars": 78,
       "params": 4,
       "unbounded_numeric_params": [
-        "max_depth",
         "source_id",
         "target_id"
       ]
     },
     "concept_relationships": {
-      "chars": 722,
-      "description_chars": 289,
+      "chars": 1396,
+      "description_chars": 373,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 152,
-      "model_visible_chars": 462,
+      "input_schema_chars": 747,
+      "model_visible_chars": 1141,
       "output_schema_chars": 87,
-      "params": 1,
+      "params": 4,
       "unbounded_numeric_params": [
         "concept_id"
       ]
@@ -382,18 +370,16 @@
       "unbounded_numeric_params": []
     },
     "concept_search_exact": {
-      "chars": 1274,
+      "chars": 1299,
       "description_chars": 228,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 775,
-      "model_visible_chars": 1023,
+      "input_schema_chars": 800,
+      "model_visible_chars": 1048,
       "output_schema_chars": 86,
       "params": 6,
-      "unbounded_numeric_params": [
-        "limit"
-      ]
+      "unbounded_numeric_params": []
     },
     "concept_search_fulltext": {
       "chars": 1459,
@@ -410,18 +396,16 @@
       ]
     },
     "concept_search_normalized": {
-      "chars": 2105,
+      "chars": 2130,
       "description_chars": 196,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 1628,
-      "model_visible_chars": 1849,
+      "input_schema_chars": 1653,
+      "model_visible_chars": 1874,
       "output_schema_chars": 91,
       "params": 10,
-      "unbounded_numeric_params": [
-        "limit"
-      ]
+      "unbounded_numeric_params": []
     },
     "concept_shared_standard_ancestor": {
       "chars": 6403,
@@ -438,27 +422,27 @@
       ]
     },
     "domain_classify": {
-      "chars": 1017,
+      "chars": 922,
       "description_chars": 355,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 399,
-      "model_visible_chars": 769,
+      "input_schema_chars": 304,
+      "model_visible_chars": 674,
       "output_schema_chars": 81,
-      "params": 2,
+      "params": 1,
       "unbounded_numeric_params": []
     },
     "embedding_encode": {
-      "chars": 729,
+      "chars": 551,
       "description_chars": 161,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 306,
-      "model_visible_chars": 483,
+      "input_schema_chars": 128,
+      "model_visible_chars": 305,
       "output_schema_chars": 82,
-      "params": 2,
+      "params": 1,
       "unbounded_numeric_params": []
     },
     "embedding_index_status": {
@@ -474,47 +458,43 @@
       "unbounded_numeric_params": []
     },
     "embedding_neighbours": {
-      "chars": 943,
+      "chars": 906,
       "description_chars": 225,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 446,
-      "model_visible_chars": 691,
+      "input_schema_chars": 409,
+      "model_visible_chars": 654,
       "output_schema_chars": 86,
-      "params": 5,
+      "params": 4,
       "unbounded_numeric_params": [
-        "concept_id",
-        "limit"
+        "concept_id"
       ]
     },
     "embedding_search": {
-      "chars": 1495,
+      "chars": 1356,
       "description_chars": 308,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 923,
-      "model_visible_chars": 1247,
+      "input_schema_chars": 784,
+      "model_visible_chars": 1108,
       "output_schema_chars": 82,
-      "params": 7,
-      "unbounded_numeric_params": [
-        "limit"
-      ]
+      "params": 6,
+      "unbounded_numeric_params": []
     },
     "embedding_search_batch": {
-      "chars": 1275,
+      "chars": 1248,
       "description_chars": 286,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 712,
-      "model_visible_chars": 1020,
+      "input_schema_chars": 685,
+      "model_visible_chars": 993,
       "output_schema_chars": 88,
-      "params": 8,
+      "params": 7,
       "unbounded_numeric_params": [
-        "batch_size",
-        "limit"
+        "batch_size"
       ]
     },
     "knowledge_catalogue": {
@@ -604,55 +584,55 @@
       "unbounded_numeric_params": []
     },
     "text_decompose": {
-      "chars": 1097,
+      "chars": 1002,
       "description_chars": 301,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 536,
-      "model_visible_chars": 851,
+      "input_schema_chars": 441,
+      "model_visible_chars": 756,
       "output_schema_chars": 80,
-      "params": 4,
+      "params": 3,
       "unbounded_numeric_params": [
         "max_terms"
       ]
     },
     "text_disambiguate": {
-      "chars": 1096,
+      "chars": 1001,
       "description_chars": 269,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 561,
-      "model_visible_chars": 847,
+      "input_schema_chars": 466,
+      "model_visible_chars": 752,
       "output_schema_chars": 83,
-      "params": 4,
+      "params": 3,
       "unbounded_numeric_params": [
         "max_interpretations"
       ]
     },
     "text_mapping_cleanup": {
-      "chars": 1112,
+      "chars": 1017,
       "description_chars": 276,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 564,
-      "model_visible_chars": 860,
+      "input_schema_chars": 469,
+      "model_visible_chars": 765,
       "output_schema_chars": 86,
-      "params": 4,
+      "params": 3,
       "unbounded_numeric_params": []
     },
     "text_normalize": {
-      "chars": 923,
+      "chars": 828,
       "description_chars": 279,
-      "exposes_model_name": true,
+      "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 384,
-      "model_visible_chars": 677,
+      "input_schema_chars": 289,
+      "model_visible_chars": 582,
       "output_schema_chars": 80,
-      "params": 3,
+      "params": 2,
       "unbounded_numeric_params": []
     }
   },
@@ -703,7 +683,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "List a concept's clinical or therapeutic association edges (for example regimen to\ncomponent drugs, drug to indication), each with the related concept's standard flag.\nDefining attributes such as finding site are ATTRIBUTE edges; use concept_neighbors for\nthose.",
+      "description": "List a concept's clinical or therapeutic association edges (for example regimen to\ncomponent drugs, drug to indication), each with the related concept's standard flag and\n`invalid_reason`.\nDefining attributes such as finding site are ATTRIBUTE edges; use concept_neighbors for\nthose.",
       "inputSchema": {
         "properties": {
           "active_only": {
@@ -722,6 +702,9 @@
           },
           "limit": {
             "default": 50,
+            "description": "Maximum rows per direction.",
+            "maximum": 200,
+            "minimum": 1,
             "title": "Limit",
             "type": "integer"
           },
@@ -860,22 +843,11 @@
             "title": "Include Synonyms",
             "type": "boolean"
           },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Embedding model; omit to use the configured default.",
-            "title": "Model Name"
-          },
           "overall_limit": {
             "default": 30,
             "description": "Maximum candidates in the merged list.",
+            "maximum": 100,
+            "minimum": 1,
             "title": "Overall Limit",
             "type": "integer"
           },
@@ -898,6 +870,8 @@
           "per_channel_limit": {
             "default": 10,
             "description": "Maximum results per channel.",
+            "maximum": 50,
+            "minimum": 1,
             "title": "Per Channel Limit",
             "type": "integer"
           },
@@ -1027,6 +1001,8 @@
           },
           "max_depth": {
             "default": 8,
+            "maximum": 15,
+            "minimum": 2,
             "title": "Max Depth",
             "type": "integer"
           },
@@ -1079,6 +1055,9 @@
           },
           "limit": {
             "default": 50,
+            "description": "Maximum rows per direction.",
+            "maximum": 200,
+            "minimum": 1,
             "title": "Limit",
             "type": "integer"
           },
@@ -1178,6 +1157,8 @@
           "limit": {
             "default": 5,
             "description": "Maximum results.",
+            "maximum": 20,
+            "minimum": 1,
             "title": "Limit",
             "type": "integer"
           },
@@ -1257,7 +1238,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Resolve a vocabulary_id and concept_code (for example a source code) to its standard\nconcept(s) via identity relationships, which include Maps to value; for the Maps to\ntarget alone, use concept_navigate_to_standard.",
+      "description": "Resolve a vocabulary/code pair into `standard_concepts` (`Maps to`),\n`value_concepts` (`Maps to value`/`Maps to unit`) and `other_links` (other identity\nedges, not mappings). For concept IDs, use concept_navigate_to_standard; for values\nalone, use concept_map_to_value.",
       "inputSchema": {
         "properties": {
           "concept_code": {
@@ -1401,19 +1382,6 @@
             "title": "Include Standard Mapping",
             "type": "boolean"
           },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Embedding model; omit to use the configured default.",
-            "title": "Model Name"
-          },
           "neighbor_limit": {
             "default": 15,
             "description": "Maximum neighbours.",
@@ -1481,6 +1449,8 @@
           "candidate_limit": {
             "default": 10,
             "description": "Maximum grounded seeds retrieved in query mode.",
+            "maximum": 20,
+            "minimum": 1,
             "title": "Candidate Limit",
             "type": "integer"
           },
@@ -1578,7 +1548,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Breadth-first exploration of everything linked to a concept across all relationship\ntypes (hierarchy, identity, attribute, composition, association), up to 4 hops. Use it\nto discover related concepts when you do not know which relationship connects them, for\nexample a procedure's site and method (predicate_kinds=[\"ATTRIBUTE\"], max_depth=1).",
+      "description": "Explore linked concepts across relationship types and domains, up to four hops. Use\nwhen the relation is unknown; use concept_path for a route or ancestors/descendants for\nhierarchy. `max_nodes` counts the start; neighbors may include `invalid_reason`.",
       "inputSchema": {
         "properties": {
           "concept_id": {
@@ -1592,11 +1562,16 @@
           },
           "max_depth": {
             "default": 2,
+            "maximum": 4,
+            "minimum": 1,
             "title": "Max Depth",
             "type": "integer"
           },
           "max_nodes": {
             "default": 100,
+            "description": "Maximum concepts, including the starting concept.",
+            "maximum": 500,
+            "minimum": 2,
             "title": "Max Nodes",
             "type": "integer"
           },
@@ -1613,6 +1588,7 @@
               }
             ],
             "default": null,
+            "description": "Relationship kinds; an unknown kind is rejected with the valid values.",
             "title": "Predicate Kinds"
           }
         },
@@ -1641,6 +1617,8 @@
         "properties": {
           "max_depth": {
             "default": 8,
+            "maximum": 15,
+            "minimum": 2,
             "title": "Max Depth",
             "type": "integer"
           },
@@ -1679,12 +1657,53 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Returns all relationships for a concept grouped by direction (inbound/outbound).\n\nEdges are not filtered by domain, so cross-domain attribute edges are\nincluded: e.g. a Procedure's \"Has method\" (-> Observation), \"Has dir\nproc site\" (-> Spec Anatomic Site) and \"Has dir device\" (-> Device).",
+      "description": "Lists direct relationships by direction, up to 50 rows each (`limit` 1..500).\n`truncated` and `relationship_counts` show matching rows omitted by the limit. Filter\nwith `relationship_ids` or `predicate_kinds`. Rows sort mapping relationships first,\nthen hierarchy, then other relationships; each group sorts by relationship and concept ID.\n\nCross-domain edges are included.",
       "inputSchema": {
         "properties": {
           "concept_id": {
+            "description": "OMOP concept_id.",
             "title": "Concept Id",
             "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum rows per direction.",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "predicate_kinds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Relationship kinds; an unknown kind is rejected with the valid values.",
+            "title": "Predicate Kinds"
+          },
+          "relationship_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Keep only these relationship IDs, for example \"Maps to\" or \"Is a\".",
+            "title": "Relationship Ids"
           }
         },
         "required": [
@@ -1786,6 +1805,8 @@
           "limit": {
             "default": 20,
             "description": "Maximum results.",
+            "maximum": 50,
+            "minimum": 1,
             "title": "Limit",
             "type": "integer"
           },
@@ -1958,6 +1979,8 @@
           "limit": {
             "default": 20,
             "description": "Maximum results.",
+            "maximum": 50,
+            "minimum": 1,
             "title": "Limit",
             "type": "integer"
           },
@@ -2480,18 +2503,6 @@
             "description": "Map of field label to example values; the first 10 per label are used.",
             "title": "Label Values",
             "type": "object"
-          },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Model Name"
           }
         },
         "required": [
@@ -2517,19 +2528,6 @@
       "description": "Return the raw embedding vector for a text, using the configured embedding model. For\ndiagnostics only: embedding_search encodes internally. The vector is large.",
       "inputSchema": {
         "properties": {
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Omit to use the configured live model; no other model is accepted.",
-            "title": "Model Name"
-          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -2589,20 +2587,11 @@
           },
           "limit": {
             "default": 10,
+            "description": "Maximum results.",
+            "maximum": 50,
+            "minimum": 1,
             "title": "Limit",
             "type": "integer"
-          },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Model Name"
           },
           "standard_only": {
             "default": true,
@@ -2655,21 +2644,10 @@
           "limit": {
             "default": 10,
             "description": "Maximum results.",
+            "maximum": 50,
+            "minimum": 1,
             "title": "Limit",
             "type": "integer"
-          },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Embedding model; omit to use the configured default.",
-            "title": "Model Name"
           },
           "query": {
             "description": "Text to search for by meaning.",
@@ -2743,20 +2721,11 @@
           },
           "limit": {
             "default": 10,
+            "description": "Maximum results per query.",
+            "maximum": 50,
+            "minimum": 1,
             "title": "Limit",
             "type": "integer"
-          },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Model Name"
           },
           "queries": {
             "items": {
@@ -3211,18 +3180,6 @@
             "title": "Max Terms",
             "type": "integer"
           },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Model Name"
-          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -3269,18 +3226,6 @@
             "description": "Requested maximum number of meanings, 1-10.",
             "title": "Max Interpretations",
             "type": "integer"
-          },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Model Name"
           },
           "text": {
             "title": "Text",
@@ -3336,18 +3281,6 @@
             "default": null,
             "title": "Domain Hint"
           },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Model Name"
-          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -3388,18 +3321,6 @@
             "default": null,
             "description": "Optional context, used only to resolve ambiguity.",
             "title": "Domain Hint"
-          },
-          "model_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Model Name"
           },
           "text": {
             "title": "Text",

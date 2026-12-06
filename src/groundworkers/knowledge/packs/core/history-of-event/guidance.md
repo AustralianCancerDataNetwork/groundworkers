@@ -2,17 +2,18 @@
 
 ## The model
 
-When a source item describes a patient's *history* of a condition, event, or
-procedure, the correct OMOP representation is:
+When a source item describes a patient's *personal history* of a condition, event,
+or procedure, the correct OMOP representation is:
 
 | Field | Value |
 |---|---|
 | Table | OBSERVATION |
-| observation_concept_id | 4214956 (History of event) |
+| observation_concept_id | 1340204 (History of event) |
 | value_as_concept_id | standard concept for the actual condition or event |
 
-The entity concept is always 4214956. The clinical content goes in value_as_concept_id.
-Do not populate CONDITION_OCCURRENCE for these items.
+For personal history, use entity concept 1340204. Family history uses its own entity
+concept below. The clinical content goes in value_as_concept_id. Do not populate
+CONDITION_OCCURRENCE for these items.
 
 ## Detection
 
@@ -40,6 +41,11 @@ concepts as value_as_concept_id — that doubles up the family-history context
 plain condition/finding concept for the value, the same as you would if mapping
 the condition directly in CONDITION_OCCURRENCE, and pair it with the 4167217
 entity concept.
+
+## Personal history value
+
+Do not use a pre-coordinated "History of X" concept as value_as_concept_id — the
+value is the plain condition or event.
 
 ## What not to do
 

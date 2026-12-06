@@ -199,12 +199,28 @@ def register_concept_tools(
             return exc.to_dict()
 
     @server.tool("concept_relationships", toolsets=(Toolset.GRAPH,))
-    def concept_relationships(concept_id: int) -> dict[str, Any]:
-        """Returns all relationships for a concept grouped by direction (inbound/outbound).
+    def concept_relationships(
+        concept_id: Annotated[int, Field(description="OMOP concept_id.")],
+        limit: Annotated[int, Field(ge=1, le=500, description="Maximum rows per direction.")] = 50,
+        relationship_ids: Annotated[
+            list[str] | None,
+            Field(
+                description='Keep only these relationship IDs, for example "Maps to" or "Is a".'
+            ),
+        ] = None,
+        predicate_kinds: Annotated[
+            list[str] | None,
+            Field(
+                description="Relationship kinds; an unknown kind is rejected with the valid values."
+            ),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Lists direct relationships by direction, up to 50 rows each (`limit` 1..500).
+        `truncated` and `relationship_counts` show matching rows omitted by the limit. Filter
+        with `relationship_ids` or `predicate_kinds`. Rows sort mapping relationships first,
+        then hierarchy, then other relationships; each group sorts by relationship and concept ID.
 
-        Edges are not filtered by domain, so cross-domain attribute edges are
-        included: e.g. a Procedure's "Has method" (-> Observation), "Has dir
-        proc site" (-> Spec Anatomic Site) and "Has dir device" (-> Device).
+        Cross-domain edges are included.
         """
         if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
@@ -213,8 +229,12 @@ def register_concept_tools(
                 "message": "concept_id must be a positive integer",
             }
         try:
-            edges = graph_service.get_edges(concept_id)
-            return {"concept_id": concept_id, **edges}
+            return graph_service.get_edges(
+                concept_id,
+                limit=limit,
+                relationship_ids=relationship_ids,
+                predicate_kinds=predicate_kinds,
+            )
         except GroundworkersError as exc:
             return exc.to_dict()
 
@@ -223,7 +243,7 @@ def register_concept_tools(
         source_id: int,
         target_id: int,
         allow_hierarchical_traversal: bool = False,
-        max_depth: int = 8,
+        max_depth: Annotated[int, Field(ge=2, le=15)] = 8,
     ) -> dict[str, Any]:
         """Shortest equivalence path between two concepts over identity edges (Maps to, same_as,
         cross-vocabulary equivalence and replacement links). With
@@ -237,10 +257,9 @@ def register_concept_tools(
                 "code": "INVALID_INPUT",
                 "message": "source_id and target_id must be positive integers",
             }
-        safe_depth = max(2, min(max_depth, 15))
         try:
             result = graph_service.find_equivalency_path(
-                source_id, target_id, safe_depth, allow_hierarchical_traversal
+                source_id, target_id, max_depth, allow_hierarchical_traversal
             )
             return {"source_id": source_id, "target_id": target_id, **result}
         except GroundworkersError as exc:
@@ -250,7 +269,7 @@ def register_concept_tools(
     def concept_path(
         source_id: int,
         target_id: int,
-        max_depth: int = 8,
+        max_depth: Annotated[int, Field(ge=2, le=15)] = 8,
         within_domain: bool = True,
     ) -> dict[str, Any]:
         """Shortest path between two known concepts over any relationship type. within_domain=true
@@ -262,10 +281,9 @@ def register_concept_tools(
                 "code": "INVALID_INPUT",
                 "message": "source_id and target_id must be positive integers",
             }
-        safe_depth = max(2, min(max_depth, 15))
         try:
             result = graph_service.find_path(
-                source_id, target_id, safe_depth, within_domain=within_domain
+                source_id, target_id, max_depth, within_domain=within_domain
             )
             return {"source_id": source_id, "target_id": target_id, **result}
         except GroundworkersError as exc:
@@ -274,18 +292,25 @@ def register_concept_tools(
     @server.tool("concept_neighbors", toolsets=(Toolset.GRAPH,))
     def concept_neighbors(
         concept_id: int,
-        max_depth: int = 2,
-        predicate_kinds: list[str] | None = None,
-        max_nodes: int = 100,
+        max_depth: Annotated[int, Field(ge=1, le=4)] = 2,
+        predicate_kinds: Annotated[
+            list[str] | None,
+            Field(
+                description="Relationship kinds; an unknown kind is rejected with the valid values."
+            ),
+        ] = None,
+        max_nodes: Annotated[
+            int,
+            Field(ge=2, le=500, description="Maximum concepts, including the starting concept."),
+        ] = 100,
         include_edges: bool = True,
     ) -> dict[str, Any]:
-        """Breadth-first exploration of everything linked to a concept across all relationship
-        types (hierarchy, identity, attribute, composition, association), up to 4 hops. Use it
-        to discover related concepts when you do not know which relationship connects them, for
-        example a procedure's site and method (predicate_kinds=["ATTRIBUTE"], max_depth=1)."""
+        """Explore linked concepts across relationship types and domains, up to four hops. Use
+        when the relation is unknown; use concept_path for a route or ancestors/descendants for
+        hierarchy. `max_nodes` counts the start; neighbors may include `invalid_reason`."""
         # Follow outgoing edges across domains. predicate_kinds accepts HIERARCHY,
-        # IDENTITY, ATTRIBUTE, COMPOSITION and ASSOCIATION. max_nodes is clamped to
-        # 10..500; terminated_early and terminated_reason disclose truncation.
+        # IDENTITY, ATTRIBUTE, COMPOSITION and ASSOCIATION. terminated_early and
+        # terminated_reason disclose truncation.
         # include_edges retains discovered-subgraph edges and their predicate_kind.
         if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
@@ -293,14 +318,12 @@ def register_concept_tools(
                 "code": "INVALID_INPUT",
                 "message": "concept_id must be a positive integer",
             }
-        safe_depth = max(1, min(max_depth, 4))
-        safe_nodes = max(10, min(max_nodes, 500))
         try:
             return graph_service.get_neighbors(
                 concept_id=concept_id,
-                max_depth=safe_depth,
+                max_depth=max_depth,
                 predicate_kinds=predicate_kinds,
-                max_nodes=safe_nodes,
+                max_nodes=max_nodes,
                 include_edges=include_edges,
             )
         except GroundworkersError as exc:
@@ -312,15 +335,16 @@ def register_concept_tools(
         direction: str = "out",
         predicate_subkinds: list[str] | None = None,
         active_only: bool = True,
-        limit: int = 50,
+        limit: Annotated[int, Field(ge=1, le=200, description="Maximum rows per direction.")] = 50,
     ) -> dict[str, Any]:
         """List a concept's clinical or therapeutic association edges (for example regimen to
-        component drugs, drug to indication), each with the related concept's standard flag.
+        component drugs, drug to indication), each with the related concept's standard flag and
+        `invalid_reason`.
         Defining attributes such as finding site are ATTRIBUTE edges; use concept_neighbors for
         those."""
         # direction selects outgoing, incoming or both directions. predicate_subkinds
         # narrows classification subkinds; active_only excludes invalid relationships.
-        # The edge limit is clamped to 1..200 per direction.
+        # The edge limit is bounded to 1..200 per direction.
         if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
@@ -333,14 +357,13 @@ def register_concept_tools(
                 "code": "INVALID_INPUT",
                 "message": "direction must be 'out', 'in', or 'both'",
             }
-        safe_limit = max(1, min(limit, 200))
         try:
             return graph_service.get_associations(
                 concept_id,
                 direction=direction,
                 predicate_subkinds=predicate_subkinds,
                 active_only=active_only,
-                limit=safe_limit,
+                limit=limit,
             )
         except GroundworkersError as exc:
             return exc.to_dict()
@@ -351,7 +374,7 @@ def register_concept_tools(
         direction: str = "out",
         predicate_subkinds: list[str] | None = None,
         active_only: bool = True,
-        limit: int = 50,
+        limit: Annotated[int, Field(ge=1, le=200, description="Maximum rows per direction.")] = 50,
     ) -> dict[str, Any]:
         """Raw single-hop hierarchy edges from concept_relationship, including classification (for
         example ATC) and cross-vocabulary links. Use concept_ancestors or concept_descendants
@@ -359,7 +382,7 @@ def register_concept_tools(
         cross-vocabulary hierarchy edges."""
         # Raw hierarchy edges include taxonomic and categorical subkinds, non-standard
         # endpoints and cross-vocabulary links. direction, predicate_subkinds and
-        # active_only filter edges; limit is clamped to 1..200 per direction.
+        # active_only filters edges; limit is bounded to 1..200 per direction.
         if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
@@ -372,14 +395,13 @@ def register_concept_tools(
                 "code": "INVALID_INPUT",
                 "message": "direction must be 'out', 'in', or 'both'",
             }
-        safe_limit = max(1, min(limit, 200))
         try:
             return graph_service.get_extended_inheritance(
                 concept_id,
                 direction=direction,
                 predicate_subkinds=predicate_subkinds,
                 active_only=active_only,
-                limit=safe_limit,
+                limit=limit,
             )
         except GroundworkersError as exc:
             return exc.to_dict()
@@ -391,9 +413,10 @@ def register_concept_tools(
         ],
         concept_code: Annotated[str, Field(description="The source code.")],
     ) -> dict[str, Any]:
-        """Resolve a vocabulary_id and concept_code (for example a source code) to its standard
-        concept(s) via identity relationships, which include Maps to value; for the Maps to
-        target alone, use concept_navigate_to_standard."""
+        """Resolve a vocabulary/code pair into `standard_concepts` (`Maps to`),
+        `value_concepts` (`Maps to value`/`Maps to unit`) and `other_links` (other identity
+        edges, not mappings). For concept IDs, use concept_navigate_to_standard; for values
+        alone, use concept_map_to_value."""
         if not vocabulary_id.strip():
             return {
                 "error": True,

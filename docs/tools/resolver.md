@@ -19,7 +19,7 @@ Use this tiered resolver for a fast candidate lead. For the default search acros
 }
 ```
 
-All parameters except `query` are optional. `limit` is clamped to `1..20`.
+All parameters except `query` are optional. `limit` accepts `1..20`; values outside the range are rejected.
 
 `parent_ids` is an optional ancestry constraint. When provided, returned concepts must be descendants of at least one listed concept. When omitted, the grounding search runs without an ancestry constraint.
 

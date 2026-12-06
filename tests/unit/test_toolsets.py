@@ -155,7 +155,7 @@ def test_available_tools_calls_selection_with_none():
     select.assert_called_once_with(
         {"tagged": frozenset({"custom"}), "untagged": frozenset()},
         include=None,
-        exclude=(),
+        exclude=frozenset(),
     )
 
 

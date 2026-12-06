@@ -176,7 +176,7 @@ class OmopEmbAdapter:
         self,
         concept_id: int,
         limit: int,
-        model_name: str | None,
+        model_name: str | None = None,
         standard_only: bool = True,
         active_only: bool = True,
     ) -> dict[str, Any]:
@@ -235,7 +235,7 @@ class OmopEmbAdapter:
         vocabulary: str | None,
         standard_only: bool,
         active_only: bool,
-        model_name: str | None,
+        model_name: str | None = None,
     ) -> dict[str, Any]:
         """Encode a query with the configured model and search its registered index."""
 
@@ -332,7 +332,7 @@ class OmopEmbAdapter:
         vocabulary: str | None,
         standard_only: bool,
         active_only: bool,
-        model_name: str | None,
+        model_name: str | None = None,
     ) -> dict[str, Any]:
         """Encode a query asynchronously, then search the registered index."""
 
@@ -384,7 +384,7 @@ class OmopEmbAdapter:
         vocabulary: str | None,
         standard_only: bool,
         active_only: bool,
-        model_name: str | None,
+        model_name: str | None = None,
         batch_size: int = 32,
     ) -> dict[str, Any]:
         """Encode and search multiple queries in one provider/index operation.
@@ -456,7 +456,9 @@ class OmopEmbAdapter:
             ],
         }
 
-    async def async_encode(self, text: str, model_name: str | None) -> dict[str, Any]:
+    async def async_encode(
+        self, text: str, model_name: str | None = None
+    ) -> dict[str, Any]:
         """Encode text with the model backend's native async API."""
 
         record = self._resolve_model_record(model_name)

@@ -46,7 +46,7 @@ ID before the result limit is applied. A concept appears once.
 }
 ```
 
-All parameters except `query` are optional. `limit` is clamped to `[1, 50]`.
+All parameters except `query` are optional. `limit` accepts `[1, 50]`; values outside the range are rejected.
 
 `standard_only` defaults to `false` — results include non-standard concepts so the caller can inspect `standard_concept` and decide whether to call `concept_navigate_to_standard`.
 

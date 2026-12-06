@@ -1,6 +1,6 @@
 # Text tools
 
-Text tools are optional LLM-backed preprocessing steps. They make noisy clinical input easier to retrieve; they do not select an OMOP concept or replace grounding. They are registered when a chat model is configured.
+Text tools are optional LLM-backed preprocessing steps. They make noisy clinical input easier to retrieve; they do not select an OMOP concept or replace grounding. They are registered only when a chat model is configured and answers the startup check, which has a 5-second limit.
 
 Use them only when the source text needs model-assisted interpretation. Exact, normalized, full-text, embedding, and grounding tools can be called directly when the input is already a useful clinical phrase.
 
@@ -13,7 +13,7 @@ Use them only when the source text needs model-assisted interpretation. Exact, n
 | A phrase containing several separate concepts | `text_decompose` | Multiple normalized terms with domain hints |
 | An abbreviation with several plausible meanings | `text_disambiguate` | Ranked interpretations and context clues |
 
-All four tools accept `text`. `domain_hint` provides model context rather than an OMOP filter. `model_name` accepts only the configured chat model or null; it does not select another model or change downstream retrieval.
+All four tools accept `text`. `domain_hint` provides model context rather than an OMOP filter. The configured chat model is used.
 
 The `original` fields are echoed by the model. Cleanup's `changed` flag is also model-reported: the service does not populate those fields by copying the input or comparing strings. Normalization and cleanup return categorical confidence (`high`, `medium`, or `low`) and optional notes about ambiguity.
 
@@ -90,7 +90,7 @@ The response contains ranked `interpretations`, each with an optional `domain_hi
 | Code | Meaning |
 |---|---|
 | `INVALID_INPUT` | Empty or whitespace-only text, returned before the model is called |
-| `BACKEND_UNAVAIL` | The configured LLM endpoint is unavailable or unauthenticated |
+| `BACKEND_UNAVAIL` | The chat model stopped answering after the startup check |
 | `QUERY_ERROR` | The model request failed or its structured response could not be parsed |
 
 ## Typical flow

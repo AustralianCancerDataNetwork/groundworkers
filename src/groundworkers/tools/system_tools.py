@@ -129,6 +129,14 @@ def register_system_tools(
         # read-only vector-store and resolved-model configuration accepted by the graph.
         # No configured or available components yields overall=unavailable.
         components: dict[str, Any] = {}
+        llm_disabled_reason = server.disabled_toolsets.get(Toolset.LLM)
+        llm_tool_status = {
+            "tools_available": llm_disabled_reason is None,
+            "hidden_tools": []
+            if llm_disabled_reason is None
+            else server.toolset_members(Toolset.LLM),
+            "startup_check_detail": llm_disabled_reason,
+        }
         embedding_live: tuple[bool, str | None] | None = None
 
         if graph_adapter is not None:
@@ -216,6 +224,7 @@ def register_system_tools(
                         "structured_output_supported"
                     ),
                     "detail": status.get("detail"),
+                    **llm_tool_status,
                 }
             except Exception as exc:
                 components["llm"] = {
@@ -224,6 +233,7 @@ def register_system_tools(
                     "default_model": None,
                     "structured_output_supported": None,
                     "detail": f"LLM status failed with {type(exc).__name__}.",
+                    **llm_tool_status,
                 }
 
         if not components:

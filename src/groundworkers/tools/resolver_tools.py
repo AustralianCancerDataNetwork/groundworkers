@@ -39,7 +39,7 @@ def register_resolver_tools(
     @server.tool("concept_ground", toolsets=(Toolset.SEARCH,))
     async def concept_ground(
         query: Annotated[str, Field(description="Source term, answer text, or answer code.")],
-        limit: Annotated[int, Field(description="Maximum results.")] = 5,
+        limit: Annotated[int, Field(ge=1, le=20, description="Maximum results.")] = 5,
         domain: Annotated[
             str | None, Field(description="OMOP domain_id to restrict to, when known.")
         ] = None,
@@ -102,14 +102,13 @@ def register_resolver_tools(
                 "code": "INVALID_INPUT",
                 "message": "all parent_ids must be positive integers",
             }
-        safe_limit = max(1, min(limit, 20))
         resolved_parent_ids = tuple(parent_ids) if parent_ids else None
         started = time.perf_counter()
         logger.info(
             "concept_ground tool start query=%r limit=%d domain=%r vocabulary_id=%r "
             "parent_ids=%s standard_only=%s active_only=%s",
             _short_text(stripped),
-            safe_limit,
+            limit,
             domain,
             vocabulary_id,
             list(resolved_parent_ids) if resolved_parent_ids is not None else None,
@@ -119,7 +118,7 @@ def register_resolver_tools(
         try:
             ground_result = await grounding_service.async_ground(
                 stripped,
-                limit=safe_limit,
+                limit=limit,
                 domain=domain or None,
                 vocabulary_id=vocabulary_id or None,
                 parent_ids=resolved_parent_ids,

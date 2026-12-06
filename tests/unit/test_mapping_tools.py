@@ -155,11 +155,11 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
     )
 
 
-def test_concept_search_normalized_clamps_limit_and_calls_service():
+def test_concept_search_normalized_passes_bounded_limit_to_service():
     service = StubMappingService()
     server = build_server(service)
 
-    result = server.call("concept_search_normalized", query=" Diabetes ", limit=500)
+    result = server.call("concept_search_normalized", query=" Diabetes ", limit=50)
 
     assert result["normalized_query"] == "demo"
     assert service.calls == [
@@ -174,7 +174,7 @@ def test_concept_search_normalized_clamps_limit_and_calls_service():
                 "include_synonyms": False,
                 "normalization_profile": "verbatim",
                 "remove_stop_phrases": True,
-                "limit": 50,
+        "limit": 50,
                 "allow_unindexed_scan": False,
             },
         )
@@ -227,9 +227,9 @@ def test_concept_mapping_context_separates_ancestor_depth_from_limit():
         concept_id=123,
         ancestor_limit=50,
         ancestor_max_depth=0,
-        descendant_limit=0,
-        neighbor_limit=500,
-        embedding_neighbor_limit=0,
+        descendant_limit=5,
+        neighbor_limit=50,
+        embedding_neighbor_limit=5,
     )
 
     assert service.calls == [
@@ -245,10 +245,9 @@ def test_concept_mapping_context_separates_ancestor_depth_from_limit():
                 "include_embedding_neighbors": False,
                 "ancestor_limit": 50,
                 "ancestor_max_depth": 0,
-                "descendant_limit": 1,
-                "neighbor_limit": 100,
-                "embedding_neighbor_limit": 1,
-                "model_name": None,
+                "descendant_limit": 5,
+                "neighbor_limit": 50,
+                "embedding_neighbor_limit": 5,
             },
         )
     ]

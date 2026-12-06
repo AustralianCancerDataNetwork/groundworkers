@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import logging
 import time
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, overload
+from typing import Any, Literal, overload
 
 from omop_alchemy.cdm.model import normalised_flag
 from omop_alchemy.cdm.model.vocabulary import Concept, Concept_Relationship
@@ -17,10 +18,20 @@ from omop_graph.reasoning.resolvers.resolvers import (
 from sqlalchemy import Text, cast, select
 
 from groundworkers.adapters.cdm import CDMAdapter
-from groundworkers.adapters.omop_graph import EmbeddingTierUnavailable, OmopGraphAdapter
+from groundworkers.adapters.omop_graph import (
+    EmbeddingTierUnavailable,
+    OmopGraphAdapter,
+    parse_predicate_kinds,
+)
 from groundworkers.base.ancestry import validate_ancestor_depth
 from groundworkers.base.concept_payload import project_payload
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.relationships import (
+    MAPPING_RELATIONSHIP_IDS,
+    MAPS_TO_IDS,
+    MAPS_TO_UNIT_IDS,
+    MAPS_TO_VALUE_IDS,
+)
 
 __all__ = ["GraphService", "GroundingPlan"]
 
@@ -196,7 +207,7 @@ class GraphService:
         concept_id: int,
         max_depth: int,
         *,
-        limit: int,
+        limit: int | None,
         offset: int = 0,
         concept_class_ids: Sequence[str] | None = None,
     ) -> dict[str, Any]: ...
@@ -244,11 +255,30 @@ class GraphService:
     ) -> list[dict[str, Any]]:
         return self._adapter.relationship_edges(concept_id, relationship_ids, limit)
 
-    def get_edges(self, concept_id: int) -> dict[str, Any]:
+    def get_edges(
+        self,
+        concept_id: int,
+        *,
+        limit: int | None,
+        relationship_ids: list[str] | None = None,
+        predicate_kinds: list[str] | None = None,
+    ) -> dict[str, Any]:
+        selected_kinds = parse_predicate_kinds(predicate_kinds)
         if self._adapter.get_concept(concept_id) is None:
             raise GroundworkersError("NOT_FOUND", f"Concept {concept_id} was not found")
-        outbound = self._adapter.edges(concept_id, direction="out", active_only=False)
-        inbound = self._adapter.edges(concept_id, direction="in", active_only=False)
+
+        def fetch(direction: Literal["in", "out"]) -> list[dict[str, Any]]:
+            edges = self._adapter.edges(
+                concept_id,
+                direction=direction,
+                predicate_kinds=selected_kinds,
+                active_only=False,
+            )
+            if relationship_ids is None:
+                return edges
+            return [e for e in edges if e["predicate_id"] in relationship_ids]
+
+        outbound, inbound = fetch("out"), fetch("in")
 
         other_ids = tuple(
             dict.fromkeys(
@@ -256,29 +286,68 @@ class GraphService:
             )
         )
         views = self._adapter.concept_views(other_ids)
-
+        selected: dict[str, list[dict[str, Any]]] = {}
+        totals: dict[str, int] = {}
+        counts: dict[str, dict[str, int]] = {}
+        for direction, edges in (("outbound", outbound), ("inbound", inbound)):
+            rows = self._serialise_relationship_edges(direction, edges, views)
+            totals[direction] = len(rows)
+            relationship_count: Counter[str] = Counter()
+            for row in rows:
+                relationship_count[str(row["relationship_id"])] += 1
+            counts[direction] = dict(sorted(relationship_count.items()))
+            selected[direction] = rows if limit is None else rows[:limit]
+        returned = sum(map(len, selected.values()))
+        total = sum(totals.values())
         return {
-            "outbound": [
-                {
-                    "relationship_id": e["predicate_id"],
-                    "predicate_kind": e["predicate_kind"],
-                    "target_concept_id": e["object_id"],
-                    "target_concept_name": self._name_of(views, e["object_id"]),
-                    "valid": e["valid"],
-                }
-                for e in outbound
-            ],
-            "inbound": [
-                {
-                    "relationship_id": e["predicate_id"],
-                    "predicate_kind": e["predicate_kind"],
-                    "source_concept_id": e["subject_id"],
-                    "source_concept_name": self._name_of(views, e["subject_id"]),
-                    "valid": e["valid"],
-                }
-                for e in inbound
-            ],
+            "concept_id": concept_id,
+            **selected,
+            "total": total,
+            "returned": returned,
+            "truncated": returned < total,
+            "direction_totals": totals,
+            "relationship_counts": counts,
         }
+
+    @staticmethod
+    def _serialise_relationship_edges(
+        direction: str,
+        edges: Sequence[dict[str, Any]],
+        views: dict[int, dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        concept_key = "target_concept" if direction == "outbound" else "source_concept"
+        rows = []
+        for edge in edges:
+            other_id = edge["object_id"] if direction == "outbound" else edge["subject_id"]
+            view = views.get(other_id)
+            related = (
+                project_payload(view, detail="full")
+                if view
+                else {"concept_id": other_id}
+            )
+            rows.append(
+                {
+                    "relationship_id": edge["predicate_id"],
+                    "predicate_kind": edge["predicate_kind"],
+                    "relationship_valid": edge["valid"],
+                    concept_key: related,
+                }
+            )
+        rows.sort(key=GraphService._relationship_sort_key)
+        return rows
+
+    @staticmethod
+    def _relationship_sort_key(row: dict[str, Any]) -> tuple[int, str, int]:
+        concept = row.get("target_concept", row.get("source_concept", {}))
+        relationship_id = row["relationship_id"]
+        kind = row["predicate_kind"]
+        if relationship_id in MAPPING_RELATIONSHIP_IDS:
+            priority = 0
+        elif kind == PredicateKind.HIERARCHY.name:
+            priority = 1
+        else:
+            priority = 2
+        return priority, relationship_id, concept["concept_id"]
 
     # ------------------------------------------------------------------
     # Classified-edge traversal (association / extended inheritance). These
@@ -350,9 +419,10 @@ class GraphService:
             "concept_id": concept_id,
             "predicate_kind": predicate_kind,
         }
+        raw: dict[str, list[dict[str, Any]]] = {}
         with self._cdm.session() as session:
             if direction in ("out", "both"):
-                result["outbound"] = self._query_classified_edges(
+                raw["outbound"] = self._query_classified_edges(
                     session,
                     concept_id,
                     predicate_kind,
@@ -362,7 +432,7 @@ class GraphService:
                     outbound=True,
                 )
             if direction in ("in", "both"):
-                result["inbound"] = self._query_classified_edges(
+                raw["inbound"] = self._query_classified_edges(
                     session,
                     concept_id,
                     predicate_kind,
@@ -371,7 +441,35 @@ class GraphService:
                     limit,
                     outbound=False,
                 )
+        other_ids = tuple(dict.fromkeys(
+            row["other_concept_id"] for rows in raw.values() for row in rows
+        ))
+        views = self._adapter.concept_views(other_ids)
+        result.update(self._shape_classified_edges(raw, views))
         return result
+
+    @staticmethod
+    def _shape_classified_edges(
+        rows_by_direction: dict[str, list[dict[str, Any]]],
+        views: dict[int, dict[str, Any]],
+    ) -> dict[str, list[dict[str, Any]]]:
+        shaped = {}
+        for direction, rows in rows_by_direction.items():
+            concept_key = "target_concept" if direction == "outbound" else "source_concept"
+            shaped[direction] = [
+                {
+                    "relationship_id": row["relationship_id"],
+                    "predicate_subkind": row["predicate_subkind"],
+                    concept_key: project_payload(
+                        views[row["other_concept_id"]], detail="full"
+                    )
+                    if row["other_concept_id"] in views
+                    else {"concept_id": row["other_concept_id"]},
+                    "relationship_valid": row["relationship_valid"],
+                }
+                for row in rows
+            ]
+        return shaped
 
     @staticmethod
     def _query_classified_edges(
@@ -408,12 +506,7 @@ class GraphService:
         stmt = (
             select(
                 cr.relationship_id,
-                Concept.concept_id,
-                Concept.concept_name,
-                Concept.vocabulary_id,
-                Concept.domain_id,
-                Concept.concept_class_id,
-                Concept.standard_concept,
+                other_col.label("other_concept_id"),
                 cr.invalid_reason,
             )
             .select_from(cr)
@@ -427,21 +520,14 @@ class GraphService:
             stmt = stmt.where(cr.is_valid_expr())
         stmt = stmt.order_by(Concept.concept_name).limit(limit)
 
-        id_key = "target_concept_id" if outbound else "source_concept_id"
-        name_key = "target_concept_name" if outbound else "source_concept_name"
         edges: list[dict[str, Any]] = []
         for row in session.execute(stmt).all():
             edges.append(
                 {
                     "relationship_id": row.relationship_id,
                     "predicate_subkind": subkind_by_relationship[row.relationship_id],
-                    id_key: int(row.concept_id),
-                    name_key: row.concept_name,
-                    "vocabulary_id": row.vocabulary_id,
-                    "domain_id": row.domain_id,
-                    "concept_class_id": row.concept_class_id,
-                    "standard_concept": row.standard_concept,
-                    "valid": normalised_flag(row.invalid_reason) is None,
+                    "other_concept_id": int(row.other_concept_id),
+                    "relationship_valid": normalised_flag(row.invalid_reason) is None,
                 }
             )
         return edges
@@ -533,7 +619,12 @@ class GraphService:
         source = source_list[0]
 
         if source["standard_concept"]:
-            return {"source": source, "standard_concepts": [source]}
+            return {
+                "source": source,
+                "standard_concepts": [source],
+                "value_concepts": [],
+                "other_links": [],
+            }
 
         edges = self._adapter.edges(
             source["concept_id"],
@@ -541,14 +632,43 @@ class GraphService:
             predicate_kinds=self._IDENTITY_KINDS,
             active_only=True,
         )
+        maps_to_edges = [e for e in edges if e["predicate_id"] in MAPS_TO_IDS]
+        value_edges = [
+            e
+            for e in edges
+            if e["predicate_id"] in MAPS_TO_VALUE_IDS | MAPS_TO_UNIT_IDS
+        ]
+        other_edges = [
+            e
+            for e in edges
+            if e["predicate_id"] not in MAPPING_RELATIONSHIP_IDS
+        ]
         target_ids = tuple(dict.fromkeys(e["object_id"] for e in edges))
         views = self._adapter.concept_views(target_ids)
         standard_concepts = [
             views[target_id]
-            for target_id in target_ids
+            for target_id in dict.fromkeys(e["object_id"] for e in maps_to_edges)
             if views.get(target_id) and views[target_id]["standard_concept"]
         ]
-        return {"source": source, "standard_concepts": standard_concepts}
+        value_concepts = [
+            {
+                "relationship_id": edge["predicate_id"],
+                "target_concept": views[edge["object_id"]],
+            }
+            for edge in value_edges
+            if edge["object_id"] in views
+            and views[edge["object_id"]]["standard_concept"]
+        ]
+        other_links = [
+            {"relationship_id": edge["predicate_id"], "target_concept": views[edge["object_id"]]}
+            for edge in other_edges if edge["object_id"] in views
+        ]
+        return {
+            "source": source,
+            "standard_concepts": standard_concepts,
+            "value_concepts": value_concepts,
+            "other_links": other_links,
+        }
 
     # ------------------------------------------------------------------
     # Neighbourhood
@@ -578,14 +698,7 @@ class GraphService:
             view = views.get(nid)
             if view:
                 neighbors.append(
-                    {
-                        "concept_id": view["concept_id"],
-                        "concept_name": view["concept_name"],
-                        "vocabulary_id": view["vocabulary_id"],
-                        "domain_id": view["domain_id"],
-                        "concept_class_id": view["concept_class_id"],
-                        "standard_concept": view["standard_concept"],
-                    }
+                    project_payload(view, detail="full")
                 )
 
         terminated_reason = data["terminated_reason"]

@@ -63,7 +63,7 @@ Add an MCP tool when the capability should participate in tool discovery or be a
 
 Tool expectations:
 
-1. validate and clamp inputs
+1. validate inputs; reject out-of-range values, with bounds defined in the schema
 2. call a service
 3. call an adapter directly only when the capability is intentionally adapter-shaped and there is no service abstraction
 4. translate exceptions into MCP-safe error dicts
@@ -109,6 +109,20 @@ Preferred test seams:
 - test REST routes with `fastapi.testclient.TestClient`
 
 The goal is to keep each layer testable without needing the full deployment stack.
+
+### Refreshing the bundled pack concept snapshot
+
+Bundled knowledge packs reference OMOP concepts by ID. The committed snapshot
+lets unit tests validate those references without a vocabulary database, while an
+optional integration test checks the same references against a released
+vocabulary.
+
+Set `GROUNDWORKERS_CONFIG_PATH` to a config backed by a released vocabulary, then
+run `python -m tests.support.pack_concepts --check` to check for drift. After an
+intentional vocabulary update, run `python -m tests.support.pack_concepts --write`
+and review the resulting changes to `tests/support/pack_concepts.json`. Snapshot
+generation refuses the small seeded CI fixture because it does not contain the
+full set of concepts named by the packs.
 
 ## Practical checklist
 

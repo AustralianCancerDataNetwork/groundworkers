@@ -215,7 +215,7 @@ def test_search_tools_expose_the_characterized_vocab_service(tmp_path) -> None:
     assert navigation["results"][0]["standard_concepts"][0]["concept_id"] == 1
 
 
-def test_fulltext_in_process_call_keeps_runtime_limit_clamp(
+def test_fulltext_tool_passes_schema_bounded_limit(
     tmp_path, monkeypatch
 ) -> None:
     service = _service(tmp_path)
@@ -229,8 +229,8 @@ def test_fulltext_in_process_call_keeps_runtime_limit_clamp(
     server = GroundworkersMCPServer("search-test")
     register_search_tools(server, service)
 
-    server.call("concept_search_fulltext", query="diabetes", limit=40)
-    server.call("concept_search_fulltext", query="diabetes", limit=100)
+    server.call("concept_search_fulltext", query="diabetes", limit=30)
+    server.call("concept_search_fulltext", query="diabetes", limit=30)
 
     assert received_limits == [30, 30]
 
