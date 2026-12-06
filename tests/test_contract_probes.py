@@ -213,3 +213,58 @@ def test_cli_rejects_unknown_selection(monkeypatch, capsys):
     assert exc.value.code == 2
     assert "unknown probe IDs" in capsys.readouterr().err
     run_all.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("actual", "expected", "status"),
+    [
+        (True, True, probes.PASS),
+        ([True], [True], probes.PASS),
+        ({"nested": [False]}, {"nested": [False]}, probes.PASS),
+        (1, True, probes.FAIL),
+        ([1], [True], probes.FAIL),
+        ({"nested": [1]}, {"nested": [True]}, probes.FAIL),
+    ],
+)
+def test_equals_distinguishes_boolean_and_numeric_types(
+    actual, expected, status, oracle
+):
+    response = {**RESPONSE, "body": {"value": actual}}
+    assert (
+        probes.check_call(
+            {"equals": {"path": "value", "value": expected}}, response, oracle
+        )[0]
+        == status
+    )
+
+
+@pytest.mark.parametrize(
+    ("actual", "expected"),
+    [(0, False), ([1], [True]), ({"value": 0}, {"value": False})],
+)
+def test_row_matching_preserves_boolean_types(actual, expected, oracle):
+    response = {**RESPONSE, "body": {"rows": [{"active": actual}]}}
+    check = {
+        "row": {
+            "path": "rows",
+            "where": {},
+            "any_of_fields": {"active": [expected]},
+        }
+    }
+    assert probes.check_call(check, response, oracle)[0] == probes.FAIL
+
+
+@pytest.mark.parametrize("bad_id", [201826.9, "201826", True, None])
+@pytest.mark.parametrize(
+    "check_name", ["ids_equal", "ids_include", "ids_exclude", "all_descend_from"]
+)
+def test_id_checks_reject_non_integer_response_ids(bad_id, check_name, oracle):
+    response = {**RESPONSE, "body": {"ids": [bad_id]}}
+    check = (
+        {"all_descend_from": {"path": "ids[]", "ancestor": 1}}
+        if check_name == "all_descend_from"
+        else {check_name: {"path": "ids[]", "ids": [201826]}}
+    )
+    with pytest.raises(ValueError, match="non-integer response IDs"):
+        probes.check_call(check, response, oracle)
+    oracle.not_descendants.assert_not_called()

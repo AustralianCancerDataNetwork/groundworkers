@@ -138,12 +138,40 @@ def _row_field(row: Any, path: str) -> Any:
 _ABSENT = object()
 
 
+def _same_value(actual: Any, expected: Any) -> bool:
+    """Compare nested response values while keeping booleans distinct from numbers."""
+    if isinstance(actual, bool) or isinstance(expected, bool):
+        return type(actual) is type(expected) and actual == expected
+    if isinstance(actual, dict) and isinstance(expected, dict):
+        return actual.keys() == expected.keys() and all(
+            _same_value(actual[key], expected[key]) for key in actual
+        )
+    if isinstance(actual, list) and isinstance(expected, list):
+        return len(actual) == len(expected) and all(
+            _same_value(left, right)
+            for left, right in zip(actual, expected, strict=True)
+        )
+    return actual == expected
+
+
+def _response_ids(values: list[Any], path: str) -> set[int]:
+    invalid = [
+        value
+        for value in values
+        if isinstance(value, bool) or not isinstance(value, int)
+    ]
+    if invalid:
+        raise ValueError(f"{path} contains non-integer response IDs: {invalid!r}")
+    return set(values)
+
+
 def _check_row(rows: list[Any], spec: dict[str, Any]) -> CheckResult:
     matching = [
         row
         for row in rows
         if all(
-            _row_field(row, field) == value for field, value in spec["where"].items()
+            _same_value(_row_field(row, field), value)
+            for field, value in spec["where"].items()
         )
     ]
     if not matching:
@@ -151,7 +179,7 @@ def _check_row(rows: list[Any], spec: dict[str, Any]) -> CheckResult:
     for row in matching:
         for field, allowed in spec["any_of_fields"].items():
             value = _row_field(row, field)
-            if value in allowed:
+            if any(_same_value(value, candidate) for candidate in allowed):
                 return PASS, f"{field}={value!r}"
     return FAIL, f"matching rows do not satisfy {spec['any_of_fields']}"
 
@@ -191,7 +219,7 @@ def _check_body(
     if name == "equals":
         expected = spec["value"]
         return (
-            PASS if value == expected else FAIL
+            PASS if _same_value(value, expected) else FAIL
         ), f"{path}={value!r} (want {expected!r})"
     if name == "gte":
         minimum = spec["value"]
@@ -206,7 +234,7 @@ def _check_body(
         return (FAIL, f"found {hits}") if hits else (PASS, f"none of {spec['values']}")
     if name == "row":
         return _check_row(value, spec)
-    return _check_ids(name, {int(item) for item in value}, spec, oracle)
+    return _check_ids(name, _response_ids(value, path), spec, oracle)
 
 
 def _check_any_of(
