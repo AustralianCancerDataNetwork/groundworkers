@@ -102,11 +102,7 @@ Channel counts apply before the merged-list limit. With `standard_only=true`, th
 post-filtering, deduplication within each channel, and `per_channel_limit`. The direct Python
 service and REST endpoint also return each channel's result list.
 
-`parent_ids` restricts every channel to descendants of any listed concept.
-A listed concept qualifies through its stored self-ancestry. Embedding search
-checks the nearest 100 neighbours against the hierarchy. With `standard_only=true`,
-the hierarchy check applies to the resulting standard concepts. If the embedding
-channel is short, try a lexical search or a broader parent.
+`parent_ids` restricts every channel to descendants of any listed concept. A listed concept qualifies through its stored self-ancestry. Embedding search checks the nearest 100 neighbours against the hierarchy. With `standard_only=true`, the hierarchy check applies to the resulting standard concepts. If the embedding channel is short, try a lexical search or a broader parent.
 
 With `standard_only=true`, retrieval can find non-standard sources. Groundworkers replaces those hits with their standard OMOP `Maps to` targets in the requested domain and deduplicates the results. For each mapped candidate, `retrieved_by` includes the source retrieval channels and `maps_to`. Each `reached_via` entry identifies the source concept, its vocabulary and the channel that found it. Embedding entries also include similarity when available. When a mapping leads outside the requested domain, `warnings` names up to three such targets with their source names.
 
