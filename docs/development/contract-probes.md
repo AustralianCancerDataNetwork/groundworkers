@@ -59,3 +59,25 @@ Set `pending: "reason"` for a known contract failure. The probe still runs and
 its failed checks appear in the report without failing the suite. A pending probe
 whose checks all pass is reported as **now passing** so the flag can be removed.
 Unexpected failures, runner errors and inconclusive probes give a nonzero exit code.
+
+## Check Python network access
+
+Run the full suite with the Python socket guard enabled:
+
+```sh
+make contract-probes-offline
+```
+
+The guard runs inside the server subprocess. It allows Unix sockets, loopback
+addresses, `localhost`, and hosts explicitly allowed with `--allow-host HOST`
+or `--allow-host HOST:PORT`. Addresses that an allowed name resolves to are
+allowed on the same terms. A PostgreSQL server on another machine can be
+allowed with its hostname and port. Blocked attempts include the socket API,
+destination, and Python call stack in the summary and the per-run network JSON
+file. Any blocked attempt fails the run.
+
+This checks calls made through Python's socket module, including DNS lookups.
+It does not observe native code that opens connections itself, or child
+processes. The PostgreSQL driver connects through libpq, so the guard sees
+Python lookups of a database host but not the database connection. In particular, DuckDB's VSS extension installer uses native
+network code. Install VSS during deployment preparation.

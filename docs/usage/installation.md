@@ -51,7 +51,15 @@ python -c "import duckdb; c = duckdb.connect(); c.install_extension('vss'); c.cl
 
 VSS extensions are specific to the DuckDB version and platform. Use the version
 recorded with your prepared files. The embedding reader loads VSS when opening
-the store and may attempt a network installation if the extension is missing.
+the store. If the extension is missing, DuckDB may attempt a native network
+installation. The Python socket guard cannot observe that native request, so
+install VSS during preparation.
+
+Loading the configuration resolves the host name of every configured database
+connection, including connections Groundworkers does not use. A name that does
+not resolve is tolerated, but on a closed network the lookup can wait for the
+resolver timeout. Keep only the connections the site uses, or make sure each
+host name resolves locally.
 Budget RAM for both the vectors and HNSW index; filtered searches may use exact scans.
 
 ## Shared stack prerequisite

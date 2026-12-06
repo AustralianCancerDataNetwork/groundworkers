@@ -1,4 +1,4 @@
-.PHONY: setup test lint typecheck check describe inspector contract-probes
+.PHONY: setup test lint typecheck check describe inspector contract-probes contract-probes-offline
 
 PYTHON := .venv/bin/python3
 # Empty = the server-specific lookup (OA_CONFIG_PATH, then ~/.config/omop/config.toml).
@@ -30,3 +30,6 @@ check: typecheck lint test
 
 contract-probes:
 	$(PYTHON) -m tests.support.contract_probes --suite full
+
+contract-probes-offline:
+	$(PYTHON) -m tests.support.contract_probes --suite full --no-network
