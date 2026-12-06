@@ -7,6 +7,7 @@ import pytest
 
 from tests.conftest import _missing_required_tests, _required_test_failures
 from tests.integration import conftest as graph_integration
+from tests.support import integration as integration_loader
 
 
 @pytest.fixture(autouse=True)
@@ -33,7 +34,7 @@ def test_bad_config_fails_required_preflight(monkeypatch):
     def invalid_config(**_kwargs):
         raise ValueError("invalid fixture config")
 
-    monkeypatch.setattr(graph_integration, "build_app_config", invalid_config)
+    monkeypatch.setattr(integration_loader, "build_app_config", invalid_config)
 
     with pytest.raises(ValueError, match="invalid fixture config"):
         graph_integration._load_graph_adapter()
@@ -49,9 +50,9 @@ def test_bad_config_fails_required_preflight(monkeypatch):
 def test_missing_or_unavailable_adapter_fails_required_preflight(
     monkeypatch, adapter, message
 ):
-    monkeypatch.setattr(graph_integration, "build_app_config", lambda **_kwargs: object())
+    monkeypatch.setattr(integration_loader, "build_app_config", lambda **_kwargs: object())
     monkeypatch.setattr(
-        graph_integration,
+        integration_loader,
         "build_adapters",
         lambda _config: SimpleNamespace(omop_graph=adapter),
     )

@@ -1,0 +1,30 @@
+{
+  "concepts": {
+    "1340204": {
+      "concept_name": "History of event",
+      "invalid_reason": null,
+      "standard_concept": true,
+      "vocabulary_id": "OMOP Extension"
+    },
+    "4167217": {
+      "concept_name": "Family history of clinical finding",
+      "invalid_reason": null,
+      "standard_concept": true,
+      "vocabulary_id": "SNOMED"
+    },
+    "4182210": {
+      "concept_name": "Dementia",
+      "invalid_reason": null,
+      "standard_concept": true,
+      "vocabulary_id": "SNOMED"
+    },
+    "4326002": {
+      "concept_name": "Family history of dementia",
+      "invalid_reason": null,
+      "standard_concept": true,
+      "vocabulary_id": "SNOMED"
+    }
+  },
+  "schema": "groundworkers.pack-concepts/v1",
+  "vocabulary_version": "2025-02-01 SNOMED CT International Edition; 2025-03-01 SNOMED CT US Edition; 2025-04-09 SNOMED CT UK Edition"
+}
