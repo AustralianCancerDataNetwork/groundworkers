@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from collections import defaultdict, deque
+from collections.abc import Callable
+from functools import partial
+from math import inf
 from typing import Annotated, Any
 
 from pydantic import Field
@@ -11,6 +15,12 @@ from groundworkers.base.ancestry import (
 )
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.results import (
+    fits_tool_budget,
+    largest_fitting_response,
+    trim_response_list,
+    trim_response_lists,
+)
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.graph import GraphService
 from groundworkers.toolsets import Toolset
@@ -23,6 +33,113 @@ _ConceptClassIds = Annotated[
         description="Only descendants in these concept classes, for example ['Clinical Drug']. Use for drugs, where depth is not specificity.",
     ),
 ]
+
+
+def _set_descendant_page_fields(response: dict[str, Any], *, size_limited: bool) -> None:
+    returned = len(response["descendants"])
+    next_offset = response["offset"] + returned
+    more = next_offset < response["total"]
+    response.update(
+        returned=returned,
+        truncated=more,
+        next_offset=next_offset if more else None,
+        size_limited=size_limited,
+    )
+
+
+def _set_ancestor_fields(response: dict[str, Any], *, size_limited: bool) -> None:
+    response.update(
+        returned=len(response["ancestors"]),
+        size_limited=size_limited,
+        selection_complete=not size_limited,
+    )
+
+
+def _fit_counted_list(
+    response: dict[str, Any],
+    list_key: str,
+    set_fields: Callable[..., None],
+) -> dict[str, Any]:
+    """Fill the count fields, then trim ``list_key`` and refill them if over budget."""
+    set_fields(response, size_limited=False)
+    result, _ = trim_response_list(
+        response, list_key, update_trimmed=partial(set_fields, size_limited=True)
+    )
+    return result
+
+
+def _fit_relationships(response: dict[str, Any]) -> dict[str, Any]:
+    """Cap both directions at the same row count, keeping each direction's leading rows."""
+    response = {**response, "size_limited": False}
+    outbound, inbound = response["outbound"], response["inbound"]
+
+    def capped(count: int) -> dict[str, Any]:
+        returned = min(count, len(outbound)) + min(count, len(inbound))
+        return {
+            **response,
+            "outbound": outbound[:count],
+            "inbound": inbound[:count],
+            "returned": returned,
+            "truncated": returned < response["total"],
+            "size_limited": True,
+        }
+
+    if fits_tool_budget(response):
+        return response
+    fitted = largest_fitting_response(capped, max(len(outbound), len(inbound)))
+    if fitted is None:
+        # Metadata alone is over budget; this returns the bounded error.
+        fitted, _ = trim_response_lists(capped(0), ("outbound", "inbound"))
+    return fitted
+
+
+def _neighbors_by_depth(
+    seed: int, edges: list[dict[str, Any]], neighbors: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    outgoing: defaultdict[int, list[int]] = defaultdict(list)
+    for edge in edges:
+        outgoing[edge["subject_id"]].append(edge["object_id"])
+
+    depth = {seed: 0}
+    frontier = deque([seed])
+    while frontier:
+        subject = frontier.popleft()
+        for neighbor in outgoing[subject]:
+            if neighbor not in depth:
+                depth[neighbor] = depth[subject] + 1
+                frontier.append(neighbor)
+    return sorted(
+        neighbors,
+        key=lambda row: (depth.get(row["concept_id"], inf), row["concept_id"]),
+    )
+
+
+def _set_limited_neighborhood(response: dict[str, Any]) -> None:
+    neighbor_ids = {row["concept_id"] for row in response["neighbors"]}
+    kept_ids = {response["concept_id"], *neighbor_ids}
+    response.update(
+        neighbor_count=len(response["neighbors"]),
+        edges=[
+            edge
+            for edge in response["edges"]
+            if edge["subject_id"] in kept_ids and edge["object_id"] in kept_ids
+        ],
+        terminated_early=True,
+        terminated_reason="response_size",
+    )
+
+
+def _fit_neighborhood(
+    response: dict[str, Any], *, include_edges: bool
+) -> dict[str, Any]:
+    edges = response["edges"]
+    result, _ = trim_response_list(
+        response if include_edges else {**response, "edges": []},
+        "neighbors",
+        order_for_trim=partial(_neighbors_by_depth, response["concept_id"], edges),
+        update_trimmed=_set_limited_neighborhood,
+    )
+    return result
 
 
 def register_concept_tools(
@@ -126,15 +243,19 @@ def register_concept_tools(
         safe_depth = validate_ancestor_depth(max_depth)
         try:
             ancestors = graph_service.get_ancestors(concept_id, safe_depth)
-            return {
-                "concept_id": concept_id,
-                "ancestors": ancestors,
-                "ancestry_source": "concept_ancestor",
-                "distance_metric": "min_levels_of_separation",
-                "max_depth": safe_depth,
-                "include_self": False,
-                "selection_complete": True,
-            }
+            return _fit_counted_list(
+                {
+                    "concept_id": concept_id,
+                    "ancestors": ancestors,
+                    "total": len(ancestors),
+                    "ancestry_source": "concept_ancestor",
+                    "distance_metric": "min_levels_of_separation",
+                    "max_depth": safe_depth,
+                    "include_self": False,
+                },
+                "ancestors",
+                _set_ancestor_fields,
+            )
         except GroundworkersError as exc:
             return exc.to_dict()
 
@@ -163,8 +284,8 @@ def register_concept_tools(
         levels). Use it after picking a candidate, to check whether a more specific standard
         concept matches every qualifier the source states (for example specimen, site, route or
         form). Each result has domain_id, standard_concept and depth. Results are ordered by depth
-        then concept_id; limit defaults to 50 (range 1..500), offset defaults to 0, and the response
-        includes total, returned and truncated."""
+        then concept_id. The response includes total, returned and truncated.
+        Continue size-limited pages with next_offset."""
         if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
                 "error": True,
@@ -179,22 +300,22 @@ def register_concept_tools(
                 offset=offset,
                 concept_class_ids=concept_class_ids,
             )
-            descendants = page["descendants"]
-            returned = len(descendants)
             class_filter = (
                 {"concept_class_ids": concept_class_ids} if concept_class_ids else {}
             )
-            return {
-                "concept_id": concept_id,
-                "descendants": descendants,
-                "total": page["total"],
-                "returned": returned,
-                "truncated": offset + returned < page["total"],
-                "limit": limit,
-                "offset": offset,
-                "max_depth": max_depth,
-                **class_filter,
-            }
+            return _fit_counted_list(
+                {
+                    "concept_id": concept_id,
+                    "descendants": page["descendants"],
+                    "total": page["total"],
+                    "limit": limit,
+                    "offset": offset,
+                    "max_depth": max_depth,
+                    **class_filter,
+                },
+                "descendants",
+                _set_descendant_page_fields,
+            )
         except GroundworkersError as exc:
             return exc.to_dict()
 
@@ -229,11 +350,13 @@ def register_concept_tools(
                 "message": "concept_id must be a positive integer",
             }
         try:
-            return graph_service.get_edges(
-                concept_id,
-                limit=limit,
-                relationship_ids=relationship_ids,
-                predicate_kinds=predicate_kinds,
+            return _fit_relationships(
+                graph_service.get_edges(
+                    concept_id,
+                    limit=limit,
+                    relationship_ids=relationship_ids,
+                    predicate_kinds=predicate_kinds,
+                )
             )
         except GroundworkersError as exc:
             return exc.to_dict()
@@ -307,7 +430,8 @@ def register_concept_tools(
     ) -> dict[str, Any]:
         """Explore linked concepts across relationship types and domains, up to four hops. Use
         when the relation is unknown; use concept_path for a route or ancestors/descendants for
-        hierarchy. `max_nodes` counts the start; neighbors may include `invalid_reason`."""
+        hierarchy. `max_nodes` counts the start; neighbors may include `invalid_reason`.
+        When a result is cut to fit, request fewer nodes or set include_edges=false."""
         # Follow outgoing edges across domains. predicate_kinds accepts HIERARCHY,
         # IDENTITY, ATTRIBUTE, COMPOSITION and ASSOCIATION. terminated_early and
         # terminated_reason disclose truncation.
@@ -319,13 +443,15 @@ def register_concept_tools(
                 "message": "concept_id must be a positive integer",
             }
         try:
-            return graph_service.get_neighbors(
+            # Edges also establish hop distance when the caller hides them.
+            response = graph_service.get_neighbors(
                 concept_id=concept_id,
                 max_depth=max_depth,
                 predicate_kinds=predicate_kinds,
                 max_nodes=max_nodes,
-                include_edges=include_edges,
+                include_edges=True,
             )
+            return _fit_neighborhood(response, include_edges=include_edges)
         except GroundworkersError as exc:
             return exc.to_dict()
 

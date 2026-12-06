@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9258,
+    "approx_model_visible_tokens": 9273,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 37035,
+    "model_visible_tool_chars": 37095,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
     "tools_exposing_model_name": 0,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 51197,
+    "total_tool_chars": 51258,
     "unbounded_numeric_params": 20
   },
   "tool_metrics": {
@@ -181,13 +181,13 @@
       "unbounded_numeric_params": []
     },
     "concept_descendants": {
-      "chars": 1653,
-      "description_chars": 480,
+      "chars": 1636,
+      "description_chars": 463,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 901,
-      "model_visible_chars": 1400,
+      "model_visible_chars": 1383,
       "output_schema_chars": 85,
       "params": 5,
       "unbounded_numeric_params": [
@@ -315,13 +315,13 @@
       ]
     },
     "concept_neighbors": {
-      "chars": 1200,
-      "description_chars": 252,
+      "chars": 1278,
+      "description_chars": 329,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 683,
-      "model_visible_chars": 952,
+      "model_visible_chars": 1029,
       "output_schema_chars": 83,
       "params": 5,
       "unbounded_numeric_params": [
@@ -920,7 +920,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "List more specific concepts below a concept (stored OMOP hierarchy, up to max_depth\nlevels). Use it after picking a candidate, to check whether a more specific standard\nconcept matches every qualifier the source states (for example specimen, site, route or\nform). Each result has domain_id, standard_concept and depth. Results are ordered by depth\nthen concept_id; limit defaults to 50 (range 1..500), offset defaults to 0, and the response\nincludes total, returned and truncated.",
+      "description": "List more specific concepts below a concept (stored OMOP hierarchy, up to max_depth\nlevels). Use it after picking a candidate, to check whether a more specific standard\nconcept matches every qualifier the source states (for example specimen, site, route or\nform). Each result has domain_id, standard_concept and depth. Results are ordered by depth\nthen concept_id. The response includes total, returned and truncated.\nContinue size-limited pages with next_offset.",
       "inputSchema": {
         "properties": {
           "concept_class_ids": {
@@ -1548,7 +1548,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Explore linked concepts across relationship types and domains, up to four hops. Use\nwhen the relation is unknown; use concept_path for a route or ancestors/descendants for\nhierarchy. `max_nodes` counts the start; neighbors may include `invalid_reason`.",
+      "description": "Explore linked concepts across relationship types and domains, up to four hops. Use\nwhen the relation is unknown; use concept_path for a route or ancestors/descendants for\nhierarchy. `max_nodes` counts the start; neighbors may include `invalid_reason`.\nWhen a result is cut to fit, request fewer nodes or set include_edges=false.",
       "inputSchema": {
         "properties": {
           "concept_id": {

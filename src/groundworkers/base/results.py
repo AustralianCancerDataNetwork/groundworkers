@@ -1,8 +1,102 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from typing import Any, TypedDict
 
 from pydantic import BaseModel, Field
+from pydantic_core import to_json
+
+TOOL_RESPONSE_BUDGET_BYTES = 65_536
+
+
+def fits_tool_budget(response: dict[str, Any]) -> bool:
+    return len(to_json(response, fallback=str, indent=2)) <= TOOL_RESPONSE_BUDGET_BYTES
+
+
+def largest_fitting_response(
+    build: Callable[[int], dict[str, Any]], upper: int
+) -> dict[str, Any] | None:
+    """Return ``build(count)`` for the largest count in ``0..upper`` that fits.
+
+    Returns None when even ``build(0)`` exceeds the budget. The serialized size
+    must grow monotonically with the count.
+    """
+    best = build(0)
+    if not fits_tool_budget(best):
+        return None
+    left, right = 1, upper
+    while left <= right:
+        count = (left + right) // 2
+        candidate = build(count)
+        if fits_tool_budget(candidate):
+            best = candidate
+            left = count + 1
+        else:
+            right = count - 1
+    return best
+
+
+def trim_response_lists(
+    response: dict[str, Any],
+    list_keys: Sequence[str],
+    *,
+    update_trimmed: Callable[[dict[str, Any]], None] | None = None,
+) -> tuple[dict[str, Any], bool]:
+    """Trim lists from their ends, in key order, until the response fits.
+
+    A later list is cut only after every earlier list is empty. A trimmed
+    response can update its metadata or dependent lists before measurement.
+    """
+    if fits_tool_budget(response):
+        return response, False
+
+    current = response
+    for key in list_keys:
+        items = current.get(key) or []
+        if not items:
+            continue
+
+        def prefix(
+            count: int,
+            base: dict[str, Any] = current,
+            key: str = key,
+            items: list[Any] = items,
+        ) -> dict[str, Any]:
+            candidate = {**base, key: items[:count]}
+            if update_trimmed is not None:
+                update_trimmed(candidate)
+            return candidate
+
+        best = largest_fitting_response(prefix, len(items))
+        if best is not None:
+            return best, True
+        current = {**current, key: []}
+
+    error = {
+        "error": True,
+        "code": "QUERY_ERROR",
+        "message": "Response metadata exceeds the size budget. Try a narrower request.",
+    }
+    empty = {**{key: [] for key in list_keys}, **error}
+    return (empty if fits_tool_budget(empty) else error), True
+
+
+def trim_response_list(
+    response: dict[str, Any],
+    list_key: str,
+    *,
+    order_for_trim: Callable[[list[Any]], list[Any]] | None = None,
+    update_trimmed: Callable[[dict[str, Any]], None] | None = None,
+) -> tuple[dict[str, Any], bool]:
+    """Keep the longest prefix of one list that fits FastMCP's text serialization.
+
+    ``order_for_trim`` reorders the list only when the response must be cut.
+    """
+    if fits_tool_budget(response):
+        return response, False
+    if order_for_trim is not None:
+        response = {**response, list_key: order_for_trim(response[list_key])}
+    return trim_response_lists(response, (list_key,), update_trimmed=update_trimmed)
 
 
 class DetailResult(BaseModel):
