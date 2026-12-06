@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import sqlalchemy as sa
+from omop_alchemy.cdm.model.vocabulary import Vocabulary
 
 from groundworkers.services.knowledge import KnowledgeCatalogue
 from tests.support.integration import load_graph_adapter
@@ -84,22 +85,12 @@ def pack_concept_references(
     )
 
 
-def is_seeded_fixture(graph_adapter: Any) -> bool:
-    """True when the adapter's vocabulary database contains only the CI fixture."""
-    with graph_adapter._integration_vocab_engine.connect() as connection:
-        versions = connection.execute(
-            sa.text("SELECT DISTINCT vocabulary_version FROM vocabulary")
-        ).scalars().all()
-    return bool(versions) and all(version == "fixture" for version in versions)
-
-
 def _snomed_vocabulary_version(graph_adapter: Any) -> str:
     with graph_adapter._integration_vocab_engine.connect() as connection:
         versions = connection.execute(
-            sa.text(
-                "SELECT DISTINCT vocabulary_version FROM vocabulary "
-                "WHERE vocabulary_id = 'SNOMED'"
-            )
+            sa.select(Vocabulary.vocabulary_version)
+            .where(Vocabulary.vocabulary_id == "SNOMED")
+            .distinct()
         ).scalars().all()
     unique_versions = sorted(set(versions))
     if len(unique_versions) != 1:
@@ -108,6 +99,11 @@ def _snomed_vocabulary_version(graph_adapter: Any) -> str:
             f"{unique_versions or 'no SNOMED vocabulary'}"
         )
     return str(unique_versions[0])
+
+
+def is_seeded_fixture(graph_adapter: Any) -> bool:
+    """True when the adapter's vocabulary is the seeded CI fixture, not a release."""
+    return _snomed_vocabulary_version(graph_adapter) == "fixture"
 
 
 def snapshot_document(
