@@ -143,6 +143,22 @@ def test_invalid_embedding_configuration_falls_back_to_lexical_graph(monkeypatch
     assert "lexical grounding remains available" in detail
 
 
+def test_probe_reports_a_graph_timeout_as_unavailable(monkeypatch):
+    from groundworkers.base.errors import query_timeout_error
+
+    adapter = OmopGraphAdapter(_engine_with_graph_tables())
+
+    def time_out():
+        raise query_timeout_error()
+
+    monkeypatch.setattr(adapter._kg, "_build", time_out)
+
+    available, detail = adapter.probe()
+
+    assert available is False
+    assert detail is not None and "timed out" in detail
+
+
 def test_cdm_only_configuration_builds_a_lexical_graph(monkeypatch):
     captured: dict[str, object] = {}
 

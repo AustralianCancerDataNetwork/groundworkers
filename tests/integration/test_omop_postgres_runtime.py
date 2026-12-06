@@ -49,6 +49,29 @@ def indexed_runtime_config():
 
 
 @pytest.mark.required_integration
+def test_postgres_runtime_connections_keep_statement_timeout():
+    if os.getenv("GROUNDWORKERS_REQUIRE_INTEGRATION") != "1":
+        pytest.skip("PostgreSQL connections are checked in the required database lane")
+    config = build_app_config(
+        config_path=os.getenv("GROUNDWORKERS_CONFIG_PATH") or os.getenv("GROUNDWORKERS_CONFIG")
+    )
+    engines = dict.fromkeys((config.cdm_engine, config.cdm_vocab_engine))
+    try:
+        for engine in engines:
+            with engine.connect() as first, engine.connect() as second:
+                assert first.scalar(text("SHOW statement_timeout")) == "1min"
+                first.rollback()
+                assert first.scalar(text("SHOW statement_timeout")) == "1min"
+                assert second.scalar(text("SHOW statement_timeout")) == "1min"
+            engine.dispose()
+            with engine.connect() as fresh:
+                assert fresh.scalar(text("SHOW statement_timeout")) == "1min"
+    finally:
+        for engine in engines:
+            engine.dispose()
+
+
+@pytest.mark.required_integration
 def test_postgres_created_indexes_reflect_and_serve_normalized_search(
     indexed_runtime_config,
 ):

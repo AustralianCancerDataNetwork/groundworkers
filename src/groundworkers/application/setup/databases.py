@@ -45,7 +45,7 @@ from groundworkers.application.setup.models import (
     ResourceDiagnostic,
 )
 from groundworkers.base.database import (
-    create_runtime_cdm_engines,
+    create_cdm_read_engines,
     duckdb_file_path,
     validate_duckdb_embedding_file,
 )
@@ -272,7 +272,7 @@ def _verify_cdm_target(
         resolved_cdm_database = target.resolved_cdm_database
         if resolved_cdm_database is None:
             raise ValueError("CDM database configuration is missing")
-        engines = create_runtime_cdm_engines(resolved_cdm_database)
+        engines = create_cdm_read_engines(resolved_cdm_database)
         primary_engine, vocab_engine = engines
         with primary_engine.connect() as primary, vocab_engine.connect() as vocab:
             try:

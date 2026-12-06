@@ -1,11 +1,15 @@
 """Connection policy for serving existing CDM databases."""
 
 from pathlib import Path
+from typing import Any
 
 from oa_configurator import ConfigurationError, ResolvedCDMDatabase, ResolvedVectorStore
 from omop_alchemy.config import create_cdm_engines
+from sqlalchemy import event
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import NoSuchModuleError
+
+POSTGRES_STATEMENT_TIMEOUT_MS = 60_000
 
 
 def duckdb_file_path(database: str | None) -> Path:
@@ -66,7 +70,28 @@ def validate_duckdb_embedding_file(
 
 
 def create_runtime_cdm_engines(resolved: ResolvedCDMDatabase) -> tuple[Engine, Engine]:
-    """Open a DuckDB CDM read-only; retain the existing policy for other dialects."""
+    """Open serving engines with a session timeout on each Postgres connection."""
+    engines = create_cdm_read_engines(resolved)
+    for engine in dict.fromkeys(engines):
+        if engine.dialect.name == "postgresql":
+            # Claim validation can already have opened a pooled connection.
+            engine.dispose()
+            event.listen(engine, "connect", _set_statement_timeout)
+    return engines
+
+
+def _set_statement_timeout(connection: Any, _record: Any) -> None:
+    autocommit = connection.autocommit
+    connection.autocommit = True
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(f"SET statement_timeout = {POSTGRES_STATEMENT_TIMEOUT_MS}")
+    finally:
+        connection.autocommit = autocommit
+
+
+def create_cdm_read_engines(resolved: ResolvedCDMDatabase) -> tuple[Engine, Engine]:
+    """Open CDM engines for reads, using read-only mode for DuckDB files."""
     connections = (resolved.connection, resolved.vocab_connection)
     if not any(connection.dialect_name == "duckdb" for connection in connections):
         return create_cdm_engines(resolved, register_claims=False)

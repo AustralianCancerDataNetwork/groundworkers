@@ -17,6 +17,7 @@ from groundworkers.base.params import (
 from groundworkers.base.relationships import MAPS_TO_IDS
 from groundworkers.base.results import embedding_result_count
 from groundworkers.base.sql import NormalizationProfile
+from groundworkers.base.workers import run_blocking
 from groundworkers.services.ancestry import (
     ancestor_path_evidence,
     resolve_nearest_target,
@@ -531,7 +532,7 @@ class MappingService:
                     )
                     if standard_only
                     else per_channel_limit,
-                    domain=self._vocab.resolve_domain(domain)
+                    domain=await run_blocking(self._vocab.resolve_domain, domain)
                     if standard_only
                     else domain,
                     vocabulary=vocabulary_id,
@@ -541,7 +542,8 @@ class MappingService:
                 )
             except GroundworkersError as exc:
                 embedding_result = exc
-        return self.concept_candidate_bundle(
+        return await run_blocking(
+            self.concept_candidate_bundle,
             query,
             domain=domain,
             vocabulary_id=vocabulary_id,
@@ -851,7 +853,8 @@ class MappingService:
                 vocabulary_id=vocabulary_id or None,
                 parent_ids=tuple(parent_ids) if parent_ids else None,
             )
-        return self.concept_nearest_standard_ancestor(
+        return await run_blocking(
+            self.concept_nearest_standard_ancestor,
             query=query,
             concept_id=concept_id,
             domain=domain,

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterator
 from typing import Literal, cast, get_args
 from uuid import uuid4
 
@@ -80,7 +81,41 @@ class GroundworkersError(Exception):
         super().__init__(self.message)
 
     def to_dict(self) -> dict[str, str | bool]:
+        # Thin tool functions can serialize this before reaching the MCP guard.
+        if self.code != "QUERY_TIMEOUT" and is_query_canceled(self):
+            return query_timeout_error().to_dict()
         return {"error": True, "code": self.code, "message": self.message}
+
+
+def exception_chain(exc: BaseException) -> Iterator[object]:
+    """Walk driver and Python exception links without revisiting an error."""
+    pending: list[object] = [exc]
+    seen: set[int] = set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        yield current
+        for attr in ("orig", "__cause__", "__context__"):
+            nested = getattr(current, attr, None)
+            if nested is not None:
+                pending.append(nested)
+
+
+def is_query_canceled(exc: BaseException) -> bool:
+    """Find the PostgreSQL query-cancel SQLSTATE in driver and wrapper errors."""
+    return any(
+        getattr(current, "sqlstate", None) == "57014"
+        or getattr(current, "pgcode", None) == "57014"
+        for current in exception_chain(exc)
+    )
+
+
+def query_timeout_error() -> GroundworkersError:
+    return GroundworkersError(
+        "QUERY_TIMEOUT", "The database query timed out. Narrow the request and try again."
+    )
 
 
 def embedding_store_error(exc: BaseException) -> GroundworkersError | None:

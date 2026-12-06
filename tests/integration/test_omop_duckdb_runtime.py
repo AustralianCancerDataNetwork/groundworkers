@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
 import subprocess
 import sys
 from datetime import date
 from pathlib import Path
+from threading import Event
 from unittest.mock import Mock
 
 import numpy as np
 import pytest
 import sqlalchemy as sa
+from mcp.server.fastmcp import FastMCP
+from mcp.shared.memory import create_connected_server_and_client_session
 from oa_configurator import (
     CDMDatabaseConfig,
     ConfigurationError,
@@ -306,6 +310,46 @@ def test_duckdb_serves_lexical_graph_and_named_relationship_queries(duckdb_app):
     )
     assert neighborhood["returned_edge_count"] == 1
     assert neighborhood["edges"][0]["object_id"] == 13
+
+
+def test_duckdb_mcp_overlaps_reads_on_separate_connections(duckdb_app, monkeypatch):
+    captured: list[FastMCP] = []
+    monkeypatch.setattr(FastMCP, "run", lambda app, **_: captured.append(app))
+    server = GroundworkersMCPServer("duckdb-concurrency")
+    release = Event()
+
+    async def invoke():
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+
+        @server.tool()
+        def hold_connection() -> dict[str, int | bool]:
+            with duckdb_app.config.cdm_vocab_engine.connect() as connection:
+                value = connection.scalar(sa.text("SELECT 1"))
+                loop.call_soon_threadsafe(started.set)
+                return {"value": value, "released": release.wait(timeout=5)}
+
+        @server.tool()
+        def read_vocabulary() -> dict[str, int]:
+            matches = duckdb_app.services.vocab.search_exact("Diabetes mellitus")
+            return {"concept_id": matches[0].concept["concept_id"]}
+
+        server.run()
+        async with create_connected_server_and_client_session(
+            captured[0]._mcp_server
+        ) as session:
+            slow = asyncio.create_task(session.call_tool("hold_connection", {}))
+            try:
+                await asyncio.wait_for(started.wait(), timeout=5)
+                fast = await asyncio.wait_for(session.call_tool("read_vocabulary", {}), timeout=5)
+                assert not slow.done()
+                assert fast.structuredContent == {"concept_id": 11}
+            finally:
+                release.set()
+                result = await asyncio.wait_for(slow, timeout=5)
+            assert result.structuredContent == {"value": 1, "released": True}
+
+    asyncio.run(invoke())
 
 
 def test_duckdb_embedding_reader_serves_stored_and_encoded_queries(

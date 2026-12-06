@@ -10,6 +10,7 @@ from omop_alchemy.cdm.query import ConceptFilter
 from groundworkers.adapters.omop_emb import OmopEmbAdapter
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.workers import run_blocking
 from groundworkers.services.vocab import VocabService, VocabularyTerm
 
 
@@ -101,7 +102,7 @@ class AnswerGrounding:
         limit: int,
         include_embedding: bool,
     ) -> dict[str, Any]:
-        answer = _match_answer(self._vocab, question_concept_id, query, filters)
+        answer = await run_blocking(_match_answer, self._vocab, question_concept_id, query, filters)
         scores, detail = {}, None
         if ranker := self._ranker(answer, include_embedding):
             try:

@@ -29,7 +29,7 @@ from groundworkers.application.setup.models import (
     EmbeddingPopulationRequest,
 )
 from groundworkers.base.database import (
-    create_runtime_cdm_engines,
+    create_cdm_read_engines,
     duckdb_file_path,
     validate_duckdb_embedding_file,
 )
@@ -255,7 +255,7 @@ def _cdm_session_factory_and_engines(
     database = resolver.resolve_database(groundworkers.cdm_db)
     if not isinstance(database, ResolvedCDMDatabase):
         raise ValueError("Groundworkers cdm_db must resolve to a CDM database.")
-    primary_engine, vocab_engine = create_runtime_cdm_engines(database)
+    primary_engine, vocab_engine = create_cdm_read_engines(database)
     session_factory = cdm_sessionmaker(
         database, primary=primary_engine, vocab=vocab_engine
     )

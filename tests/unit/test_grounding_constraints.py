@@ -380,7 +380,7 @@ def test_concept_views_are_requested_only_for_returned_concepts() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_embedding_tier_requires_a_query_encoder() -> None:
+def test_embedding_tier_requires_a_query_encoder(monkeypatch) -> None:
     """A store plus a model is not enough to run the embedding tier.
 
     The read-oriented graph is built with ``write=False``, and omop-graph only
@@ -403,8 +403,8 @@ def test_embedding_tier_requires_a_query_encoder() -> None:
     # the only remaining difference between the two adapters.
     without_encoder._embedding_configured = True
     with_encoder._embedding_configured = True
-    without_encoder._kg = object()  # type: ignore[assignment]
-    with_encoder._kg = object()  # type: ignore[assignment]
+    monkeypatch.setattr(without_encoder, "_get_kg", object)
+    monkeypatch.setattr(with_encoder, "_get_kg", object)
 
     assert without_encoder.embedding_resolver_active is False
     assert with_encoder.embedding_resolver_active is True

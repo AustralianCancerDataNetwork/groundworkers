@@ -15,6 +15,7 @@ from types import MappingProxyType
 from typing import Annotated, Any, Literal, get_origin, get_type_hints
 from weakref import finalize
 
+from anyio import CapacityLimiter
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel
 
@@ -22,12 +23,18 @@ from groundworkers.base.errors import (
     ERROR_CODES,
     GroundworkersError,
     internal_error_response,
+    is_query_canceled,
+    query_timeout_error,
     scrub_error_message,
 )
+from groundworkers.base.workers import run_blocking, tool_worker_limiter
 from groundworkers.server_instructions import build_instructions
 from groundworkers.toolsets import ToolMeta, select_tools
 
 logger = logging.getLogger(__name__)
+
+# The runtime QueuePool keeps five connections per engine before overflow.
+_TOOL_WORKER_LIMIT = 5
 _READ_ONLY_TOOL_ANNOTATIONS = ToolAnnotations(
     readOnlyHint=True,
     destructiveHint=False,
@@ -168,16 +175,8 @@ class GroundworkersMCPServer:
                 async def guarded(*args: Any, **kwargs: Any) -> Any:
                     try:
                         result = await func(*args, **kwargs)
-                    except GroundworkersError as exc:
-                        result = exc.to_dict()
-                    except ValueError as exc:
-                        result = GroundworkersError("INVALID_INPUT", str(exc)).to_dict()
                     except Exception as exc:
-                        result = internal_error_response(
-                            exc,
-                            logger=logger,
-                            boundary=f"mcp.tool.{tool_name}",
-                        )
+                        result = _tool_failure(exc, tool_name)
                     return _normalise_tool_result(
                         result, tool_name=tool_name, result_model=result_model
                     )
@@ -187,16 +186,8 @@ class GroundworkersMCPServer:
                 def guarded(*args: Any, **kwargs: Any) -> Any:
                     try:
                         result = func(*args, **kwargs)
-                    except GroundworkersError as exc:
-                        result = exc.to_dict()
-                    except ValueError as exc:
-                        result = GroundworkersError("INVALID_INPUT", str(exc)).to_dict()
                     except Exception as exc:
-                        result = internal_error_response(
-                            exc,
-                            logger=logger,
-                            boundary=f"mcp.tool.{tool_name}",
-                        )
+                        result = _tool_failure(exc, tool_name)
                     return _normalise_tool_result(
                         result, tool_name=tool_name, result_model=result_model
                     )
@@ -401,16 +392,13 @@ class GroundworkersMCPServer:
                 "The official MCP Python SDK is required to run the server. Install project dependencies first."
             ) from exc
 
-        # groundworkers is a pure request/response MCP dependency.  Use
-        # stateless_http=True so that each POST is handled independently —
-        # with stateful mode and json_response=True the underlying
-        # StreamableHTTPServerTransport tears down its server runner task
-        # when the first HTTP connection closes, removing the session from
-        # _server_instances.  Subsequent calls with the same session ID then
-        # hit the "Session not found" 404 path.  Stateless mode avoids this:
-        # each request gets a fresh transport context while the adapters
-        # (SQLAlchemy engines, connection pools, OMOP graph state) remain
-        # alive for the process lifetime.
+        # groundworkers is a pure request/response MCP dependency, so each POST
+        # is handled independently (stateless_http=True). In stateful mode with
+        # json_response=True, StreamableHTTPServerTransport tears down its server
+        # runner task when the first HTTP connection closes and removes the
+        # session, so later calls with the same session ID get "Session not
+        # found" (404). The adapters (SQLAlchemy engines, connection pools, OMOP
+        # graph state) live for the lifetime of the process.
         app = FastMCP(
             self.name,
             instructions=self.instructions,
@@ -420,6 +408,7 @@ class GroundworkersMCPServer:
             stateless_http=True,
         )
         available = self.available_tools()
+        limiter = CapacityLimiter(_TOOL_WORKER_LIMIT)
         for tool_name, func in self._tools.items():
             if tool_name not in available:
                 continue
@@ -427,7 +416,7 @@ class GroundworkersMCPServer:
                 name=tool_name,
                 description=inspect.getdoc(func) or "",
                 annotations=self._tool_annotations.get(tool_name),
-            )(func)
+            )(_transport_tool(func, limiter))
         for prompt_name, prompt in self._prompts.items():
             if prompt.arguments is None:
                 app.prompt(
@@ -462,6 +451,35 @@ class GroundworkersMCPServer:
             app.resource(uri, description=description or "")(func)
 
         _install_mcp_argument_validation(app).run(transport=transport)
+
+
+def _transport_tool(
+    func: Callable[..., Any], limiter: CapacityLimiter
+) -> Callable[..., Awaitable[Any]]:
+    is_async = inspect.iscoroutinefunction(func)
+
+    @wraps(func)
+    async def invoke(**kwargs: Any) -> Any:
+        token = tool_worker_limiter.set(limiter)
+        try:
+            if is_async:
+                return await func(**kwargs)
+            return await run_blocking(func, **kwargs)
+        finally:
+            tool_worker_limiter.reset(token)
+
+    # wraps copies advertised metadata, including an explicit __signature__.
+    return invoke
+
+
+def _tool_failure(exc: Exception, tool_name: str) -> dict[str, str | bool]:
+    if isinstance(exc, GroundworkersError):
+        return exc.to_dict()
+    if is_query_canceled(exc):
+        return query_timeout_error().to_dict()
+    if isinstance(exc, ValueError):
+        return GroundworkersError("INVALID_INPUT", str(exc)).to_dict()
+    return internal_error_response(exc, logger=logger, boundary=f"mcp.tool.{tool_name}")
 
 
 def _prompt_arguments(

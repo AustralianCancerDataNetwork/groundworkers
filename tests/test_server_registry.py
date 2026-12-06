@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+from contextvars import ContextVar
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -163,6 +164,63 @@ def test_embedding_store_is_resolved_lazily_and_shared(monkeypatch, tmp_path: Pa
     assert calls == [config.vector_store]
 
 
+@pytest.mark.parametrize("backend_name", ["store", "embedding", "chat", "graph"])
+def test_lazy_backends_build_once_across_threads(
+    backend_name: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from groundworkers.adapters.omop_graph import OmopGraphAdapter
+
+    stack = build_embedding_stack()
+    stack.connections["embedding_main"].database_name = str(tmp_path / "emb.db")
+    add_chat_model(stack)
+    config = build_app_config_from_stack(stack)
+    count = 0
+    count_lock = threading.Lock()
+    started = threading.Event()
+    release = threading.Event()
+    callers = threading.Barrier(8)
+    backend = object()
+
+    def build(*_args: Any) -> object:
+        nonlocal count
+        with count_lock:
+            count += 1
+        started.set()
+        assert release.wait(timeout=5)
+        return backend
+
+    monkeypatch.setattr("omop_emb.backends.open_vector_store_reader", build)
+    monkeypatch.setattr("omop_llm.build_model_backend_from_resolved", build)
+    monkeypatch.setattr(OmopGraphAdapter, "_build_kg", build)
+    adapters = build_adapters(config)
+    assert adapters.omop_graph is not None
+    getter = {
+        "store": adapters.embedding_backend_factory,
+        "embedding": adapters.embedding_model_backend_factory,
+        "chat": adapters.chat_backend_factory,
+        "graph": adapters.omop_graph._get_kg,
+    }[backend_name]
+    assert getter is not None
+
+    def invoke() -> object:
+        callers.wait(timeout=5)
+        return getter()
+
+    try:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [pool.submit(invoke) for _ in range(8)]
+            try:
+                assert started.wait(timeout=5)
+            finally:
+                release.set()
+            assert all(future.result(timeout=5) is backend for future in futures)
+        assert count == 1
+    finally:
+        config.cdm_engine.dispose()
+
+
 def test_streamable_http_transport_runs_in_stateless_json_mode(
     monkeypatch: pytest.MonkeyPatch,
 ):
@@ -305,6 +363,96 @@ def test_fastmcp_preserves_native_async_tool_invocation(
         "code": "BACKEND_UNAVAIL",
         "message": "provider unavailable",
     }
+
+
+def test_fastmcp_sync_tool_does_not_block_other_requests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mcp.server.fastmcp import FastMCP
+
+    captured: list[FastMCP] = []
+    monkeypatch.setattr(FastMCP, "run", lambda app, **_: captured.append(app))
+    server = GroundworkersMCPServer("concurrent-tools")
+    release = threading.Event()
+    finished = threading.Event()
+    binding = ContextVar("request_binding", default="missing")
+
+    async def invoke() -> None:
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+
+        @server.tool()
+        def slow() -> dict[str, bool]:
+            loop.call_soon_threadsafe(started.set)
+            released = release.wait(timeout=3)
+            finished.set()
+            return {"released": released}
+
+        @server.tool()
+        def fast() -> dict[str, str | bool]:
+            request = captured[0]._mcp_server.request_context
+            return {
+                "slow_finished": finished.is_set(),
+                "binding": binding.get(),
+                "has_mcp_request": request.request_id is not None,
+            }
+
+        server.run()
+        async with create_connected_server_and_client_session(
+            captured[0]._mcp_server
+        ) as session:
+            slow_call = asyncio.create_task(session.call_tool("slow", {}))
+            try:
+                await asyncio.wait_for(started.wait(), timeout=5)
+                result = await asyncio.wait_for(session.call_tool("fast", {}), timeout=5)
+                assert result.structuredContent == {
+                    "slow_finished": False,
+                    "binding": "transport-context",
+                    "has_mcp_request": True,
+                }
+            finally:
+                release.set()
+                slow_result = await asyncio.wait_for(slow_call, timeout=5)
+            assert slow_result.structuredContent == {"released": True}
+
+    token = binding.set("transport-context")
+    try:
+        asyncio.run(invoke())
+    finally:
+        binding.reset(token)
+
+
+@pytest.mark.parametrize(
+    ("sqlstate", "expected_code"),
+    [("57014", "QUERY_TIMEOUT"), ("23505", "INTERNAL_ERROR")],
+)
+def test_fastmcp_maps_only_query_cancellation(
+    monkeypatch: pytest.MonkeyPatch, sqlstate: str, expected_code: str
+) -> None:
+    from mcp.server.fastmcp import FastMCP
+    from sqlalchemy.exc import DBAPIError
+
+    captured: list[FastMCP] = []
+    monkeypatch.setattr(FastMCP, "run", lambda app, **_: captured.append(app))
+    server = GroundworkersMCPServer("timeout-mapping")
+
+    class DriverError(Exception):
+        pass
+
+    @server.tool()
+    def failing_query() -> dict[str, Any]:
+        original = DriverError("database detail")
+        original.sqlstate = sqlstate
+        try:
+            raise DBAPIError(None, None, original)
+        except DBAPIError as exc:
+            raise RuntimeError("query failed") from exc
+
+    server.run()
+    _, result = asyncio.run(captured[0].call_tool("failing_query", {}))
+    assert result["code"] == expected_code
+    if expected_code == "QUERY_TIMEOUT":
+        assert "Narrow the request" in result["message"]
 
 
 def test_mcp_transport_rejects_undeclared_arguments_for_builtin_and_plugin_tools(

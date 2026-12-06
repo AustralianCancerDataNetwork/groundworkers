@@ -15,6 +15,7 @@ from omop_graph.reasoning.resolvers.resolvers import (
 )
 
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.workers import run_blocking
 from groundworkers.services.answer_grounding import AnswerGrounding
 from groundworkers.services.graph import GraphService, GroundingPlan
 
@@ -87,8 +88,8 @@ class ConceptGroundingService:
     ) -> dict[str, Any]:
         """MCP-facing grounding with native async embedding resolution."""
         query = _validate_grounding_query(query, limit)
-        filters = self._build_search_constraint(
-            domain, vocabulary_id, standard_only=standard_only, active_only=active_only
+        filters = await run_blocking(
+            self._build_search_constraint, domain, vocabulary_id, standard_only=standard_only, active_only=active_only
         )
         if question_concept_id is not None:
             return await self._answer_service(parent_ids).async_ground(
@@ -98,8 +99,8 @@ class ConceptGroundingService:
                 limit,
                 include_embedding,
             )
-        plan = self._grounding_plan(
-            query, limit, filters, parent_ids, include_embedding
+        plan = await run_blocking(
+            self._grounding_plan, query, limit, filters, parent_ids, include_embedding
         )
         return self._grounding_response(
             await self._graph.async_ground_with_plan(plan), plan, include_embedding
