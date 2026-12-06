@@ -446,6 +446,26 @@ def load_probes(suite: str, only: list[str] | None = None) -> list[dict[str, Any
     return [probe for probe in probes if not only or probe["id"] in only]
 
 
+def _run_session(
+    probes: list[dict[str, Any]], args: argparse.Namespace, network_log: Path | None
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Run the probes, reporting a failed server session instead of raising."""
+    try:
+        results = asyncio.run(
+            run_all(
+                probes,
+                no_network=args.no_network,
+                allow_hosts=args.allow_host,
+                network_log=network_log,
+            )
+        )
+    except Exception as exc:
+        while isinstance(exc, ExceptionGroup) and exc.exceptions:
+            exc = exc.exceptions[0]
+        return [], f"{type(exc).__name__}: {exc}"
+    return results, None
+
+
 def _read_blocked_attempts(network_log: Path) -> list[dict[str, Any]]:
     if not network_log.exists():
         return []
@@ -508,15 +528,10 @@ def main(argv: list[str] | None = None) -> int:
     if network_log:
         output.mkdir(parents=True, exist_ok=True)
         network_log.unlink(missing_ok=True)
-    results = asyncio.run(
-        run_all(
-            probes,
-            no_network=args.no_network,
-            allow_hosts=args.allow_host,
-            network_log=network_log,
-        )
-    )
+    results, session_error = _run_session(probes, args, network_log)
     summary = summary_markdown(results, args.suite)
+    if session_error:
+        summary += f"\n## Session\n\nThe server session failed: {session_error}\n"
     blocked = []
     if network_log:
         blocked = _read_blocked_attempts(network_log)
@@ -534,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     failed = any(
         result["status"] not in {PASS, PENDING, NOW_PASSING} for result in results
     )
-    return int(failed or bool(blocked))
+    return int(failed or bool(blocked) or bool(session_error))
 
 
 if __name__ == "__main__":

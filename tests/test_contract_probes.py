@@ -243,6 +243,25 @@ def test_cli_fails_on_blocked_network_attempt_when_probes_pass(
     capsys.readouterr()
 
 
+def test_cli_reports_network_when_the_server_session_fails(tmp_path, monkeypatch, capsys):
+    attempt = {"api": "socket.connect", "host": "203.0.113.8", "port": 443, "stack": []}
+
+    async def run_all(selected, *, network_log, **_kwargs):
+        network_log.write_text(json.dumps(attempt) + "\n", encoding="utf-8")
+        raise ExceptionGroup("task group", [RuntimeError("server exited")])
+
+    monkeypatch.setattr(probes, "run_all", run_all)
+    output = tmp_path / "output"
+    argv = ["--suite", "fixture", "--no-network", "--output-dir", str(output)]
+    assert probes.main(argv) == 1
+    summary = (output / "summary.md").read_text(encoding="utf-8")
+    assert "The server session failed: RuntimeError: server exited" in summary
+    assert "Blocked attempts: 1" in summary
+    network = json.loads((output / "network.json").read_text(encoding="utf-8"))
+    assert network["blocked"] == [attempt]
+    capsys.readouterr()
+
+
 def test_cli_rejects_unknown_selection(monkeypatch, capsys):
     run_all = AsyncMock()
     monkeypatch.setattr(probes, "run_all", run_all)
@@ -308,7 +327,7 @@ def test_id_checks_reject_non_integer_response_ids(bad_id, check_name, oracle):
     oracle.not_descendants.assert_not_called()
 
 
-def _run_guarded_socket(tmp_path, operation, *, allowlist=""):
+def _run_guarded_socket(tmp_path, operation, *, allowlist="", before="pass"):
     log_path = tmp_path / "blocked.jsonl"
     environment = {
         **os.environ,
@@ -316,7 +335,8 @@ def _run_guarded_socket(tmp_path, operation, *, allowlist=""):
         "GROUNDWORKERS_NETWORK_ALLOW": allowlist,
     }
     source = (
-        "import socket; from tests.support.network_guard import install, _allowed; "
+        f"import socket; {before}; "
+        "from tests.support.network_guard import install, _allowed; "
         f"install(); exec({operation!r})"
     )
     return subprocess.run(
@@ -358,6 +378,34 @@ def test_network_guard_allows_local_and_explicit_destinations(
     result, log_path = _run_guarded_socket(tmp_path, operation, allowlist=allowlist)
     assert result.returncode == 0
     assert not log_path.exists()
+
+
+@pytest.mark.parametrize(
+    ("allowlist", "port", "allowed"),
+    [
+        ("db.internal", 5432, True),
+        ("db.internal:5432", 5432, True),
+        ("db.internal:5432", 5433, False),
+    ],
+)
+def test_network_guard_allows_addresses_resolved_from_allowed_names(
+    tmp_path, allowlist, port, allowed
+):
+    # A fake resolver and a no-op connect keep this test off the network.
+    before = (
+        "socket.socket.connect = lambda self, address: None; "
+        "socket.getaddrinfo = lambda host, port, *a, **k: "
+        "[(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('192.0.2.10', port))]"
+    )
+    operation = (
+        "socket.getaddrinfo('db.internal', 5432); "
+        f"socket.socket().connect(('192.0.2.10', {port}))"
+    )
+    result, log_path = _run_guarded_socket(
+        tmp_path, operation, allowlist=allowlist, before=before
+    )
+    assert (result.returncode == 0) is allowed, result.stderr
+    assert log_path.exists() is not allowed
 
 
 @pytest.mark.parametrize(

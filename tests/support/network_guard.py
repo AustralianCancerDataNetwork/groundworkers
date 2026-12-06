@@ -12,12 +12,16 @@ from pathlib import Path
 from typing import Any
 
 
-def _allowed(host: Any, port: Any, allowlist: set[str]) -> bool:
+def _host_name(host: Any) -> str | None:
     if isinstance(host, bytes):
         host = host.decode("ascii", errors="replace")
-    if not isinstance(host, str):
+    return host.lower().rstrip(".") if isinstance(host, str) else None
+
+
+def _allowed(host: Any, port: Any, allowlist: set[str]) -> bool:
+    normalized = _host_name(host)
+    if normalized is None:
         return True
-    normalized = host.lower().rstrip(".")
     if normalized == "localhost":
         return True
     try:
@@ -26,6 +30,18 @@ def _allowed(host: Any, port: Any, allowlist: set[str]) -> bool:
     except ValueError:
         pass
     return normalized in allowlist or f"{normalized}:{port}" in allowlist
+
+
+def _allow_resolved(name: str | None, results: Any, allowlist: set[str]) -> None:
+    """Allow the addresses an allowed name resolves to, on the same terms."""
+    if name is None:
+        return
+    for *_, sockaddr in results:
+        address = str(sockaddr[0]).lower()
+        if name in allowlist:
+            allowlist.add(address)
+        elif f"{name}:{sockaddr[1]}" in allowlist:
+            allowlist.add(f"{address}:{sockaddr[1]}")
 
 
 def _record(api: str, host: Any, port: Any, log_path: Path) -> None:
@@ -85,7 +101,9 @@ def install() -> None:
         if not _allowed(host, port, allowlist):
             _record("socket.getaddrinfo", host, port, log_path)
             raise OSError("Name or service not known")
-        return original_lookup(host, port, *args, **kwargs)
+        results = original_lookup(host, port, *args, **kwargs)
+        _allow_resolved(_host_name(host), results, allowlist)
+        return results
 
     socket.getaddrinfo = getaddrinfo
     original_create_connection = socket.create_connection
