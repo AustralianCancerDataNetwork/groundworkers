@@ -75,6 +75,10 @@ def _llm_startup_status(adapter: LLMAdapter) -> tuple[bool, str | None]:
         except Exception as exc:
             result["detail"] = f"LLM status failed with {type(exc).__name__}."
         finally:
+            # The check runs on this thread's own event loop. Async clients built
+            # here keep connections bound to that loop, so tool calls on the
+            # server loop must get a fresh backend.
+            adapter.close()
             finished.set()
 
     Thread(target=check, name="groundworkers-llm-startup-check", daemon=True).start()

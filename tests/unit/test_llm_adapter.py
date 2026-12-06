@@ -40,6 +40,27 @@ def _adapter(*, backend: object) -> LLMAdapter:
 
 
 # ---------------------------------------------------------------------------
+# backend cache
+# ---------------------------------------------------------------------------
+
+def test_close_makes_the_next_call_build_a_new_backend():
+    built: list[MagicMock] = []
+
+    def build() -> MagicMock:
+        built.append(_make_backend())
+        return built[-1]
+
+    adapter = LLMAdapter(backend_factory=build)
+
+    assert adapter.backend() is adapter.backend()
+    adapter.close()
+    adapter.status()
+
+    assert len(built) == 2
+    built[1].is_available.assert_called_once_with()
+
+
+# ---------------------------------------------------------------------------
 # status()
 # ---------------------------------------------------------------------------
 
