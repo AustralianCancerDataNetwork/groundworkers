@@ -19,49 +19,11 @@ from tests.support.agent_surface import (
     surface_document,
     unbounded_numeric_params,
 )
-
-# Each remaining unbounded numeric parameter is intentional and reviewed here.
-# Identifier values have no meaningful numeric range; gaps need bounded schemas.
-UNBOUNDED_NUMERIC_PARAM_ALLOWLIST = {
-    ("concept_associations", "concept_id"): ("identifier", "OMOP concept identifier"),
-    ("concept_descendants", "concept_id"): ("identifier", "OMOP concept identifier"),
-    ("concept_descendants", "offset"): ("gap", "number of descendants to skip"),
-    ("concept_equivalency_path", "source_id"): (
-        "identifier",
-        "source concept identifier",
-    ),
-    ("concept_equivalency_path", "target_id"): (
-        "identifier",
-        "target concept identifier",
-    ),
-    ("concept_extended_inheritance", "concept_id"): (
-        "identifier",
-        "OMOP concept identifier",
-    ),
-    ("concept_get", "concept_id"): ("identifier", "OMOP concept identifier"),
-    ("concept_mapping_context", "concept_id"): (
-        "identifier",
-        "OMOP concept identifier",
-    ),
-    ("concept_nearest_standard_ancestor", "concept_id"): (
-        "identifier",
-        "OMOP concept identifier",
-    ),
-    ("concept_neighbors", "concept_id"): ("identifier", "OMOP concept identifier"),
-    ("concept_path", "source_id"): ("identifier", "source concept identifier"),
-    ("concept_path", "target_id"): ("identifier", "target concept identifier"),
-    ("concept_relationships", "concept_id"): ("identifier", "OMOP concept identifier"),
-    ("concept_search_fulltext", "min_rank"): ("gap", "minimum relevance score"),
-    ("concept_shared_standard_ancestor", "offset"): (
-        "gap",
-        "number of candidates to skip",
-    ),
-    ("embedding_neighbours", "concept_id"): ("identifier", "OMOP concept identifier"),
-    ("embedding_search_batch", "batch_size"): ("gap", "items per batch"),
-    ("mapping_evaluate_candidates", "top_k"): ("gap", "ranked candidate count"),
-    ("text_decompose", "max_terms"): ("gap", "decomposed term count"),
-    ("text_disambiguate", "max_interpretations"): ("gap", "interpretation count"),
-}
+from tests.support.surface_lint import (
+    allowlist_differences,
+    load_allowlist,
+    surface_violations,
+)
 
 
 @pytest.fixture(scope="module")
@@ -89,28 +51,9 @@ def test_agent_surface_stays_within_budget(surface):
     assert violation is None, violation
 
 
-def test_unbounded_numeric_parameters_match_allowlist(surface):
-    actual = {
-        (tool_name, parameter)
-        for tool_name, metrics in surface["tool_metrics"].items()
-        for parameter in metrics["unbounded_numeric_params"]
-    }
-    expected = set(UNBOUNDED_NUMERIC_PARAM_ALLOWLIST)
-    unexpected = sorted(actual - expected)
-    newly_bounded = sorted(expected - actual)
-    details = []
-    if unexpected:
-        details.append(
-            "New unbounded parameters (bound these in the tool signature with "
-            "`Field(ge=..., le=...)`): "
-            + ", ".join(f"{tool}.{parameter}" for tool, parameter in unexpected)
-        )
-    if newly_bounded:
-        details.append(
-            "Allowlisted parameters that are now bounded (remove these entries): "
-            + ", ".join(f"{tool}.{parameter}" for tool, parameter in newly_bounded)
-        )
-    assert actual == expected, "\n".join(details)
+def test_reference_surface_matches_lint_allowlist(surface):
+    differences = allowlist_differences(surface_violations(surface), load_allowlist())
+    assert not differences, "\n".join(differences)
 
 
 def test_unbounded_numeric_params_ignores_bounded_and_non_numeric():

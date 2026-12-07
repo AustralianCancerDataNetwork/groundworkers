@@ -77,6 +77,12 @@ def unbounded_numeric_params(input_schema: dict[str, Any]) -> list[str]:
     return names
 
 
+def has_typed_output_schema(tool: dict[str, Any]) -> bool:
+    """Check whether the advertised output schema names any reply fields."""
+    # FastMCP also derives an output schema for dict[str, Any].
+    return bool((tool.get("outputSchema") or {}).get("properties"))
+
+
 def tool_metrics(tool: dict[str, Any]) -> dict[str, Any]:
     input_schema = tool.get("inputSchema") or {}
     output_schema = tool.get("outputSchema")
@@ -94,11 +100,7 @@ def tool_metrics(tool: dict[str, Any]) -> dict[str, Any]:
         "output_schema_chars": len(_compact(output_schema)) if output_schema else 0,
         "params": len(params),
         "has_annotations": bool(tool.get("annotations")),
-        # FastMCP derives an output schema even from ``dict[str, Any]``; only
-        # one that names its fields tells a client anything.
-        "has_typed_output_schema": bool(
-            output_schema and output_schema.get("properties")
-        ),
+        "has_typed_output_schema": has_typed_output_schema(tool),
         "exposes_model_name": "model_name" in params,
         "unbounded_numeric_params": unbounded_numeric_params(input_schema),
     }
