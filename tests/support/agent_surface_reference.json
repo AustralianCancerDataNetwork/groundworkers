@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9260,
+    "approx_model_visible_tokens": 9251,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 37040,
+    "model_visible_tool_chars": 37005,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
     "tools_exposing_model_name": 0,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 51203,
+    "total_tool_chars": 51167,
     "unbounded_numeric_params": 20
   },
   "tool_metrics": {
@@ -548,13 +548,13 @@
       "unbounded_numeric_params": []
     },
     "source_plan_assisted": {
-      "chars": 1256,
-      "description_chars": 265,
+      "chars": 1220,
+      "description_chars": 230,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 719,
-      "model_visible_chars": 1004,
+      "model_visible_chars": 969,
       "output_schema_chars": 86,
       "params": 5,
       "unbounded_numeric_params": []
@@ -3047,7 +3047,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "source_plan plus a language-model review of the tables the rules could not classify\nconfidently; use it after source_plan when plan.uncertain_tables is not empty. Returns\nBACKEND_UNAVAIL when no language model is configured or model-assisted planning is\nturned off.",
+      "description": "source_plan plus a language-model review of the tables the rules could not classify\nconfidently; use it after source_plan when plan.uncertain_tables is not empty. Returns\nBACKEND_UNAVAIL when model-assisted planning is turned off.",
       "inputSchema": {
         "properties": {
           "caller_hint": {
