@@ -15,7 +15,7 @@ from groundworkers.tools.backend_health import (
     run_daemon_thread,
 )
 from groundworkers.tools.system_tools import register_system_tools
-from tests.support.mcp import create_mcp_app, mcp_request
+from tests.support.mcp_test_utils import create_mcp_app, mcp_request
 from tests.support.stack_config import build_cdm_stack
 
 

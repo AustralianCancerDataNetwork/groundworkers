@@ -16,8 +16,8 @@ from groundworkers.base.replies import (
 from groundworkers.base.results import trim_response_list
 from groundworkers.base.server import GroundworkersMCPServer
 from tests.support.agent_surface import collect_surface
-from tests.support.mcp import create_mcp_app as _mcp_app
-from tests.support.mcp import mcp_request as _call
+from tests.support.mcp_test_utils import create_mcp_app as _mcp_app
+from tests.support.mcp_test_utils import mcp_request as _call
 
 
 class ProbeReply(ToolReply):
