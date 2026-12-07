@@ -28,7 +28,7 @@ import asyncio
 import json
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal
@@ -228,7 +228,7 @@ def collect_surface(
 
 
 @contextmanager
-def reference_server() -> Iterator[Any]:
+def reference_server() -> Generator[Any, None, None]:
     """The fixed reference stack: CDM + embedding store + chat model, no plugins.
 
     The health decision is pinned to available so the reference stays stable

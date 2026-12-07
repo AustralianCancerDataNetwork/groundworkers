@@ -4,7 +4,7 @@ import asyncio
 import inspect
 import json
 import logging
-from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Collection, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import copy_context
 from dataclasses import dataclass
@@ -335,7 +335,7 @@ class GroundworkersMCPServer:
         )
 
     @contextmanager
-    def plugin_registration(self, plugin_name: str) -> Iterator[None]:
+    def plugin_registration(self, plugin_name: str) -> Generator[None, None, None]:
         """Tag untagged tools and restore the registry if registration fails."""
         previous = self._registration_toolsets
         registrations = (

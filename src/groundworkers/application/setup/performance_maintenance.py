@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from enum import StrEnum
 from pathlib import Path
@@ -129,7 +129,7 @@ def start_performance_run(
 @contextmanager
 def _postgres_cdm(
     snapshot: ConfigurationSnapshot, *, purpose: str
-) -> Iterator[tuple[Connection, str | None]]:
+) -> Generator[tuple[Connection, str | None], None, None]:
     """Yield a transaction on the PostgreSQL vocabulary role and its schema."""
 
     if snapshot.stack is None:
