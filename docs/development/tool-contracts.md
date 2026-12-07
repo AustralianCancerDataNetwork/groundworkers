@@ -1,6 +1,7 @@
 # Tool contracts
 
 This page defines the common error format, structured reply fields, tool metadata and interface conventions used by Groundworkers.
+
 ## Errors
 
 Every tool failure uses the same body. MCP returns it as a tool execution error (`isError: true`); in-process calls and REST responses keep the body fields at the top level.
@@ -56,21 +57,21 @@ When a result is cut, `truncation` has this shape:
 
 ## Interface conventions
 
-Core MCP tools follow a common set of interface conventions:
+Core MCP tools use these interface conventions. Current exceptions are listed in the lint allowlist.
 
 - Tool annotations and explicit output schemas are required.
 - Numeric parameters declare lower and upper bounds.
 - Parameters with a closed set of accepted values declare an `enum` or `const`, including within arrays.
 - Vocabulary and domain parameters use `vocabulary_id` and `domain_id`.
 - Where applicable, `active_only` defaults to `true` and `standard_only` to `false`.
-- Result limits default to 25 for search and embedding tools and 50 for graph tools. For tools in both categories, the search default takes precedence.
+- Result limits default to 25 for search and embedding tools and 50 for graph tools. A tool in both uses 25.
 - Model selection is managed through server configuration rather than tool arguments.
 
-These conventions are enforced through surface linting in CI.
+The surface linter rejects new violations.
 
 ## Tool surface linting
 
-The surface linter checks the reference MCP tool surface against the conventions documented in Tool contracts.
+The surface linter checks the conventions above against the reference surface: core tools on the test stack, with no plugins installed.
 
 Run it from the repository root:
 
@@ -83,9 +84,9 @@ python -m tests.support.surface_lint
 | `annotations` | MCP tool annotations |
 | `output-schema` | Explicit output schemas with named reply fields |
 | `bounded-numeric` | Lower and upper bounds on numeric parameters |
-| `closed-set-enum` | Schema constraints for closed sets |
+| `closed-set-enum` | `enum` or `const` on known closed-set parameters |
 | `canonical-name` | Standard domain and vocabulary parameter names |
 | `canonical-default` | Standard filtering and result limit defaults |
 | `model-name` | Absence of `model_name` in tool inputs |
 
-CI runs the same checks. Existing violations are recorded in an allowlist. New violations are rejected, and allowlist entries must be removed when the corresponding violations are resolved.
+Existing violations are listed in `tests/support/surface_lint_allowlist.json`, and each entry needs a reason. The command exits non-zero when a new violation is not listed or a listed entry no longer occurs. The same check runs in the test suite, so CI rejects both.
