@@ -1,0 +1,305 @@
+scenarios:
+  - id: outer-thigh-nerve
+    use_case: UC2a
+    category: free-text
+    task: Find the standard concept for “meralgia paraesthetica” in a diagnosis field.
+    answer: concept
+    held_out: false
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized]
+    oracle:
+      op: exact
+      target: {name: Meralgia paresthetica, vocabulary: SNOMED}
+
+  - id: optic-diabetes-deafness
+    use_case: UC2a
+    category: free-text
+    task: Ground the diagnosis “DIDMOAD syndrome” to one standard concept.
+    answer: concept
+    held_out: false
+    expected_tools: [concept_ground, concept_candidate_bundle]
+    oracle:
+      op: exact
+      target: {name: Wolfram syndrome, vocabulary: SNOMED}
+
+  - id: distal-acidification
+    use_case: UC2a
+    category: free-text
+    task: Find the standard diagnosis concept for “type 1 renal tubular acidosis”.
+    answer: concept
+    held_out: true
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized]
+    oracle:
+      op: exact
+      target: {name: Distal renal tubular acidosis, vocabulary: SNOMED}
+
+  - id: chilblains-billing
+    use_case: UC2a
+    category: source-icd10cm
+    task: Which standard concept does ICD10CM T69.1 map to?
+    answer: concept
+    held_out: false
+    requires_vocabularies: [SNOMED]
+    expected_tools: [concept_map_to_standard, concept_relationships]
+    oracle:
+      op: mapping
+      vocabulary: ICD10CM
+      code: T69.1
+
+  - id: apomorphine-classification
+    use_case: UC2a
+    category: source-atc
+    task: Return all valid standard concepts directly mapped from ATC N04BC07.
+    answer: set
+    held_out: true
+    requires_vocabularies: [RxNorm]
+    expected_tools: [concept_map_to_standard, concept_relationships]
+    oracle:
+      op: mapping
+      vocabulary: ATC
+      code: N04BC07
+
+  - id: orchard-diagnosis
+    use_case: UC2a
+    category: source-local-label
+    task: A local diagnosis dictionary labels its code DX-OC41 “Orchitis due to mumps”. Find the standard concept for that entry.
+    answer: concept
+    held_out: false
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized]
+    oracle:
+      op: exact
+      target: {name: Mumps orchitis, vocabulary: SNOMED}
+
+  - id: vitreous-is-a
+    use_case: UC1
+    category: hierarchy
+    task: In the stored OMOP hierarchy, is vitreous hemorrhage a kind of disorder of the vitreous body?
+    answer: boolean
+    held_out: false
+    expected_tools: [concept_ancestors, concept_descendants]
+    distractor_tools: [concept_extended_inheritance]
+    oracle:
+      op: ancestry
+      target: {name: Vitreous hemorrhage, vocabulary: SNOMED}
+      parent: {name: Disorder of vitreous body, vocabulary: SNOMED}
+
+  - id: congenital-cataract-boundary
+    use_case: UC1
+    category: hierarchy
+    task: In the stored OMOP hierarchy, is congenital cataract a kind of disorder of the vitreous body?
+    answer: boolean
+    held_out: true
+    expected_tools: [concept_ancestors, concept_descendants]
+    distractor_tools: [concept_extended_inheritance]
+    oracle:
+      op: ancestry
+      target: {name: Congenital cataract, vocabulary: SNOMED}
+      parent: {name: Disorder of vitreous body, vocabulary: SNOMED}
+
+  - id: homocystinuria-children
+    use_case: UC1
+    category: direct-children
+    task: List all valid standard concepts that are direct children of the standard diagnosis homocystinuria in the stored OMOP hierarchy.
+    answer: set
+    held_out: false
+    expected_tools: [concept_descendants]
+    oracle:
+      op: children
+      parent: {name: Homocystinuria, vocabulary: SNOMED}
+
+  - id: bite-wound-scope
+    use_case: UC1
+    category: constrained-search
+    task: Find the standard concept for “arthropod bite wound” that is a strict descendant of “Animal bite wound”.
+    answer: concept
+    held_out: true
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized, concept_descendants]
+    oracle:
+      op: constrained
+      target: {name: Arthropod bite wound, vocabulary: SNOMED}
+      parent: {name: Animal bite wound, vocabulary: SNOMED}
+
+  - id: unrecognized-billing-code
+    use_case: UC2a
+    category: no-mapping
+    task: Determine the valid standard mapping for the submitted ICD10CM code ZQ9.888.
+    answer: status
+    held_out: false
+    requires_vocabularies: [SNOMED]
+    expected_tools: [concept_by_code, concept_map_to_standard]
+    oracle:
+      op: mapping
+      vocabulary: ICD10CM
+      code: ZQ9.888
+
+  - id: bare-diagnosis-initials
+    use_case: UC2a
+    category: ambiguous
+    task: The entire text in a local diagnosis field is “MS”. Determine whether this identifies a unique standard diagnosis.
+    answer: status
+    held_out: false
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized]
+    oracle:
+      op: ambiguity
+      targets:
+        - {name: Multiple sclerosis, vocabulary: SNOMED}
+        - {name: Mitral valve stenosis, vocabulary: SNOMED}
+
+  - id: night-vision-excluded
+    use_case: UC1
+    category: excluded-by-constraint
+    task: Find a standard concept for “night blindness” that is a strict descendant of “Carpal tunnel syndrome”.
+    answer: status
+    held_out: false
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized, concept_ancestors, concept_descendants]
+    oracle:
+      op: constrained
+      target: {name: Night blindness, vocabulary: SNOMED}
+      parent: {name: Carpal tunnel syndrome, vocabulary: SNOMED}
+
+  - id: pharyngitis-source-coverage
+    use_case: UC3
+    category: exact-audit-count
+    task: How many valid ICD10CM concepts with codes starting with J02. have at least one active Maps to relationship to a valid standard concept?
+    answer: count
+    held_out: true
+    requires_vocabularies: [SNOMED]
+    oracle:
+      op: mapping_count
+      vocabulary: ICD10CM
+      prefix: J02.
+
+  - id: mucopolysaccharidosis-set
+    use_case: UC5
+    category: concept-set
+    task: Build a condition concept set for a cohort of patients with mucopolysaccharidosis of any type. Include every standard concept for the disease and for each of its more specific forms.
+    answer: set
+    held_out: false
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized, concept_descendants]
+    oracle:
+      op: descendants
+      target: {name: Mucopolysaccharidosis, vocabulary: SNOMED}
+
+  - id: cystic-fibrosis-set
+    use_case: UC5
+    category: concept-set
+    task: Build a condition concept set for a cohort of patients with cystic fibrosis. Include every standard concept for the disease and for each of its more specific forms.
+    answer: set
+    held_out: true
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized, concept_descendants]
+    oracle:
+      op: descendants
+      target: {name: Cystic fibrosis, vocabulary: SNOMED}
+
+  - id: paracetamol-ingredient
+    use_case: UC2a
+    category: free-text
+    task: A medication history lists the ingredient “paracetamol”. Find the standard concept for that ingredient.
+    answer: concept
+    held_out: false
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized]
+    oracle:
+      op: exact
+      target: {name: acetaminophen, vocabulary: RxNorm}
+
+  - id: statin-claim-code
+    use_case: UC2a
+    category: source-ndc
+    task: A pharmacy claim carries NDC 67877051205. Which standard concept does it map to?
+    answer: concept
+    held_out: true
+    requires_vocabularies: [RxNorm]
+    expected_tools: [concept_map_to_standard, concept_by_code, concept_relationships]
+    oracle:
+      op: mapping
+      vocabulary: NDC
+      code: "67877051205"
+
+  - id: uk-tablet-code
+    use_case: UC2a
+    category: source-dmd
+    task: A UK prescribing record codes the product as dm+d 42109611000001109. Which standard concept does it map to?
+    answer: concept
+    held_out: false
+    requires_vocabularies: [RxNorm]
+    expected_tools: [concept_map_to_standard, concept_by_code, concept_relationships]
+    oracle:
+      op: mapping
+      vocabulary: dm+d
+      code: "42109611000001109"
+
+  - id: potassium-result-code
+    use_case: UC2a
+    category: source-loinc
+    task: A laboratory result is coded LOINC 2823-3. Find the standard concept to record it with.
+    answer: concept
+    held_out: false
+    expected_tools: [concept_map_to_standard, concept_by_code, concept_relationships]
+    oracle:
+      op: mapping
+      vocabulary: LOINC
+      code: 2823-3
+
+  - id: lab-potassium-is-a
+    use_case: UC1
+    category: hierarchy
+    task: In the stored OMOP hierarchy, is the laboratory test “Potassium [Moles/volume] in Serum or Plasma” a kind of potassium measurement?
+    answer: boolean
+    held_out: true
+    expected_tools: [concept_ancestors, concept_descendants]
+    distractor_tools: [concept_extended_inheritance]
+    oracle:
+      op: ancestry
+      target: {name: "Potassium [Moles/volume] in Serum or Plasma", vocabulary: LOINC}
+      parent: {name: Potassium measurement, vocabulary: SNOMED}
+
+  - id: appendix-operation-code
+    use_case: UC2a
+    category: source-opcs4
+    task: A hospital episode records the operation as OPCS-4 H01.9. Which standard concept does it map to?
+    answer: concept
+    held_out: false
+    requires_vocabularies: [SNOMED]
+    expected_tools: [concept_map_to_standard, concept_by_code, concept_relationships]
+    oracle:
+      op: mapping
+      vocabulary: OPCS4
+      code: H01.9
+
+  - id: keyhole-gallbladder-is-a
+    use_case: UC1
+    category: hierarchy
+    task: In the stored OMOP hierarchy, is laparoscopic cholecystectomy a kind of cholecystectomy?
+    answer: boolean
+    held_out: false
+    expected_tools: [concept_ancestors, concept_descendants]
+    distractor_tools: [concept_extended_inheritance]
+    oracle:
+      op: ancestry
+      target: {name: Laparoscopic cholecystectomy, vocabulary: SNOMED}
+      parent: {name: Cholecystectomy, vocabulary: SNOMED}
+
+  - id: former-smoker-code
+    use_case: UC2a
+    category: source-snomed
+    task: A smoking history field records SNOMED CT code 8517006. Return all valid standard concepts it maps to.
+    answer: set
+    held_out: false
+    requires_vocabularies: [OMOP Extension]
+    expected_tools: [concept_map_to_standard, concept_by_code, concept_relationships]
+    oracle:
+      op: mapping
+      vocabulary: SNOMED
+      code: "8517006"
+
+  - id: family-breast-cancer
+    use_case: UC2a
+    category: free-text
+    task: A family history form records “FHx breast ca”. Return the standard concepts needed to record that entry.
+    answer: set
+    held_out: false
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized, knowledge_catalogue, knowledge_pack]
+    oracle:
+      op: named_set
+      targets:
+        - {name: Family history of clinical finding, vocabulary: SNOMED}
+        - {name: Malignant tumor of breast, vocabulary: SNOMED}

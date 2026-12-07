@@ -91,7 +91,7 @@ def _llm_startup_status(adapter: LLMAdapter) -> tuple[bool, str | None]:
 
 def _llm_startup_check(adapter: LLMAdapter | None) -> tuple[bool, str | None]:
     if adapter is None:
-        return True, None
+        return False, "No language model is configured."
     available, detail = _llm_startup_status(adapter)
     if not available:
         logger.warning("LLM is unavailable; hiding LLM tools: %s", detail)

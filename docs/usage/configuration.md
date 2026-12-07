@@ -342,7 +342,7 @@ To find and read the packs available to a job, see [Work with knowledge packs](.
 
 ## What becomes available at runtime
 
-Configuration determines which tools are eligible for registration. At startup, Groundworkers checks whether the configured chat model answers within 5 seconds; LLM-backed tools are hidden when it does not. The check is not repeated during the session. Registration does not establish that a database, model endpoint, or store will remain ready: check connections, model compatibility, and coverage separately in the console.
+Configuration determines which tools are eligible for registration. At startup, Groundworkers checks whether the configured chat model answers within 5 seconds; LLM-backed tools are hidden when it does not, and when no chat model is configured. The check is not repeated during the session. Registration does not establish that a database, model endpoint, or store will remain ready: check connections, model compatibility, and coverage separately in the console.
 
 ### With `cdm_db` alone
 

@@ -1,0 +1,57 @@
+{
+  "recovered": {
+    "scenario": "sample",
+    "repetition": 1,
+    "final_answer": "Verified.\n\n```json\n{\"status\":\"ok\",\"concept_ids\":[42],\"answer\":null}\n```",
+    "failure": null,
+    "wall_seconds": 12.5,
+    "usage": {"prompt_tokens": 150, "completion_tokens": 30},
+    "calls": [
+      {
+        "tool": "lookup",
+        "arguments": {"concept_id": "bad"},
+        "result": {"isError": true, "content": [{"type": "text", "text": "Input validation error: expected integer"}]},
+        "outcome": "schema_rejection",
+        "started": 1.0,
+        "ended": 1.1
+      },
+      {
+        "tool": "lookup",
+        "arguments": {"concept_id": 43},
+        "result": {"content": [{"type": "text", "text": "{\"error\":true,\"code\":\"NOT_FOUND\"}"}]},
+        "outcome": "application_error",
+        "started": 2.0,
+        "ended": 2.1
+      },
+      {
+        "tool": "lookup",
+        "arguments": {"concept_id": 42},
+        "result": {"content": [{"type": "text", "text": "{\"concept_id\":42}"}]},
+        "outcome": "ok",
+        "started": 3.0,
+        "ended": 3.1
+      }
+    ]
+  },
+  "wrong_first_tool": {
+    "scenario": "sample",
+    "repetition": 2,
+    "final_answer": "{\"status\":\"ok\",\"concept_ids\":[42],\"answer\":null}",
+    "failure": null,
+    "wall_seconds": 3.0,
+    "usage": {"prompt_tokens": 120, "completion_tokens": 20},
+    "calls": [
+      {"tool": "distractor", "outcome": "ok", "started": 1.0, "ended": 1.1},
+      {"tool": "lookup", "outcome": "ok", "started": 2.0, "ended": 2.1}
+    ]
+  },
+  "timeout": {
+    "scenario": "sample",
+    "repetition": 3,
+    "final_answer": null,
+    "failure": "run wall-time limit reached",
+    "wall_seconds": 240.0,
+    "usage": {},
+    "calls": [{"tool": "lookup", "started": 1.0}]
+  }
+}

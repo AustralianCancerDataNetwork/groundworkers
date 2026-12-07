@@ -6,6 +6,7 @@ from typing import Any
 from groundworkers.app import build_application
 from groundworkers.bootstrap import build_app_config_from_stack
 from groundworkers.server import create_server
+from groundworkers.toolsets import Toolset
 from tests.support.stack_config import add_chat_model, build_cdm_stack
 
 
@@ -72,6 +73,15 @@ def test_plugin_chat_backend_shares_the_llm_adapter_cache(monkeypatch):
     app.adapters.llm.close()
     assert app.adapters.chat_backend_factory() is not first
     assert len(built) == 2
+
+
+def test_llm_tools_hidden_when_no_language_model_is_configured():
+    config = build_app_config_from_stack(build_cdm_stack())
+    server = create_server(config, build_application(config))
+    names = set(server.list_tools())
+    assert "source_plan" in names
+    assert not {"source_plan_assisted", "text_normalize", "domain_classify"} & names
+    assert server.disabled_toolsets[Toolset.LLM] == "No language model is configured."
 
 
 def test_llm_tools_and_status_report_when_health_check_fails():

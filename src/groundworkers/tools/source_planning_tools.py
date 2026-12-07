@@ -85,8 +85,7 @@ def register_source_planning_tools(
     ) -> dict[str, Any]:
         """source_plan plus a language-model review of the tables the rules could not classify
         confidently; use it after source_plan when plan.uncertain_tables is not empty. Returns
-        BACKEND_UNAVAIL when no language model is configured or model-assisted planning is
-        turned off."""
+        BACKEND_UNAVAIL when model-assisted planning is turned off."""
         # Serialization retains model-tier use and per-table fallback provenance.
 
         try:
