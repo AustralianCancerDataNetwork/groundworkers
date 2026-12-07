@@ -39,6 +39,7 @@ nav:
       - Initial local setup: from-scratch.md
       - Setup journey: usage/setup_journey.md
       - Configuration: usage/configuration.md
+      - Shared servers: usage/shared-server.md
       - Integrations: usage/integrations.md
   - Tools:
       - Overview: tools/overview.md

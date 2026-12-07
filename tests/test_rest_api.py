@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import threading
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import anyio
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from omop_emb import EmbeddingRole
@@ -11,6 +15,7 @@ from omop_emb import EmbeddingRole
 from groundworkers.adapters.omop_emb import OmopEmbAdapter
 from groundworkers.app import Adapters, GroundworkersApp, Services
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.workers import TOOL_WORKER_LIMIT, run_blocking
 from groundworkers.bootstrap import build_app_config_from_stack
 from groundworkers.services.mapping import MappingService
 from groundworkers.services.source_planning.assisted import AssistedColumnRoleClassifier
@@ -426,3 +431,86 @@ def test_groundworkers_error_code_maps_to_http_status() -> None:
 )
 def test_embedding_store_error_codes_map_to_conflict_or_unavailable(code, status):
     assert _status_code_for_error(code) == status
+
+
+class BlockingMappingService(FakeMappingService):
+    """Runs a blocking section through ``run_blocking``, as the real service does."""
+
+    def __init__(self, blocking_section) -> None:
+        super().__init__()
+        payload = self.async_concept_candidate_bundle.return_value
+
+        async def bundle(*_args, **_kwargs):
+            await run_blocking(blocking_section)
+            return payload
+
+        self.async_concept_candidate_bundle = bundle
+
+
+def _post_bundles_concurrently(mapping, count: int) -> list[int]:
+    config = build_app_config_from_stack(build_cdm_stack())
+    rest_app = create_rest_app(
+        GroundworkersApp(
+            config=config,
+            adapters=Adapters(),
+            services=Services(mapping=mapping),
+        )
+    )
+
+    async def post_all() -> list[int]:
+        transport = httpx.ASGITransport(app=rest_app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            responses = await asyncio.gather(
+                *(
+                    client.post(
+                        "/v1/mapping/candidate-bundle",
+                        json={"query": "type 2 diabetes"},
+                    )
+                    for _ in range(count)
+                )
+            )
+        return [response.status_code for response in responses]
+
+    return anyio.run(post_all)
+
+
+def test_concurrent_rest_requests_run_blocking_work_off_the_event_loop() -> None:
+    # Both blocking sections must be in flight at once to pass the barrier. If
+    # they ran on the event loop, the first would hold the loop and the barrier
+    # would break.
+    barrier = threading.Barrier(2, timeout=5)
+    loop_thread = threading.get_ident()
+    worker_threads: list[int] = []
+
+    def blocking_section() -> None:
+        worker_threads.append(threading.get_ident())
+        barrier.wait()
+
+    statuses = _post_bundles_concurrently(BlockingMappingService(blocking_section), 2)
+
+    assert statuses == [200, 200]
+    assert loop_thread not in worker_threads
+
+
+def test_concurrent_rest_requests_share_the_worker_thread_limit() -> None:
+    lock = threading.Lock()
+    running = 0
+    peak = 0
+
+    def blocking_section() -> None:
+        nonlocal running, peak
+        with lock:
+            running += 1
+            peak = max(peak, running)
+        time.sleep(0.2)
+        with lock:
+            running -= 1
+
+    statuses = _post_bundles_concurrently(
+        BlockingMappingService(blocking_section), TOOL_WORKER_LIMIT + 3
+    )
+
+    assert statuses == [200] * (TOOL_WORKER_LIMIT + 3)
+    assert peak == TOOL_WORKER_LIMIT
