@@ -342,7 +342,7 @@ To find and read the packs available to a job, see [Work with knowledge packs](.
 
 ## What becomes available at runtime
 
-Configuration determines which tools are registered. Each tool's `required_backends` metadata controls advertisement: a tool is hidden while any required backend is unavailable. Groundworkers checks every configured backend at startup with a 5-second limit and refreshes results older than 30 seconds when a client lists tools, with a 2-second limit. A hidden tool call returns a retryable `BACKEND_UNAVAIL` error naming the backend and probe detail. See [`system_status`](../tools/system.md) for per-backend health and hidden tool names.
+Configuration determines which tools are registered. Each tool's `required_backends` metadata controls advertisement: a tool is hidden while any required backend is unavailable. Groundworkers checks every configured backend at startup with a 5-second limit and refreshes results older than 30 seconds when a client lists tools, with a 2-second limit. A tool call refreshes only the backends that tool requires. A hidden tool call returns a retryable `BACKEND_UNAVAIL` error naming the backend and probe detail. See [`system_status`](../tools/system.md) for per-backend health and hidden tool names.
 
 ### With `cdm_db` alone
 

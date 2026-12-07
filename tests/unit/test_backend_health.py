@@ -203,3 +203,42 @@ def test_concurrent_stale_lists_share_one_probe(monkeypatch):
     assert calls == 2
     assert all("concept_get" in {tool.name for tool in result.tools} for result in results)
 
+
+
+def test_tool_call_refreshes_only_its_own_backends(monkeypatch):
+    now = 100.0
+    clock = type("Clock", (), {"monotonic": staticmethod(lambda: now)})
+    monkeypatch.setattr("groundworkers.tools.backend_health.time", clock)
+    calls = {"omop_graph": 0, "llm": 0}
+
+    def counting_probe(backend):
+        async def probe():
+            calls[backend] += 1
+            return True, None, {}
+
+        return probe
+
+    server = GroundworkersMCPServer("backend-health")
+
+    @server.tool("concept_get", required_backends=("omop_graph",))
+    def concept_get():
+        return {"concept_id": 1}
+
+    monitor = BackendHealthMonitor(
+        {
+            "omop_graph": counting_probe("omop_graph"),
+            "omop_emb": None,
+            "llm": counting_probe("llm"),
+        }
+    )
+    server.health_monitor = monitor
+    asyncio.run(monitor.startup())
+    app = create_mcp_app(server)
+    now += 31
+
+    # The MCP client lists tools before a call, which refreshes every backend.
+    # Drive the server's call boundary directly to isolate the call path.
+    result = asyncio.run(app._tool_manager.call_tool("concept_get", {}))
+
+    assert result == {"concept_id": 1}
+    assert calls == {"omop_graph": 2, "llm": 1}

@@ -146,17 +146,23 @@ async def _health_call_error(name: str, server: Any) -> Any:
     metadata = server._tool_metadata.get(name)
     if metadata is None or not metadata.required_backends:
         return None
-    health = await server.health_monitor.get_all()
-    if name not in server.health_hidden_tool_reasons(health):
-        return None
-    backend = next(
-        backend
-        for backend in sorted(metadata.required_backends or ())
-        if backend in health and not health[backend].available
+    monitor = server.health_monitor
+    backends = sorted(
+        backend for backend in metadata.required_backends if backend in monitor.probes
     )
+    # Refresh only this tool's backends, so a call never waits on unrelated probes.
+    results = await asyncio.gather(*(monitor.get(backend) for backend in backends))
+    unavailable = [
+        (backend, result)
+        for backend, result in zip(backends, results, strict=True)
+        if not result.available
+    ]
+    if not unavailable:
+        return None
+    backend, result = unavailable[0]
     error = GroundworkersError(
         "BACKEND_UNAVAIL",
-        f"{backend} backend is unavailable: {health[backend].detail or 'probe failed'}",
+        f"{backend} backend is unavailable: {result.detail or 'probe failed'}",
     )
     return _mcp_error_result(error.to_dict())
 
