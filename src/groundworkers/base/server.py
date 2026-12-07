@@ -30,7 +30,11 @@ from groundworkers.base.errors import (
     scrub_error_message,
 )
 from groundworkers.base.replies import ReplyStatus, ToolReply
-from groundworkers.base.workers import run_blocking, tool_worker_limiter
+from groundworkers.base.workers import (
+    TOOL_WORKER_LIMIT,
+    run_blocking,
+    tool_worker_limiter,
+)
 from groundworkers.server_instructions import build_instructions
 from groundworkers.toolsets import Backend, CostClass, DataClass, ToolMeta, select_tools
 
