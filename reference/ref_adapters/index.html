@@ -1483,6 +1483,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2109,6 +2165,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_graph.parse_predicate_kinds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parse_predicate_kinds
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2408,6 +2475,17 @@
     <span class="md-ellipsis">
       
         async_status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.adapters.llm.LLMAdapter.backend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        backend
       
     </span>
   </a>
@@ -2915,6 +2993,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_graph.parse_predicate_kinds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parse_predicate_kinds
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3214,6 +3303,17 @@
     <span class="md-ellipsis">
       
         async_status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.adapters.llm.LLMAdapter.backend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        backend
       
     </span>
   </a>
@@ -4034,6 +4134,24 @@ predicate-kind name.</p>
 </div>
 
 
+<div class="doc doc-object doc-function">
+
+
+<h3 id="groundworkers.adapters.omop_graph.parse_predicate_kinds" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">parse_predicate_kinds</span><span class="p">(</span><span class="n">names</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Parse relationship kinds case-insensitively, rejecting unknown names.</p>
+
+
+    </div>
+
+</div>
+
 
 
   </div>
@@ -4169,7 +4287,7 @@ Groundworkers process.</p>
 
 
 <h4 id="groundworkers.adapters.omop_emb.OmopEmbAdapter.async_encode" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">async_encode</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">model_name</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">async_encode</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">model_name</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-async"><code>async</code></small>
@@ -4235,7 +4353,7 @@ Groundworkers process.</p>
 
 
 <h4 id="groundworkers.adapters.omop_emb.OmopEmbAdapter.async_search" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">async_search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">domain</span><span class="p">,</span> <span class="n">vocabulary</span><span class="p">,</span> <span class="n">standard_only</span><span class="p">,</span> <span class="n">active_only</span><span class="p">,</span> <span class="n">model_name</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">async_search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">domain</span><span class="p">,</span> <span class="n">vocabulary</span><span class="p">,</span> <span class="n">standard_only</span><span class="p">,</span> <span class="n">active_only</span><span class="p">,</span> <span class="n">model_name</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-async"><code>async</code></small>
@@ -4257,7 +4375,7 @@ Groundworkers process.</p>
 
 
 <h4 id="groundworkers.adapters.omop_emb.OmopEmbAdapter.async_search_batch" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">async_search_batch</span><span class="p">(</span><span class="n">queries</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">domain</span><span class="p">,</span> <span class="n">vocabulary</span><span class="p">,</span> <span class="n">standard_only</span><span class="p">,</span> <span class="n">active_only</span><span class="p">,</span> <span class="n">model_name</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">async_search_batch</span><span class="p">(</span><span class="n">queries</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">domain</span><span class="p">,</span> <span class="n">vocabulary</span><span class="p">,</span> <span class="n">standard_only</span><span class="p">,</span> <span class="n">active_only</span><span class="p">,</span> <span class="n">model_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-async"><code>async</code></small>
@@ -4318,7 +4436,7 @@ first, then merge the aligned results by their own item identifiers.</p>
 
 
 <h4 id="groundworkers.adapters.omop_emb.OmopEmbAdapter.get_neighbours" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">get_neighbours</span><span class="p">(</span><span class="n">concept_id</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">model_name</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">get_neighbours</span><span class="p">(</span><span class="n">concept_id</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">model_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
 
 </h4>
 
@@ -4450,7 +4568,7 @@ registry. This probe verifies the separate capability used by
 
 
 <h4 id="groundworkers.adapters.omop_emb.OmopEmbAdapter.search" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">domain</span><span class="p">,</span> <span class="n">vocabulary</span><span class="p">,</span> <span class="n">standard_only</span><span class="p">,</span> <span class="n">active_only</span><span class="p">,</span> <span class="n">model_name</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">domain</span><span class="p">,</span> <span class="n">vocabulary</span><span class="p">,</span> <span class="n">standard_only</span><span class="p">,</span> <span class="n">active_only</span><span class="p">,</span> <span class="n">model_name</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h4>
 
@@ -4654,6 +4772,24 @@ tool layer.</p>
 <div class="doc doc-object doc-function">
 
 
+<h4 id="groundworkers.adapters.llm.LLMAdapter.backend" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">backend</span><span class="p">()</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return the cached backend, building it on first use.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h4 id="groundworkers.adapters.llm.LLMAdapter.close" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">close</span><span class="p">()</span></code>
 
@@ -4662,7 +4798,7 @@ tool layer.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Release the cached backend.</p>
+        <p>Release the cached backend. The next call builds a new one.</p>
 
 
     </div>

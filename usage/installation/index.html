@@ -1618,6 +1618,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2181,7 +2237,14 @@ user that will run Groundworkers:</p>
 </code></pre></div>
 <p>VSS extensions are specific to the DuckDB version and platform. Use the version
 recorded with your prepared files. The embedding reader loads VSS when opening
-the store and may attempt a network installation if the extension is missing.
+the store. If the extension is missing, DuckDB may attempt a native network
+installation. The Python socket guard cannot observe that native request, so
+install VSS during preparation.</p>
+<p>Loading the configuration resolves the host name of every configured database
+connection, including connections Groundworkers does not use. A name that does
+not resolve is tolerated, but on a closed network the lookup can wait for the
+resolver timeout. Keep only the connections the site uses, or make sure each
+host name resolves locally.
 Budget RAM for both the vectors and HNSW index; filtered searches may use exact scans.</p>
 <h2 id="shared-stack-prerequisite">Shared stack prerequisite</h2>
 <p><code>groundworkers</code> runs against the shared OMOP stack config managed by <code>oa-configurator</code>. In a typical setup you configure:</p>

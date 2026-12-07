@@ -1635,6 +1635,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2176,11 +2232,11 @@
 <h3 id="get_ancestors-and-get_descendants"><code>get_ancestors(...)</code> and <code>get_descendants(...)</code></h3>
 <p>Read the stored <code>concept_ancestor</code> table with bounded minimum separation and serialized results. <code>get_descendants(...)</code> can also filter exact concept class IDs before paging; unpaged and paged results use the same stored rows.</p>
 <h3 id="get_edges-and-get_neighbors"><code>get_edges(...)</code> and <code>get_neighbors(...)</code></h3>
-<p>Expose direct relationships or a bounded multi-hop neighborhood for one concept. <code>get_edges(...)</code> returns relationship summaries; <code>get_neighbors(...)</code> returns a bounded neighborhood packet with optional edges and termination metadata.</p>
+<p>Expose direct relationships or a bounded multi-hop neighborhood for one concept. <code>get_edges(...)</code> filters, sorts and counts each direction, applying its limit when provided; it returns <code>target_concept</code> or <code>source_concept</code> as a full serialized concept. Mapping relationships sort first, then hierarchy, then other relationships; ties sort by relationship ID and the related concept ID. <code>get_neighbors(...)</code> returns full serialized neighbor concepts and a bounded edge list with termination metadata.</p>
 <h3 id="find_path-and-find_equivalency_path"><code>find_path(...)</code> and <code>find_equivalency_path(...)</code></h3>
 <p>Return shortest graph paths, either across all predicate kinds or restricted to identity-driven equivalence traversal.</p>
 <h3 id="map_to_standard"><code>map_to_standard(...)</code></h3>
-<p>Resolve a vocabulary code to standard OMOP concept targets.</p>
+<p>Resolve a vocabulary code into <code>standard_concepts</code> (<code>Maps to</code>), <code>value_concepts</code> (<code>Maps to value</code> and <code>Maps to unit</code>) and <code>other_links</code> (other identity relationships, not mappings).</p>
 <h2 id="relationship-to-transports">Relationship to transports</h2>
 <p>The concept MCP tools delegate to this service. If you are already in Python, prefer <code>app.services.graph</code> over importing tool modules or calling adapter internals directly.</p>
 

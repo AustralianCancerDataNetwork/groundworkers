@@ -1679,6 +1679,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../adapters/cdm/" class="md-nav__link">
         
   
@@ -2339,7 +2395,7 @@
 </ul>
 <p>The transport layers should stay thin:</p>
 <ol>
-<li>validate or clamp request inputs</li>
+<li>validate request inputs and reject out-of-range values; bounds live in the schema</li>
 <li>call a service</li>
 <li>call an adapter directly only for intentionally adapter-shaped primitives that do not have a service abstraction</li>
 <li>translate exceptions into transport-appropriate error responses</li>

@@ -1679,6 +1679,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2340,6 +2396,7 @@ looks like <code>{"available": true, "requested": 5, "returned": 2}</code> when 
 <p>Channel counts apply before the merged-list limit. With <code>standard_only=true</code>, they reflect
 post-filtering, deduplication within each channel, and <code>per_channel_limit</code>. The direct Python
 service and REST endpoint also return each channel's result list.</p>
+<p><code>parent_ids</code> restricts every channel to descendants of any listed concept. A listed concept qualifies through its stored self-ancestry. Embedding search checks the nearest 100 neighbours against the hierarchy. With <code>standard_only=true</code>, the hierarchy check applies to the resulting standard concepts. If the embedding channel is short, try a lexical search or a broader parent.</p>
 <p>With <code>standard_only=true</code>, retrieval can find non-standard sources. Groundworkers replaces those hits with their standard OMOP <code>Maps to</code> targets in the requested domain and deduplicates the results. For each mapped candidate, <code>retrieved_by</code> includes the source retrieval channels and <code>maps_to</code>. Each <code>reached_via</code> entry identifies the source concept, its vocabulary and the channel that found it. Embedding entries also include similarity when available. When a mapping leads outside the requested domain, <code>warnings</code> names up to three such targets with their source names.</p>
 <p>When <code>include_standard_mappings=true</code>, <code>standardized_candidates</code> describes the standard mappings of non-standard sources from the candidate union before post-filtering.</p>
 <p>Hierarchy previews and relationship summaries enrich only the first five
@@ -2384,6 +2441,7 @@ merged candidates.</p>
 <li><code>warnings</code></li>
 </ul>
 <p>Set <code>include_descendants=true</code> to include up to <code>descendant_limit</code> rows (default 10, range 1..10) from three stored hierarchy levels. <code>descendant_scope</code> reports <code>max_depth</code>, <code>limit</code>, the full <code>total</code>, and whether more rows remain in <code>truncated</code>. The row limit does not change which descendants qualify.</p>
+<p>A response that would exceed 64 KB (65,536 bytes) is cut in this order: <code>neighbors</code>, then <code>embedding_neighbors</code>, then <code>descendants</code>, then <code>ancestors</code>. A later section is cut only after the earlier ones are empty, and rows are removed from the end of each list. The response then has <code>size_limited=true</code> and a warning naming how many rows each cut section kept; a cut ancestor or descendant list also sets <code>truncated</code> in its scope. Otherwise <code>size_limited</code> is false.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;descendants&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">441484</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;depth&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">}],</span>
 <span class="w">  </span><span class="nt">&quot;descendant_scope&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -2468,7 +2526,7 @@ merged candidates.</p>
 <p>Native MCP argument/schema errors set <code>isError=true</code>. Errors from the service use the typed envelope with <code>error=true</code> and <code>data=null</code>. Backend failure is never a no-match. Text and structured payloads are normalized to the same envelope.</p>
 <h3 id="ancestry-consistency-changes">Ancestry consistency changes</h3>
 <p><code>concept_nearest_standard_ancestor</code> and hierarchy previews now use the same stored ancestry as <code>concept_ancestors</code>. Nearest-standard ties abstain instead of selecting the first row. Query mode still starts from the first grounded candidate, which is disclosed as <code>seed_selection_policy</code>; source-concept ambiguity remains the agent's responsibility. Maps-to fallback is labelled <code>evidence_route=maps_to</code>, with multiple targets left ambiguous. Missing relationship paths do not invalidate stored ancestor evidence and are reported separately.</p>
-<p><code>concept_mapping_context</code> uses <code>ancestor_limit</code> only as a display count (1..50). <code>ancestor_max_depth</code> independently sets stored separation (0..20, default 5). <code>ancestor_scope</code> reports the full count and whether the display was truncated. Ancestor bounds reject invalid values. Descendants use a fixed stored-ancestry depth of 3; <code>descendant_limit</code> defaults to 10 (1..10), and <code>descendant_scope</code> reports the full count and truncation. <code>neighbor_limit</code> defaults to 15 (1..100), and <code>embedding_neighbor_limit</code> defaults to 10 (1..20). The MCP schema rejects values outside these ranges; direct in-process calls retain the runtime clamps. For the runtime contract and bounded relationship-neighborhood behavior see <a href="../../adapters/ancestry/">stored ancestry and shared targets</a>.</p>
+<p><code>concept_mapping_context</code> uses <code>ancestor_limit</code> only as a display count (1..50). <code>ancestor_max_depth</code> independently sets stored separation (0..20, default 5). <code>ancestor_scope</code> reports the full count and whether the display was truncated. Descendants use a fixed stored-ancestry depth of 3; <code>descendant_limit</code> defaults to 10 (1..10), and <code>descendant_scope</code> reports the full count and truncation. <code>neighbor_limit</code> defaults to 15 (1..100), and <code>embedding_neighbor_limit</code> defaults to 10 (1..20). All five limits are validated at service entry, even when their corresponding sections are excluded; an out-of-range value returns <code>INVALID_INPUT</code> naming the argument. For the runtime contract and bounded relationship-neighborhood behavior see <a href="../../adapters/ancestry/">stored ancestry and shared targets</a>.</p>
 
 
 

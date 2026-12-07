@@ -1541,6 +1541,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -1973,7 +2029,7 @@
 <span class="w">  </span><span class="nt">&quot;include_embedding&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>All parameters except <code>query</code> are optional. <code>limit</code> is clamped to <code>1..20</code>.</p>
+<p>All parameters except <code>query</code> are optional. <code>limit</code> accepts <code>1..20</code>; values outside the range are rejected.</p>
 <p><code>parent_ids</code> is an optional ancestry constraint. When provided, returned concepts must be descendants of at least one listed concept. When omitted, the grounding search runs without an ancestry constraint.</p>
 <p>Set <code>include_embedding</code> to <code>false</code> to run only the deterministic exact/full-text tiers and avoid a live embedding request. This is useful when a caller is already scheduling a separate batched embedding search.</p>
 <p><strong>Response</strong>:</p>

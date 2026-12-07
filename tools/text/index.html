@@ -1607,6 +1607,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2092,7 +2148,7 @@
 
 
 <h1 id="text-tools">Text tools</h1>
-<p>Text tools are optional LLM-backed preprocessing steps. They make noisy clinical input easier to retrieve; they do not select an OMOP concept or replace grounding. They are registered when a chat model is configured.</p>
+<p>Text tools are optional LLM-backed preprocessing steps. They make noisy clinical input easier to retrieve; they do not select an OMOP concept or replace grounding. They are registered only when a chat model is configured and answers the startup check, which has a 5-second limit.</p>
 <p>Use them only when the source text needs model-assisted interpretation. Exact, normalized, full-text, embedding, and grounding tools can be called directly when the input is already a useful clinical phrase.</p>
 <h2 id="choose-the-operation">Choose the operation</h2>
 <table>
@@ -2126,7 +2182,7 @@
 </tr>
 </tbody>
 </table>
-<p>All four tools accept <code>text</code>. <code>domain_hint</code> provides model context rather than an OMOP filter. <code>model_name</code> accepts only the configured chat model or null; it does not select another model or change downstream retrieval.</p>
+<p>All four tools accept <code>text</code>. <code>domain_hint</code> provides model context rather than an OMOP filter. The configured chat model is used.</p>
 <p>The <code>original</code> fields are echoed by the model. Cleanup's <code>changed</code> flag is also model-reported: the service does not populate those fields by copying the input or comparing strings. Normalization and cleanup return categorical confidence (<code>high</code>, <code>medium</code>, or <code>low</code>) and optional notes about ambiguity.</p>
 <h2 id="text_normalize"><code>text_normalize</code></h2>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -2188,7 +2244,7 @@
 </tr>
 <tr>
 <td><code>BACKEND_UNAVAIL</code></td>
-<td>The configured LLM endpoint is unavailable or unauthenticated</td>
+<td>The chat model stopped answering after the startup check</td>
 </tr>
 <tr>
 <td><code>QUERY_ERROR</code></td>

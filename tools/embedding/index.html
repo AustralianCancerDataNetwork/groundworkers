@@ -1585,6 +1585,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2071,9 +2127,9 @@
 <h2 id="embedding_neighbours"><code>embedding_neighbours</code></h2>
 <p>Returns the nearest embedding-space neighbours for one OMOP concept by looking up its existing vector in the index.</p>
 <p>By default <code>standard_only</code> and <code>active_only</code> are both <code>true</code>, matching the partial HNSW index predicate. Set either to <code>false</code> to widen the result set.</p>
-<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4119419</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;limit&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;model_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;qwen3-embedding:0.6b&quot;</span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4119419</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;limit&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">}</span>
 </code></pre></div>
-<p><code>model_name</code> is optional; if omitted the default model is used. <code>limit</code> is clamped to <code>[1, 50]</code>.</p>
+<p><code>limit</code> accepts <code>[1, 50]</code>; values outside the range are rejected. The configured embedding model is used.</p>
 <p><strong>Response</strong>:
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;query_concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4119419</span><span class="p">,</span>
@@ -2092,8 +2148,7 @@
 <span class="w">  </span><span class="nt">&quot;domain&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;vocabulary&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;SNOMED&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;standard_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;active_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;model_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">  </span><span class="nt">&quot;active_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <span class="p">}</span>
 </code></pre></div>
 <p>All parameters except <code>query</code> are optional.</p>
@@ -2118,13 +2173,12 @@ the tool returns <code>BACKEND_UNAVAIL</code>.</p>
 <span class="w">  </span><span class="nt">&quot;batch_size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">32</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>All queries in a call share the same domain, vocabulary, model, and concept filters. Partition queries before calling when those constraints differ. The MCP wrapper accepts at most 256 queries; <code>batch_size</code> is the provider batch size and is bounded to 1–128.</p>
+<p>All queries in a call share the same domain, vocabulary, configured model, and concept filters. Partition queries before calling when those constraints differ. The MCP wrapper accepts at most 256 queries; <code>batch_size</code> is the provider batch size and is bounded to 1–128.</p>
 <p>With <code>standard_only=true</code>, each query uses the same post-filter as <code>embedding_search</code>. <code>result_counts[i]</code> gives <code>requested</code> and <code>returned</code> for <code>results[i]</code>. The batch returns a flat <code>warnings</code> list, even when empty. Each warning begins with the query's one-based position and text.</p>
 <h2 id="embedding_encode"><code>embedding_encode</code></h2>
 <p>Encodes a text string into one query embedding vector.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
-<span class="w">  </span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;lung adenocarcinoma&quot;</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;model_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">  </span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;lung adenocarcinoma&quot;</span>
 <span class="p">}</span>
 </code></pre></div>
 <p><strong>Response</strong>:

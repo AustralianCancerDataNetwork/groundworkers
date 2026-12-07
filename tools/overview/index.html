@@ -1585,6 +1585,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2151,17 +2207,17 @@
 <tr>
 <td>Text</td>
 <td><code>text_normalize</code>, <code>text_mapping_cleanup</code>, <code>text_decompose</code>, <code>text_disambiguate</code></td>
-<td>Chat model configured</td>
+<td>Chat model configured and reachable at startup</td>
 </tr>
 <tr>
 <td>Domain</td>
 <td><code>domain_classify</code></td>
-<td>Chat model configured</td>
+<td>Chat model configured and reachable at startup</td>
 </tr>
 <tr>
 <td>Source planning</td>
 <td><code>source_plan</code>, <code>source_plan_assisted</code></td>
-<td>Source-planning service; assisted path also needs chat</td>
+<td>Source-planning service; chat model configured and reachable at startup for the assisted tool</td>
 </tr>
 <tr>
 <td>Knowledge</td>
@@ -2245,11 +2301,16 @@ the mapping section. Stdio, SSE and streamable HTTP use the same selection.
 <code>groundworkers --describe</code> reports their presence, character count and included
 sections. The section text and declared tool dependencies live in
 <code>src/groundworkers/server_instructions.py</code>.</p>
-<p><code>system_status</code> and <code>system_vocabulary_catalogue</code> are always registered so a client can inspect the deployment before assuming optional capabilities exist. Other tool groups are omitted when their backing runtime is not configured. Use <code>groundworkers --describe</code> to inspect the exact active surface.</p>
+<p><code>system_status</code> and <code>system_vocabulary_catalogue</code> are always registered so a client can inspect the deployment before assuming optional capabilities exist. Optional tool groups are omitted when their backing runtime is not configured, and LLM-backed tools are omitted when the configured chat model does not answer at startup. Use <code>groundworkers --describe</code> to inspect the exact active surface.</p>
 <p>MCP tools return a JSON-safe error object rather than raising across the transport boundary:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;error&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ERROR_CODE&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Human-readable description&quot;</span><span class="p">}</span>
 </code></pre></div>
 <p>Common codes are <code>NOT_FOUND</code>, <code>INVALID_INPUT</code>, <code>BACKEND_UNAVAIL</code>, <code>QUERY_ERROR</code>, and <code>INTERNAL_ERROR</code>. Direct Python services raise <code>GroundworkersError</code> or <code>ValueError</code> instead; REST maps the same categories to HTTP responses.</p>
+<p>PostgreSQL cancels each runtime CDM statement that exceeds 60 seconds. The
+tool returns <code>QUERY_TIMEOUT</code>, which means the request should be narrowed and
+retried. Normalized search uses a 15 second limit in its transaction. A tool
+that issues several statements can take longer than 60 seconds in total.
+DuckDB has no server-side statement timeout.</p>
 
 
 

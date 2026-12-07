@@ -1835,6 +1835,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2772,7 +2828,7 @@ required <a href="../installation/#optional-extras">installation extras</a> for 
 </tbody>
 </table>
 <p><code>cdm_db</code> defaults to the name <code>cdm_db</code>, which must resolve to a CDM database entry. The other references are optional.</p>
-<p><code>embedding_model_name</code> selects the model for concept embeddings and live query encoding; <code>llm_model_name</code> selects the chat model. They can use different providers, and either can be left unset. They can share a model entry if it supports both capabilities. Chat tools are registered when <code>llm_model_name</code> resolves; use the console checks to verify that the provider and model actually work.</p>
+<p><code>embedding_model_name</code> selects the model for concept embeddings and live query encoding; <code>llm_model_name</code> selects the chat model. They can use different providers, and either can be left unset. They can share a model entry if it supports both capabilities. Chat tools are registered when the configured model answers the startup check within 5 seconds; use the console checks to verify provider and model readiness.</p>
 <h3 id="a-separate-vocabulary-connection">A separate vocabulary connection</h3>
 <p>If the vocabulary tables live in another database, define its connection and set <code>vocab_connection</code> on the CDM database entry:</p>
 <div class="highlight"><pre><span></span><code><span class="k">[connections.vocab_main]</span>
@@ -2994,7 +3050,7 @@ a higher-priority root can restore the pack.</p>
 </table>
 <p>To find and read the packs available to a job, see <a href="../../tools/knowledge/">Work with knowledge packs</a>.</p>
 <h2 id="what-becomes-available-at-runtime">What becomes available at runtime</h2>
-<p>Configuration determines which tools are registered. Registration does not establish that a database, model endpoint, or store is ready: check connections, model compatibility, and coverage separately in the console.</p>
+<p>Configuration determines which tools are eligible for registration. At startup, Groundworkers checks whether the configured chat model answers within 5 seconds; LLM-backed tools are hidden when it does not, and when no chat model is configured. The check is not repeated during the session. Registration does not establish that a database, model endpoint, or store will remain ready: check connections, model compatibility, and coverage separately in the console.</p>
 <h3 id="with-cdm_db-alone">With <code>cdm_db</code> alone</h3>
 <p>Concept lookup, lexical search and grounding, graph and mapping tools, deterministic source planning, knowledge packs, and system tools are available. Some search and graph operations need prepared indexes or supporting objects. No separate <code>[tools.omop_graph]</code> section is needed by the core runtime.</p>
 <p>PostgreSQL full-text search requires its prepared search objects. It is unavailable

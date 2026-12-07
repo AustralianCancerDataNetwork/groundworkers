@@ -1574,6 +1574,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2038,7 +2094,7 @@
 </code></pre></div>
 <p>The result may include detected source format, normalized and annotated tables, column roles, domain hints, an ingestion strategy, warnings, and provenance. Set <code>include_intermediate</code> when the caller needs the raw, normalized, and annotated stages for inspection.</p>
 <h2 id="source_plan_assisted"><code>source_plan_assisted</code></h2>
-<p>Runs the same pipeline with an explicit LLM-assisted classification step. Use it after deterministic planning when the available structural and header evidence is not sufficient. The result records whether the LLM tier was used; it does not hide the fallback provenance.</p>
+<p>Runs the same pipeline with an explicit LLM-assisted classification step. Use it after deterministic planning when the available structural and header evidence is not sufficient. The result records whether the LLM tier was used; it does not hide the fallback provenance. The tool is hidden when no chat model is configured, or when the configured model does not answer the 5-second startup check.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;field_name,field_label\nhba1c,Haemoglobin A1c\n&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;filename&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;dictionary.csv&quot;</span><span class="p">,</span>
@@ -2046,7 +2102,7 @@
 <span class="w">  </span><span class="nt">&quot;include_intermediate&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>For extracted tables, this path returns <code>BACKEND_UNAVAIL</code> when no chat model is configured or <code>source_planning_llm_assisted_enabled</code> is false. A source with no extracted tables returns its plan without requiring model assistance. The deterministic <code>source_plan</code> path does not require an LLM.</p>
+<p>For extracted tables, this path returns <code>BACKEND_UNAVAIL</code> if assisted planning is disabled or the chat model stops answering after startup. When no chat model is configured, or the configured model fails the startup check, the tool is hidden. A source with no extracted tables returns its plan without requiring model assistance. The deterministic <code>source_plan</code> path does not require an LLM.</p>
 <h2 id="supporting-mcp-resources">Supporting MCP resources</h2>
 <p>The server also exposes resources describing the current source-planning vocabulary:</p>
 <ul>

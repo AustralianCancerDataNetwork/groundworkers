@@ -1574,6 +1574,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2074,7 +2130,7 @@ ID before the result limit is applied. A concept appears once.</p>
 <span class="w">  </span><span class="nt">&quot;limit&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">20</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>All parameters except <code>query</code> are optional. <code>limit</code> is clamped to <code>[1, 50]</code>.</p>
+<p>All parameters except <code>query</code> are optional. <code>limit</code> accepts <code>[1, 50]</code>; values outside the range are rejected.</p>
 <p><code>standard_only</code> defaults to <code>false</code> — results include non-standard concepts so the caller can inspect <code>standard_concept</code> and decide whether to call <code>concept_navigate_to_standard</code>.</p>
 <p><strong>Response</strong>:
 <div class="highlight"><pre><span></span><code><span class="p">{</span>

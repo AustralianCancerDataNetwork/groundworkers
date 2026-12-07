@@ -1533,6 +1533,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Testing new capabilities">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#refreshing-the-bundled-pack-concept-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refreshing the bundled pack concept snapshot
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1598,6 +1615,62 @@
     
   
     Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
   
 
     
@@ -2032,6 +2105,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Testing new capabilities">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#refreshing-the-bundled-pack-concept-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refreshing the bundled pack concept snapshot
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2193,7 +2283,7 @@
 <p>Add an MCP tool when the capability should participate in tool discovery or be available to remote clients.</p>
 <p>Tool expectations:</p>
 <ol>
-<li>validate and clamp inputs</li>
+<li>validate inputs; reject out-of-range values, with bounds defined in the schema</li>
 <li>call a service</li>
 <li>call an adapter directly only when the capability is intentionally adapter-shaped and there is no service abstraction</li>
 <li>translate exceptions into MCP-safe error dicts</li>
@@ -2232,6 +2322,17 @@
 <li>test REST routes with <code>fastapi.testclient.TestClient</code></li>
 </ul>
 <p>The goal is to keep each layer testable without needing the full deployment stack.</p>
+<h3 id="refreshing-the-bundled-pack-concept-snapshot">Refreshing the bundled pack concept snapshot</h3>
+<p>Bundled knowledge packs reference OMOP concepts by ID. The committed snapshot
+lets unit tests validate those references without a vocabulary database, while an
+optional integration test checks the same references against a released
+vocabulary.</p>
+<p>Set <code>GROUNDWORKERS_CONFIG_PATH</code> to a config backed by a released vocabulary, then
+run <code>python -m tests.support.pack_concepts --check</code> to check for drift. After an
+intentional vocabulary update, run <code>python -m tests.support.pack_concepts --write</code>
+and review the resulting changes to <code>tests/support/pack_concepts.json</code>. Snapshot
+generation refuses the small seeded CI fixture because it does not contain the
+full set of concepts named by the packs.</p>
 <h2 id="practical-checklist">Practical checklist</h2>
 <p>When a new capability is ready, check:</p>
 <ul>

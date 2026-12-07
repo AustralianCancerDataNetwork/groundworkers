@@ -1483,6 +1483,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -1927,6 +1983,17 @@
     <span class="md-ellipsis">
       
         concept_facts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.vocab.VocabService.descendant_concept_ids" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        descendant_concept_ids
       
     </span>
   </a>
@@ -3738,6 +3805,17 @@
     <span class="md-ellipsis">
       
         concept_facts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.vocab.VocabService.descendant_concept_ids" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        descendant_concept_ids
       
     </span>
   </a>
@@ -5746,6 +5824,24 @@ Raises ValueError for invalid arguments.</p>
 <div class="doc doc-object doc-function">
 
 
+<h4 id="groundworkers.services.vocab.VocabService.descendant_concept_ids" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">descendant_concept_ids</span><span class="p">(</span><span class="n">concept_ids</span><span class="p">,</span> <span class="n">parent_ids</span><span class="p">)</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return candidate IDs under any parent, including recorded self-ancestry.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h4 id="groundworkers.services.vocab.VocabService.domain_concept_id" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">domain_concept_id</span><span class="p">(</span><span class="n">domain_id</span><span class="p">)</span></code>
 
@@ -6490,7 +6586,7 @@ errors), so callers can treat a missing key as "unknown concept".</p>
     <span class="n">concept_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">max_depth</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">concept_class_ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>

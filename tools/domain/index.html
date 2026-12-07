@@ -1552,6 +1552,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -1982,7 +2038,7 @@
 
 
 <h1 id="domain-tools">Domain Tools</h1>
-<p><code>domain_classify</code> is the MCP surface for batch OMOP domain classification of structured field labels. It is registered only when <code>llm</code> is configured.</p>
+<p><code>domain_classify</code> is the MCP surface for batch OMOP domain classification of structured field labels. It is registered only when a chat model is configured and answers the startup check, which has a 5-second limit.</p>
 <p>This tool is meant for structured sources such as data dictionaries, schema-like field inventories, and form definitions. It is not a concept grounding tool.</p>
 <p>It is a thin wrapper over <code>DomainService</code>.</p>
 <hr />
@@ -1993,12 +2049,10 @@
 <span class="w">    </span><span class="nt">&quot;haemoglobin&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;12.1&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;13.4&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;11.8&quot;</span><span class="p">],</span>
 <span class="w">    </span><span class="nt">&quot;smoking status&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;current&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;former&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;never&quot;</span><span class="p">],</span>
 <span class="w">    </span><span class="nt">&quot;biopsy performed&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;yes&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;no&quot;</span><span class="p">]</span>
-<span class="w">  </span><span class="p">},</span>
-<span class="w">  </span><span class="nt">&quot;model_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
 <p><code>label_values</code> is required. It maps each field label to a list of example response-value strings. Use an empty list when no values are known.</p>
-<p><code>model_name</code> is optional and accepts only the configured chat model or null.</p>
 <p><strong>Response:</strong></p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;classifications&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -2038,7 +2092,7 @@
 <tbody>
 <tr>
 <td><code>BACKEND_UNAVAIL</code></td>
-<td>Configured LLM API unreachable or authentication failure</td>
+<td>The chat model stopped answering after the startup check</td>
 </tr>
 <tr>
 <td><code>QUERY_ERROR</code></td>

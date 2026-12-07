@@ -1552,6 +1552,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/contract-probes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2011,6 +2067,17 @@
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>When a configured chat model does not answer the startup check, the <code>llm</code> component reports the registration decision:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;llm&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;available&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;tools_available&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;hidden_tools&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;domain_classify&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;source_plan_assisted&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;text_decompose&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;text_disambiguate&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;text_mapping_cleanup&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;text_normalize&quot;</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;startup_check_detail&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;LLM health check timed out after 5 seconds.&quot;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>tools_available</code> says whether the LLM-backed tools are exposed. <code>hidden_tools</code> lists the hidden names, and <code>startup_check_detail</code> explains the startup check result. This health check runs once when the server starts.</p>
 <p><code>overall</code> is one of:</p>
 <ul>
 <li><code>healthy</code> when all configured backends are available</li>
