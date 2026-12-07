@@ -1,4 +1,5 @@
 .PHONY: setup test lint typecheck check describe inspector contract-probes contract-probes-offline
+.PHONY: agent-matrix-oracle agent-matrix-local agent-matrix-claude agent-matrix-openrouter
 
 PYTHON := .venv/bin/python3
 # Empty = the server-specific lookup (OA_CONFIG_PATH, then ~/.config/omop/config.toml).
@@ -33,3 +34,10 @@ contract-probes:
 
 contract-probes-offline:
 	$(PYTHON) -m tests.support.contract_probes --suite full --no-network
+
+agent-matrix-oracle:
+	$(PYTHON) -m tests.support.agent_matrix oracle $(if $(CONFIG),--config-path "$(CONFIG)")
+
+# A local model also needs API=<OpenAI-compatible URL> and MODEL=<served model name>.
+agent-matrix-local agent-matrix-claude agent-matrix-openrouter: agent-matrix-%:
+	$(PYTHON) -m tests.support.agent_matrix run --arm $* --reps 3 --score $(if $(CONFIG),--config-path "$(CONFIG)") $(if $(API),--api "$(API)") $(if $(MODEL),--model "$(MODEL)")
