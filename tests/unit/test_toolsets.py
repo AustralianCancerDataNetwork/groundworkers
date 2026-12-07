@@ -16,7 +16,13 @@ from groundworkers.bootstrap import build_app_config_from_stack
 from groundworkers.server import create_server
 from groundworkers.server_instructions import build_instructions
 from groundworkers.toolsets import TOOLSET_DESCRIPTIONS, ToolMeta, Toolset, select_tools
-from tests.support.agent_surface import collect_surface, diff_surfaces, reference_server
+from tests.support.agent_surface import (
+    TOOL_METADATA_PATH,
+    collect_surface,
+    diff_surfaces,
+    reference_server,
+    tool_metadata_document,
+)
 from tests.support.stack_config import build_cdm_stack
 
 TAXONOMY = json.loads(
@@ -56,6 +62,37 @@ def test_every_builtin_tool_declares_exactly_its_known_toolsets():
     for item in described.values():
         assert item["toolsets"]
         assert set(item["toolsets"]) <= set(TOOLSET_DESCRIPTIONS)
+
+
+def test_every_core_tool_has_reviewable_server_metadata():
+    with reference_server() as server:
+        actual = tool_metadata_document(server)
+        descriptions = server.describe_tools()
+        surface = collect_surface(server)
+    expected = json.loads(TOOL_METADATA_PATH.read_text(encoding="utf-8"))
+    assert actual == expected
+    assert all(
+        entry["required_backends"] is not None
+        and entry["cost_class"] is not None
+        and entry["data_class"] in {"vocabulary", "vocabulary-derived"}
+        for entry in actual.values()
+    )
+    assert set(descriptions) == set(actual)
+    assert all(
+        "required_backends" not in entry and "data_class" not in entry
+        for entry in descriptions.values()
+    )
+    assert all(
+        not {
+            "required_backends",
+            "cost_class",
+            "data_class",
+            "record_level_input",
+            "_meta",
+        }
+        & set(tool)
+        for tool in surface["tools"]
+    )
 
 
 @pytest.mark.parametrize(
@@ -157,6 +194,24 @@ def test_available_tools_calls_selection_with_none():
         include=None,
         exclude=frozenset(),
     )
+
+
+def test_class_filters_exclude_matches_and_undeclared_tools_with_reasons():
+    server = GroundworkersMCPServer("class-filter")
+    server.tool(
+        "scan", cost_class="scan", data_class="vocabulary", required_backends=()
+    )(_stub_tool)
+    server.tool(
+        "point", cost_class="point", data_class="vocabulary", required_backends=()
+    )(_stub_tool)
+    server.tool("plugin")(_stub_tool)
+    server.disable_tool_classes(
+        cost_classes={"scan"}, reason="large inventory is disabled"
+    )
+    assert server.available_tools() == {"point"}
+    reasons = server.excluded_tool_class_reasons
+    assert "cost_class=scan" in reasons["scan"]
+    assert "cost_class=undeclared" in reasons["plugin"]
 
 
 def test_available_tools_drives_discovery_instructions_and_description(monkeypatch):

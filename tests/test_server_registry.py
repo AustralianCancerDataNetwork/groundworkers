@@ -71,11 +71,15 @@ def test_direct_model_calls_reuse_the_server_loop():
     async def complete(messages, **kwargs):
         loops.append(asyncio.get_running_loop())
         content = '{"normalized": "diabetes", "original": "dm", "confidence": "high"}'
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
+        )
 
     backend = SimpleNamespace(model="test-model", async_complete=complete)
     server = GroundworkersMCPServer("groundworkers-test")
-    register_text_tools(server, TextService(LLMAdapter(backend_factory=lambda: backend)))
+    register_text_tools(
+        server, TextService(LLMAdapter(backend_factory=lambda: backend))
+    )
 
     first = server.call("text_normalize", text="dm")
     second = server.call("text_normalize", text="dm")
@@ -91,9 +95,7 @@ def test_every_reference_server_tool_has_read_only_annotations():
         tools = server.describe_tools()
 
     assert tools
-    assert all(
-        tool["annotations"]["readOnlyHint"] is True for tool in tools.values()
-    )
+    assert all(tool["annotations"]["readOnlyHint"] is True for tool in tools.values())
 
 
 def test_server_registers_embedding_tools_when_enabled(tmp_path: Path):
@@ -357,11 +359,14 @@ def test_fastmcp_preserves_native_async_tool_invocation(
     }
     _content, structured = second
     assert structured["text"] == "second"
-    _failure_content, failure_structured = failure
-    assert failure_structured == {
+    assert failure.isError is True
+    assert failure.structuredContent is None
+    failure_body = json.loads(failure.content[0].text)
+    assert failure_body == {
         "error": True,
         "code": "BACKEND_UNAVAIL",
         "message": "provider unavailable",
+        "retryable": True,
     }
 
 
@@ -404,7 +409,9 @@ def test_fastmcp_sync_tool_does_not_block_other_requests(
             slow_call = asyncio.create_task(session.call_tool("slow", {}))
             try:
                 await asyncio.wait_for(started.wait(), timeout=5)
-                result = await asyncio.wait_for(session.call_tool("fast", {}), timeout=5)
+                result = await asyncio.wait_for(
+                    session.call_tool("fast", {}), timeout=5
+                )
                 assert result.structuredContent == {
                     "slow_finished": False,
                     "binding": "transport-context",
@@ -449,10 +456,13 @@ def test_fastmcp_maps_only_query_cancellation(
             raise RuntimeError("query failed") from exc
 
     server.run()
-    _, result = asyncio.run(captured[0].call_tool("failing_query", {}))
-    assert result["code"] == expected_code
+    result = asyncio.run(captured[0].call_tool("failing_query", {}))
+    assert result.isError is True
+    assert result.structuredContent is None
+    body = json.loads(result.content[0].text)
+    assert body["code"] == expected_code
     if expected_code == "QUERY_TIMEOUT":
-        assert "Narrow the request" in result["message"]
+        assert "Narrow the request" in body["message"]
 
 
 def test_mcp_transport_rejects_undeclared_arguments_for_builtin_and_plugin_tools(
@@ -510,9 +520,7 @@ def test_mcp_transport_rejects_undeclared_arguments_for_builtin_and_plugin_tools
             sync_result = await client.call_tool(
                 "sync_lookup", {"concept_id": 1, "vocabulary_id": "SNOMED"}
             )
-            async_result = await client.call_tool(
-                "async_lookup", {"query": "demo"}
-            )
+            async_result = await client.call_tool("async_lookup", {"query": "demo"})
             results = (
                 sync_error,
                 multiple_errors,
@@ -528,10 +536,12 @@ def test_mcp_transport_rejects_undeclared_arguments_for_builtin_and_plugin_tools
                 "concept_id",
                 "vocabulary_id",
             }
-            assert tools["sync_lookup"].inputSchema.get("additionalProperties") is not False
+            assert (
+                tools["sync_lookup"].inputSchema.get("additionalProperties")
+                is not False
+            )
             return [
-                result.structuredContent
-                or json.loads(result.content[0].text)
+                result.structuredContent or json.loads(result.content[0].text)
                 for result in results
             ]
 
@@ -921,7 +931,9 @@ def test_logging_reapplies_with_the_stack_once_loaded(
     )
     monkeypatch.setattr(
         "groundworkers.server.build_application",
-        lambda cfg: SimpleNamespace(plugins={}, plugin_issues={}, plugin_build_seconds={}),
+        lambda cfg: SimpleNamespace(
+            plugins={}, plugin_issues={}, plugin_build_seconds={}
+        ),
     )
     monkeypatch.setattr(
         "groundworkers.server.create_server", lambda cfg, app: _DescribeStub()

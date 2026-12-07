@@ -152,7 +152,9 @@ def test_descendant_pages_compose_to_the_unpaged_stored_result(adapter, monkeypa
         }
         for concept_id in (1, 2, 20)
     }
-    monkeypatch.setattr(adapter, "get_concept", lambda concept_id: views.get(concept_id))
+    monkeypatch.setattr(
+        adapter, "get_concept", lambda concept_id: views.get(concept_id)
+    )
     monkeypatch.setattr(
         adapter,
         "concept_views",
@@ -194,7 +196,9 @@ def test_descendant_class_filter_applies_before_paging_and_counts_filtered_rows(
             (20, "Branded Drug"),
         ]
     }
-    monkeypatch.setattr(adapter, "get_concept", lambda concept_id: views.get(concept_id))
+    monkeypatch.setattr(
+        adapter, "get_concept", lambda concept_id: views.get(concept_id)
+    )
     monkeypatch.setattr(
         adapter,
         "concept_views",
@@ -232,6 +236,7 @@ def test_descendant_class_filter_rejects_unknown_class(adapter):
         "error": True,
         "code": "INVALID_INPUT",
         "message": "Unknown concept_class_ids: Clinical Drugg",
+        "retryable": False,
     }
 
 

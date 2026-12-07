@@ -36,9 +36,17 @@ def register_resolver_tools(
     For direct lexical search with retrieval signals see search_tools.py.
     """
 
-    @server.tool("concept_ground", toolsets=(Toolset.SEARCH,))
+    @server.tool(
+        "concept_ground",
+        toolsets=(Toolset.SEARCH,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     async def concept_ground(
-        query: Annotated[str, Field(description="Source term, answer text, or answer code.")],
+        query: Annotated[
+            str, Field(description="Source term, answer text, or answer code.")
+        ],
         limit: Annotated[int, Field(ge=1, le=20, description="Maximum results.")] = 5,
         domain: Annotated[
             str | None, Field(description="OMOP domain_id to restrict to, when known.")
@@ -63,7 +71,10 @@ def register_resolver_tools(
             ),
         ] = False,
         include_embedding: Annotated[
-            bool, Field(description="Use embeddings for search or to order answer candidates.")
+            bool,
+            Field(
+                description="Use embeddings for search or to order answer candidates."
+            ),
         ] = True,
         question_concept_id: Annotated[
             int | None,

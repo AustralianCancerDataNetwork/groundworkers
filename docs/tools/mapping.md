@@ -265,11 +265,11 @@ Supply `concept_ids` (2..200 positive strict integers, at least two distinct), `
 {"concept_ids": [40166038, 41038881], "concept_class_ids": ["Clinical Drug"], "vocabulary_ids": ["RxNorm", "RxNorm Extension"], "max_depth": 5}
 ```
 
-The response is `{error, code, message, data}`. On success `data.status` is `selected`, `ambiguous`, `no_match`, or `incompatible_inputs`. `found` indicates a unique selection, so it is false for an ancestry tie. Eligible targets must be active standard concepts in the same domain as every input. The response echoes constraints, complete-set counts and per-input distances for any selected target.
+The success response has a top-level `data` object. `data.status` is `selected`, `ambiguous`, `no_match`, or `incompatible_inputs`. `found` indicates a unique selection, so it is false for an ancestry tie. Eligible targets must be active standard concepts in the same domain as every input. The response echoes constraints, complete-set counts and per-input distances for any selected target.
 
 Distances are stored minimum separation from `CONCEPT_ANCESTOR`. Include each seed itself at zero; retain distinct zero-separation ancestors. Such a connection does not prove clinical interchangeability. Nearest means the lowest maximum distance across all inputs. Equal nearest distances abstain. Display pagination never changes that computation; `limit=1` cannot force a selection. A selected concept is returned independently of the candidate display page.
 
-Native MCP argument/schema errors set `isError=true`. Errors from the service use the typed envelope with `error=true` and `data=null`. Backend failure is never a no-match. Text and structured payloads are normalized to the same envelope.
+Argument validation and service failures use MCP `isError=true` with the shared error body (`error`, `code`, `message` and `retryable`, with `target` and `hint` when known). Backend failure is never a no-match.
 
 ### Ancestry consistency changes
 

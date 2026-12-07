@@ -11,6 +11,9 @@ class ErrorResponse(BaseModel):
     error: bool = True
     code: str
     message: str
+    retryable: bool = False
+    target: str | None = None
+    hint: str | None = None
 
 
 class CandidateBundleRequest(BaseModel):

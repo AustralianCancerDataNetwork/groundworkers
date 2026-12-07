@@ -1,0 +1,81 @@
+"""Shared fields for tools that opt in to the structured reply contract."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+ReplyStatus = Literal["ok", "ambiguous", "no_match", "partial"]
+
+
+class Truncation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    truncated: Literal[True] = True
+    reason: Literal["limit", "response_size"]
+    returned: int = Field(ge=0)
+    total: int | None = Field(default=None, ge=0)
+    next_offset: int | None = Field(default=None, ge=0)
+
+
+class ToolReply(BaseModel):
+    """Base fields for a successful reply model; payload fields live beside these."""
+
+    model_config = ConfigDict(extra="allow")
+
+    status: ReplyStatus
+    warnings: list[str] | None = None
+    truncation: Truncation | None = None
+    effective_params: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class LimitClamp:
+    value: int
+    effective_params: dict[str, int]
+
+
+def clamp_limit(parameter: str, requested: int, maximum: int) -> LimitClamp:
+    """Choose a bounded parameter value before running the query."""
+    if not parameter:
+        raise ValueError("parameter name must not be empty")
+    if maximum < 1 or requested < 1:
+        raise ValueError("requested value and maximum must be positive")
+    value = min(requested, maximum)
+    return LimitClamp(value, {parameter: value} if value != requested else {})
+
+
+def describe_truncation(
+    reason: Literal["limit", "response_size"],
+    *,
+    returned: int,
+    total: int | None = None,
+    next_offset: int | None = None,
+) -> Truncation | None:
+    """Describe a result cut after the query has established its page size."""
+    if next_offset is None and (total is None or returned >= total):
+        return None
+    return Truncation(
+        reason=reason,
+        returned=returned,
+        total=total,
+        next_offset=next_offset,
+    )
+
+
+def response_size_truncation(
+    trimmed_result: tuple[dict[str, Any], bool], *, list_key: str
+) -> Truncation | None:
+    """Convert the result of a response trimmer to reply-contract metadata."""
+    response, was_trimmed = trimmed_result
+    if not was_trimmed or response.get("error") is True:
+        return None
+    returned = response.get("returned", len(response.get(list_key) or []))
+    return Truncation(
+        reason="response_size",
+        returned=returned,
+        total=response.get("total"),
+        next_offset=response.get("next_offset"),
+    )

@@ -9,6 +9,7 @@ from groundworkers.app import GroundworkersApp
 from groundworkers.base.errors import (
     GroundworkersError,
     internal_error_response,
+    is_retryable,
     scrub_error_message,
 )
 from groundworkers.services.source_planning.serialisation import (
@@ -46,7 +47,10 @@ def create_rest_app(
             content=ErrorResponse(
                 code=exc.code,
                 message=scrub_error_message(exc.message),
-            ).model_dump(),
+                retryable=is_retryable(exc.code),
+                target=exc.target,
+                hint=exc.hint,
+            ).model_dump(exclude_none=True),
         )
 
     @api.exception_handler(ValueError)
@@ -56,7 +60,8 @@ def create_rest_app(
             content=ErrorResponse(
                 code="INVALID_INPUT",
                 message=scrub_error_message(str(exc)),
-            ).model_dump(),
+                retryable=False,
+            ).model_dump(exclude_none=True),
         )
 
     @api.exception_handler(Exception)

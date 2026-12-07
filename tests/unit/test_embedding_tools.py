@@ -1,4 +1,3 @@
-
 from unittest.mock import AsyncMock, Mock
 
 from groundworkers.adapters.omop_emb import CandidateSearchLimits
@@ -181,7 +180,12 @@ def test_embedding_neighbours_returns_error_dict_for_cava_error():
 
     result = server.call("embedding_neighbours", concept_id=999, limit=5)
 
-    assert result == {"error": True, "code": "NOT_FOUND", "message": "missing concept"}
+    assert result == {
+        "error": True,
+        "code": "NOT_FOUND",
+        "message": "missing concept",
+        "retryable": False,
+    }
 
 
 def test_embedding_index_status_returns_adapter_result():
@@ -205,6 +209,7 @@ def test_embedding_neighbours_rejects_invalid_concept_id():
         "error": True,
         "code": "INVALID_INPUT",
         "message": "concept_id must be a positive integer",
+        "retryable": False,
     }
     assert adapter.calls == []
 
@@ -261,11 +266,10 @@ def test_embedding_search_rejects_empty_query():
 
     result = server.call("embedding_search", query="   ")
 
-    assert result == {
-        "error": True,
-        "code": "INVALID_INPUT",
-        "message": "query must be a non-empty string",
-    }
+    assert result["error"] is True
+    assert result["code"] == "INVALID_INPUT"
+    assert result["message"] == "query must be a non-empty string"
+    assert result["retryable"] is False
     assert adapter.calls == []
 
 
@@ -455,18 +459,25 @@ def test_embedding_batch_reports_result_counts_in_query_order():
     vocab = Mock(spec=VocabService)
     vocab.resolve_domain.return_value = None
     adapter = StubEmbAdapter()
-    adapter.async_search_batch = AsyncMock(return_value={
-        "results": [[], [{"concept_id": 123, "standard_concept": True}]],
-    })
+    adapter.async_search_batch = AsyncMock(
+        return_value={
+            "results": [[], [{"concept_id": 123, "standard_concept": True}]],
+        }
+    )
     result = build_server(adapter, vocab).call(
-        "embedding_search_batch", queries=["first", "second"], standard_only=True, limit=1
+        "embedding_search_batch",
+        queries=["first", "second"],
+        standard_only=True,
+        limit=1,
     )
 
     assert result["result_counts"] == [
         {"requested": 1, "returned": 0},
         {"requested": 1, "returned": 1},
     ]
-    assert result["warnings"] == ["query 1 ('first') returned 0 of 1 requested results."]
+    assert result["warnings"] == [
+        "query 1 ('first') returned 0 of 1 requested results."
+    ]
     vocab.navigate_to_standard.assert_not_called()
 
 
@@ -480,6 +491,7 @@ def test_embedding_search_batch_rejects_empty_query():
         "error": True,
         "code": "INVALID_INPUT",
         "message": "queries must not contain empty strings",
+        "retryable": False,
     }
     assert adapter.calls == []
 
@@ -502,7 +514,12 @@ def test_embedding_search_returns_error_dict_for_cava_error():
 
     result = server.call("embedding_search", query="hypertension")
 
-    assert result == {"error": True, "code": "BACKEND_UNAVAIL", "message": "no client configured"}
+    assert result == {
+        "error": True,
+        "code": "BACKEND_UNAVAIL",
+        "message": "no client configured",
+        "retryable": True,
+    }
 
 
 def test_embedding_encode_returns_adapter_result():
@@ -512,7 +529,9 @@ def test_embedding_encode_returns_adapter_result():
     result = server.call("embedding_encode", text="diabetes mellitus")
 
     assert result["dimensions"] == 3
-    assert adapter.calls == [("encode", {"text": "diabetes mellitus", "model_name": None})]
+    assert adapter.calls == [
+        ("encode", {"text": "diabetes mellitus", "model_name": None})
+    ]
 
 
 def test_embedding_encode_rejects_empty_text():
@@ -525,5 +544,6 @@ def test_embedding_encode_rejects_empty_text():
         "error": True,
         "code": "INVALID_INPUT",
         "message": "text must be a non-empty string",
+        "retryable": False,
     }
     assert adapter.calls == []

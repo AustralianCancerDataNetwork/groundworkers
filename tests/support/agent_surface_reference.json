@@ -126,7 +126,7 @@
     "tools_exposing_model_name": 0,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 51167,
+    "total_tool_chars": 50634,
     "unbounded_numeric_params": 20
   },
   "tool_metrics": {
@@ -408,14 +408,14 @@
       "unbounded_numeric_params": []
     },
     "concept_shared_standard_ancestor": {
-      "chars": 6403,
+      "chars": 5870,
       "description_chars": 994,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": true,
       "input_schema_chars": 787,
       "model_visible_chars": 1813,
-      "output_schema_chars": 4411,
+      "output_schema_chars": 3878,
       "params": 6,
       "unbounded_numeric_params": [
         "offset"
@@ -2422,63 +2422,13 @@
           }
         },
         "properties": {
-          "code": {
-            "anyOf": [
-              {
-                "enum": [
-                  "NOT_FOUND",
-                  "INVALID_INPUT",
-                  "BACKEND_UNAVAIL",
-                  "QUERY_ERROR",
-                  "QUERY_TIMEOUT",
-                  "FORMAT_BINARY_DECODE",
-                  "FORMAT_UNRECOGNISED",
-                  "MISSING_DEPENDENCY",
-                  "LEGACY_REGISTRY",
-                  "MISPLACED_REGISTRY",
-                  "MISSING_STORAGE_TABLE",
-                  "MODEL_REGISTRATION_CONFLICT",
-                  "READ_ONLY_STORE",
-                  "INTERNAL_ERROR"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Code"
-          },
           "data": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/SharedAncestorData"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "error": {
-            "default": false,
-            "title": "Error",
-            "type": "boolean"
-          },
-          "message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Message"
+            "$ref": "#/$defs/SharedAncestorData"
           }
         },
+        "required": [
+          "data"
+        ],
         "title": "SharedAncestorResponse",
         "type": "object"
       }

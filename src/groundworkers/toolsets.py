@@ -4,6 +4,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from types import MappingProxyType
+from typing import Literal
 
 
 class Toolset(StrEnum):
@@ -20,6 +21,13 @@ class Toolset(StrEnum):
     SOURCE = "source"
     KNOWLEDGE = "knowledge"
     OFFLINE = "offline"
+
+
+CostClass = Literal["point", "neighbourhood", "scan", "arbitrary"]
+DataClass = Literal[
+    "vocabulary", "vocabulary-derived", "clinical-aggregate", "clinical-record"
+]
+Backend = Literal["omop_graph", "omop_emb", "llm"]
 
 
 TOOLSET_DESCRIPTIONS: Mapping[str, str] = MappingProxyType(
@@ -44,6 +52,10 @@ class ToolMeta:
     """Metadata retained by the server for a registered tool."""
 
     toolsets: frozenset[str]
+    required_backends: frozenset[Backend] | None = None
+    cost_class: CostClass | None = None
+    data_class: DataClass | None = None
+    record_level_input: bool = False
 
 
 def select_tools(

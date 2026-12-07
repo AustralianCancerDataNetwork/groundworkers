@@ -57,7 +57,13 @@ class FakeSourcePlanningService:
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
-    async def async_plan_source_assisted(self, content: bytes, *, filename: str | None = None, caller_hint: str | None = None):
+    async def async_plan_source_assisted(
+        self,
+        content: bytes,
+        *,
+        filename: str | None = None,
+        caller_hint: str | None = None,
+    ):
         self.calls.append(
             {
                 "content": content,
@@ -297,16 +303,21 @@ def test_sequential_rest_calls_use_one_loop_for_the_shared_embedding_model(monke
         ]
 
 
-def test_candidate_bundle_endpoint_returns_backend_unavailable_when_service_missing() -> None:
+def test_candidate_bundle_endpoint_returns_backend_unavailable_when_service_missing() -> (
+    None
+):
     client = _client(source_planning=FakeSourcePlanningService())
 
-    response = client.post("/v1/mapping/candidate-bundle", json={"query": "type 2 diabetes"})
+    response = client.post(
+        "/v1/mapping/candidate-bundle", json={"query": "type 2 diabetes"}
+    )
 
     assert response.status_code == 503
     assert response.json() == {
         "error": True,
         "code": "BACKEND_UNAVAIL",
         "message": "mapping service is unavailable because the OMOP vocabulary backend is not configured",
+        "retryable": True,
     }
 
 
@@ -357,7 +368,9 @@ def test_value_error_is_exposed_as_invalid_input() -> None:
         async def async_concept_candidate_bundle(self, query: str, **kwargs):
             raise ValueError("query must be a non-empty string")
 
-    client = _client(mapping=RejectingMappingService(), source_planning=FakeSourcePlanningService())
+    client = _client(
+        mapping=RejectingMappingService(), source_planning=FakeSourcePlanningService()
+    )
 
     response = client.post("/v1/mapping/candidate-bundle", json={"query": ""})
 
@@ -366,6 +379,7 @@ def test_value_error_is_exposed_as_invalid_input() -> None:
         "error": True,
         "code": "INVALID_INPUT",
         "message": "query must be a non-empty string",
+        "retryable": False,
     }
 
 
@@ -378,9 +392,13 @@ def test_groundworkers_error_code_maps_to_http_status() -> None:
             filename: str | None = None,
             caller_hint: str | None = None,
         ):
-            raise GroundworkersError("FORMAT_UNRECOGNISED", "unrecognised source format")
+            raise GroundworkersError(
+                "FORMAT_UNRECOGNISED", "unrecognised source format"
+            )
 
-    client = _client(mapping=FakeMappingService(), source_planning=FailingSourcePlanningService())
+    client = _client(
+        mapping=FakeMappingService(), source_planning=FailingSourcePlanningService()
+    )
 
     response = client.post(
         "/v1/source-planning/assisted-plan",
@@ -392,6 +410,7 @@ def test_groundworkers_error_code_maps_to_http_status() -> None:
         "error": True,
         "code": "FORMAT_UNRECOGNISED",
         "message": "unrecognised source format",
+        "retryable": False,
     }
 
 

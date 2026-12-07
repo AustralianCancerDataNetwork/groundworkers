@@ -33,7 +33,14 @@ def register_source_planning_tools(
     server: GroundworkersMCPServer,
     source_planning_service: SourcePlanningService,
 ) -> None:
-    @server.tool("source_plan", toolsets=(Toolset.SOURCE,))
+    @server.tool(
+        "source_plan",
+        toolsets=(Toolset.SOURCE,),
+        required_backends=(),
+        cost_class="neighbourhood",
+        data_class="vocabulary-derived",
+        record_level_input=True,
+    )
     def source_plan(
         content: str,
         filename: str | None = None,
@@ -65,7 +72,17 @@ def register_source_planning_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("source_plan_assisted", toolsets=(Toolset.SOURCE, Toolset.LLM))
+    @server.tool(
+        "source_plan_assisted",
+        toolsets=(
+            Toolset.LLM,
+            Toolset.SOURCE,
+        ),
+        required_backends=("llm",),
+        cost_class="neighbourhood",
+        data_class="vocabulary-derived",
+        record_level_input=True,
+    )
     async def source_plan_assisted(
         content: Annotated[
             str,

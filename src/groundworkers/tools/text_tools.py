@@ -14,7 +14,13 @@ from groundworkers.toolsets import Toolset
 def register_text_tools(
     server: GroundworkersMCPServer, text_service: TextService
 ) -> None:
-    @server.tool("text_normalize", toolsets=(Toolset.LLM,))
+    @server.tool(
+        "text_normalize",
+        toolsets=(Toolset.LLM,),
+        required_backends=("llm",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     async def text_normalize(
         text: str,
         domain_hint: Annotated[
@@ -37,7 +43,13 @@ def register_text_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("text_mapping_cleanup", toolsets=(Toolset.LLM,))
+    @server.tool(
+        "text_mapping_cleanup",
+        toolsets=(Toolset.LLM,),
+        required_backends=("llm",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     async def text_mapping_cleanup(
         text: str,
         context: Annotated[
@@ -64,7 +76,13 @@ def register_text_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("text_decompose", toolsets=(Toolset.LLM,))
+    @server.tool(
+        "text_decompose",
+        toolsets=(Toolset.LLM,),
+        required_backends=("llm",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     async def text_decompose(
         text: str,
         domain_hint: Annotated[
@@ -93,7 +111,13 @@ def register_text_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("text_disambiguate", toolsets=(Toolset.LLM,))
+    @server.tool(
+        "text_disambiguate",
+        toolsets=(Toolset.LLM,),
+        required_backends=("llm",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     async def text_disambiguate(
         text: str,
         domain_hint: Annotated[

@@ -1,5 +1,3 @@
-
-
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.domain import DomainService
@@ -102,7 +100,9 @@ def test_domain_classify_tool_returns_classifications() -> None:
 
 def test_domain_classify_tool_returns_groundworkers_error_dict() -> None:
     class ErrorDomainService(StubDomainService):
-        async def async_classify_attributes(self, label_values: dict[str, list[str]], model_name: str | None = None) -> dict[str, str]:
+        async def async_classify_attributes(
+            self, label_values: dict[str, list[str]], model_name: str | None = None
+        ) -> dict[str, str]:
             raise GroundworkersError("BACKEND_UNAVAIL", "llm unavailable")
 
     server = GroundworkersMCPServer("test-server")
@@ -114,4 +114,5 @@ def test_domain_classify_tool_returns_groundworkers_error_dict() -> None:
         "error": True,
         "code": "BACKEND_UNAVAIL",
         "message": "llm unavailable",
+        "retryable": True,
     }

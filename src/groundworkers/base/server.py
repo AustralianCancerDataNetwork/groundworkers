@@ -4,7 +4,7 @@ import asyncio
 import inspect
 import json
 import logging
-from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Collection, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import copy_context
 from dataclasses import dataclass
@@ -12,26 +12,30 @@ from difflib import get_close_matches
 from functools import wraps
 from threading import Lock, Thread
 from types import MappingProxyType
-from typing import Annotated, Any, Literal, get_origin, get_type_hints
+from typing import Annotated, Any, Literal, get_args, get_origin, get_type_hints
 from weakref import finalize
 
 from anyio import CapacityLimiter
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from groundworkers.base.errors import (
     ERROR_CODES,
     GroundworkersError,
+    exception_chain,
     internal_error_response,
     is_query_canceled,
+    is_retryable,
     query_timeout_error,
     scrub_error_message,
 )
+from groundworkers.base.replies import ReplyStatus, ToolReply
 from groundworkers.base.workers import run_blocking, tool_worker_limiter
 from groundworkers.server_instructions import build_instructions
-from groundworkers.toolsets import ToolMeta, select_tools
+from groundworkers.toolsets import Backend, CostClass, DataClass, ToolMeta, select_tools
 
 logger = logging.getLogger(__name__)
+_REPLY_STATUSES = frozenset(get_args(ReplyStatus))
 
 # The runtime QueuePool keeps five connections per engine before overflow.
 _TOOL_WORKER_LIMIT = 5
@@ -51,13 +55,16 @@ def _tool_annotations_or_default(
     return _READ_ONLY_TOOL_ANNOTATIONS
 
 
-def _install_mcp_argument_validation(app: Any) -> Any:
+def _install_mcp_argument_validation(
+    app: Any, *, reply_tools: Collection[str] = ()
+) -> Any:
     """Reject unregistered keys before the MCP SDK drops them from arguments."""
     tool_manager = getattr(app, "_tool_manager", None)
     if tool_manager is None:
         return app
 
     call_tool = tool_manager.call_tool
+    opted_in = frozenset(reply_tools)
 
     async def validate_tool_arguments(
         name: str,
@@ -66,40 +73,127 @@ def _install_mcp_argument_validation(app: Any) -> Any:
         convert_result: bool = False,
     ) -> Any:
         tool = tool_manager.get_tool(name)
-        if tool is not None:
-            declared = {
-                field.alias or field_name
-                for field_name, field in tool.fn_metadata.arg_model.model_fields.items()
-            }
-            undeclared = sorted(set(arguments) - declared)
-            if undeclared:
-                details = []
-                for argument in undeclared:
-                    matches = get_close_matches(argument, sorted(declared))
-                    hint = f" (did you mean '{matches[0]}'?)" if matches else ""
-                    details.append(argument + hint)
-                error_result = GroundworkersError(
-                    "INVALID_INPUT",
-                    "Undeclared tool argument(s): " + ", ".join(details),
-                ).to_dict()
-                return CallToolResult(
-                    content=[
-                        TextContent(
-                            type="text",
-                            text=json.dumps(error_result, indent=2),
-                        )
-                    ],
-                    isError=True,
+        argument_error = _undeclared_argument_error(tool, arguments)
+        if argument_error is not None:
+            return _mcp_error_result(argument_error)
+        try:
+            result = await call_tool(
+                name,
+                arguments,
+                context=context,
+                convert_result=False,
+            )
+        except Exception as exc:
+            error_body = _argument_validation_body(exc, tool)
+            if error_body is None:
+                raise
+            return _mcp_error_result(error_body)
+        if _is_tool_error(result):
+            return _mcp_error_result(_sanitise_tool_result(result, tool_name=name))
+        if name in opted_in and tool is not None:
+            result = _effective_defaults(result, tool, arguments)
+        if convert_result and tool is not None:
+            try:
+                return tool.fn_metadata.convert_result(result)
+            except ValidationError as exc:
+                return _mcp_error_result(
+                    internal_error_response(
+                        exc,
+                        logger=logger,
+                        boundary=f"mcp.output.{name}",
+                    )
                 )
-        return await call_tool(
-            name,
-            arguments,
-            context=context,
-            convert_result=convert_result,
-        )
+
+        return result
 
     tool_manager.call_tool = validate_tool_arguments
     return app
+
+
+def _undeclared_argument_error(
+    tool: Any, arguments: dict[str, Any]
+) -> dict[str, Any] | None:
+    if tool is None:
+        return None
+    fields = tool.fn_metadata.arg_model.model_fields
+    declared = {field.alias or name for name, field in fields.items()}
+    undeclared = sorted(set(arguments) - declared)
+    if not undeclared:
+        return None
+    details = []
+    for argument in undeclared:
+        matches = get_close_matches(argument, sorted(declared))
+        detail = f"{argument} (did you mean '{matches[0]}'?)" if matches else argument
+        details.append(detail)
+    return GroundworkersError(
+        "INVALID_INPUT",
+        "Undeclared tool argument(s): " + ", ".join(details),
+        target=undeclared[0],
+    ).to_dict()
+
+
+def _argument_validation_body(exc: Exception, tool: Any) -> dict[str, Any] | None:
+    if tool is None:
+        return None
+    validation = next(
+        (item for item in exception_chain(exc) if isinstance(item, ValidationError)),
+        None,
+    )
+    if validation is None or validation.title != tool.fn_metadata.arg_model.__name__:
+        return None
+    return _validation_error_body(validation)
+
+
+def _validation_error_body(exc: ValidationError) -> dict[str, Any]:
+    errors = exc.errors(include_input=False, include_url=False)
+    messages = [
+        f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
+        for error in errors
+    ]
+    target = ".".join(str(part) for part in errors[0]["loc"]) if errors else None
+    return GroundworkersError(
+        "INVALID_INPUT",
+        "; ".join(messages) or "The supplied arguments are invalid.",
+        target=target,
+    ).to_dict()
+
+
+def _is_tool_error(result: Any) -> bool:
+    return isinstance(result, dict) and result.get("error") is True
+
+
+def _mcp_error_result(payload: dict[str, Any]) -> CallToolResult:
+    """Return a sanitized tool error through MCP's execution-error channel."""
+    return CallToolResult(
+        content=[TextContent(type="text", text=json.dumps(payload, indent=2))],
+        isError=True,
+    )
+
+
+def _effective_defaults(
+    payload: dict[str, Any], tool: Any, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    """Echo defaults omitted by the caller for tools returning a status field."""
+    effective = dict(payload.get("effective_params") or {})
+    fields = tool.fn_metadata.arg_model.model_fields
+    for name, field in fields.items():
+        alias = field.alias or name
+        if alias in arguments or name in arguments or field.is_required():
+            continue
+        try:
+            value = field.get_default(call_default_factory=True)
+            json.dumps(value)
+        except (TypeError, ValueError):
+            continue
+        if value is None:
+            continue
+        effective.setdefault(alias, value)
+    updated = dict(payload)
+    if effective:
+        updated["effective_params"] = effective
+    else:
+        updated.pop("effective_params", None)
+    return updated
 
 
 @dataclass(frozen=True)
@@ -147,16 +241,22 @@ async def _await_result(result: Awaitable[Any]) -> Any:
 class GroundworkersMCPServer:
     def __init__(self, name: str) -> None:
         self.name = name
-        self._tools: dict[str, Callable[..., Any]] = {}
-        self._tool_annotations: dict[str, ToolAnnotations | None] = {}
-        self._tool_metadata: dict[str, ToolMeta] = {}
-        self._disabled_toolsets: dict[str, str] = {}
-        self._registration_toolsets: frozenset[str] = frozenset()
-        self._prompts: dict[str, _RegisteredPrompt] = {}
-        self._resources: dict[str, tuple[Callable[..., Any], str | None]] = {}
+        self._initialize_tool_registry()
         self._call_runner = asyncio.Runner(loop_factory=asyncio.new_event_loop)
         self._call_lock = Lock()
         finalize(self, _close_call_runner, self._call_runner)
+
+    def _initialize_tool_registry(self) -> None:
+        self._tools: dict[str, Callable[..., Any]] = {}
+        self._tool_annotations: dict[str, ToolAnnotations | None] = {}
+        self._tool_metadata: dict[str, ToolMeta] = {}
+        self._reply_contract_tools: set[str] = set()
+        self._disabled_toolsets: dict[str, str] = {}
+        self._disabled_cost_classes: dict[str, str] = {}
+        self._disabled_data_classes: dict[str, str] = {}
+        self._registration_toolsets: frozenset[str] = frozenset()
+        self._prompts: dict[str, _RegisteredPrompt] = {}
+        self._resources: dict[str, tuple[Callable[..., Any], str | None]] = {}
 
     def tool(
         self,
@@ -165,9 +265,16 @@ class GroundworkersMCPServer:
         toolsets: Collection[str] = (),
         annotations: ToolAnnotations | None = None,
         result_model: type[BaseModel] | None = None,
+        required_backends: Collection[Backend] | None = None,
+        cost_class: CostClass | None = None,
+        data_class: DataClass | None = None,
+        record_level_input: bool = False,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
             tool_name = name or _callable_name(func)
+            reply_contract = result_model is not None and issubclass(
+                result_model, ToolReply
+            )
 
             if inspect.iscoroutinefunction(func):
 
@@ -178,7 +285,9 @@ class GroundworkersMCPServer:
                     except Exception as exc:
                         result = _tool_failure(exc, tool_name)
                     return _normalise_tool_result(
-                        result, tool_name=tool_name, result_model=result_model
+                        result,
+                        tool_name=tool_name,
+                        result_model=result_model,
                     )
             else:
 
@@ -189,7 +298,9 @@ class GroundworkersMCPServer:
                     except Exception as exc:
                         result = _tool_failure(exc, tool_name)
                     return _normalise_tool_result(
-                        result, tool_name=tool_name, result_model=result_model
+                        result,
+                        tool_name=tool_name,
+                        result_model=result_model,
                     )
 
             _advertise_tool_signature(func, guarded, result_model)
@@ -197,23 +308,41 @@ class GroundworkersMCPServer:
             self._tool_annotations[tool_name] = _tool_annotations_or_default(
                 annotations
             )
-            self._tool_metadata[tool_name] = self._tool_meta(toolsets)
+            metadata = ToolMeta(
+                frozenset(toolsets),
+                frozenset(required_backends) if required_backends is not None else None,
+                cost_class,
+                data_class,
+                record_level_input,
+            )
+            self._tool_metadata[tool_name] = self._tool_meta(metadata)
+            if reply_contract:
+                self._reply_contract_tools.add(tool_name)
+            else:
+                self._reply_contract_tools.discard(tool_name)
             return guarded
 
         return decorator
 
-    def _tool_meta(self, toolsets: Collection[str]) -> ToolMeta:
+    def _tool_meta(self, metadata: ToolMeta) -> ToolMeta:
         """Freeze explicit toolsets or inherit the current registration default."""
-        return ToolMeta(frozenset(toolsets) or self._registration_toolsets)
+        return ToolMeta(
+            metadata.toolsets or self._registration_toolsets,
+            metadata.required_backends,
+            metadata.cost_class,
+            metadata.data_class,
+            metadata.record_level_input,
+        )
 
     @contextmanager
-    def plugin_registration(self, plugin_name: str) -> Iterator[None]:
+    def plugin_registration(self, plugin_name: str) -> Generator[None, None, None]:
         """Tag untagged tools and restore the registry if registration fails."""
         previous = self._registration_toolsets
         registrations = (
             self._tools.copy(),
             self._tool_annotations.copy(),
             self._tool_metadata.copy(),
+            self._reply_contract_tools.copy(),
             self._prompts.copy(),
             self._resources.copy(),
         )
@@ -225,6 +354,7 @@ class GroundworkersMCPServer:
                 self._tools,
                 self._tool_annotations,
                 self._tool_metadata,
+                self._reply_contract_tools,
                 self._prompts,
                 self._resources,
             ) = registrations
@@ -269,11 +399,28 @@ class GroundworkersMCPServer:
 
     def available_tools(self) -> frozenset[str]:
         """Return the registered tool names available for advertisement."""
-        return select_tools(
+        selected = select_tools(
             {name: self._tool_metadata[name].toolsets for name in self._tools},
             include=None,
             exclude=self._disabled_toolsets.keys(),
         )
+        return frozenset(
+            name
+            for name in selected
+            if not self._class_exclusion_reason(self._tool_metadata[name])
+        )
+
+    def _class_exclusion_reason(self, metadata: ToolMeta) -> str | None:
+        for label, value, disabled in (
+            ("cost_class", metadata.cost_class, self._disabled_cost_classes),
+            ("data_class", metadata.data_class, self._disabled_data_classes),
+        ):
+            if disabled and (value is None or value in disabled):
+                reason = disabled.get(value or "undeclared")
+                if reason is None:
+                    reason = next(iter(disabled.values()))
+                return f"{label}={value or 'undeclared'}: {reason}"
+        return None
 
     @property
     def disabled_toolsets(self) -> Mapping[str, str]:
@@ -283,6 +430,38 @@ class GroundworkersMCPServer:
     def disable_toolsets(self, toolsets: Collection[str], reason: str) -> None:
         """Hide all tools in selected toolsets from the advertised MCP surface."""
         self._disabled_toolsets.update({toolset: reason for toolset in toolsets})
+
+    @property
+    def disabled_tool_classes(self) -> Mapping[str, Mapping[str, str]]:
+        """Read-only reasons for cost and data classes excluded from discovery."""
+        return MappingProxyType(
+            {
+                "cost_class": MappingProxyType(self._disabled_cost_classes),
+                "data_class": MappingProxyType(self._disabled_data_classes),
+            }
+        )
+
+    @property
+    def excluded_tool_class_reasons(self) -> Mapping[str, str]:
+        """Reasons for registered tools excluded by active class filters."""
+        return MappingProxyType(
+            {
+                name: reason
+                for name, metadata in self._tool_metadata.items()
+                if (reason := self._class_exclusion_reason(metadata)) is not None
+            }
+        )
+
+    def disable_tool_classes(
+        self,
+        *,
+        cost_classes: Collection[CostClass] = (),
+        data_classes: Collection[DataClass] = (),
+        reason: str,
+    ) -> None:
+        """Hide matching tools; tools with undeclared selected metadata fail closed."""
+        self._disabled_cost_classes.update({item: reason for item in cost_classes})
+        self._disabled_data_classes.update({item: reason for item in data_classes})
 
     def toolset_members(self, toolset: str) -> list[str]:
         """Return every registered tool name assigned to a toolset, including hidden tools."""
@@ -307,7 +486,9 @@ class GroundworkersMCPServer:
             asyncio.get_running_loop()
         except RuntimeError:
             with self._call_lock:
-                return self._call_runner.run(_await_result(result), context=copy_context())
+                return self._call_runner.run(
+                    _await_result(result), context=copy_context()
+                )
         return result
 
     async def call_async(self, tool_name: str, /, *args: Any, **kwargs: Any) -> Any:
@@ -450,7 +631,9 @@ class GroundworkersMCPServer:
         for uri, (func, description) in self._resources.items():
             app.resource(uri, description=description or "")(func)
 
-        _install_mcp_argument_validation(app).run(transport=transport)
+        _install_mcp_argument_validation(
+            app, reply_tools=self._reply_contract_tools
+        ).run(transport=transport)
 
 
 def _transport_tool(
@@ -552,6 +735,14 @@ def _sanitise_tool_result(result: Any, *, tool_name: str) -> Any:
         )
     safe = dict(result)
     safe["message"] = scrub_error_message(str(result.get("message", "Request failed.")))
+    safe["retryable"] = is_retryable(str(code))
+    if safe.get("target") is None:
+        safe.pop("target", None)
+    hint = safe.get("hint")
+    if hint is None:
+        safe.pop("hint", None)
+    else:
+        safe["hint"] = scrub_error_message(str(hint))
     return safe
 
 
@@ -561,18 +752,78 @@ def _normalise_tool_result(
     tool_name: str,
     result_model: type[BaseModel] | None,
 ) -> Any:
+    reply_contract = result_model is not None and issubclass(result_model, ToolReply)
     if result_model is None:
         return _sanitise_tool_result(result, tool_name=tool_name)
     if isinstance(result, BaseModel):
         result = result.model_dump(mode="json")
     result = _sanitise_tool_result(result, tool_name=tool_name)
+    if isinstance(result, dict) and result.get("error") is True:
+        return result
     try:
-        return result_model.model_validate(result).model_dump(mode="json")
+        if reply_contract:
+            result = _drop_empty_reply_fields(result)
+        payload = result_model.model_validate(result).model_dump(mode="json")
+        return _reply_payload(payload, result_model) if reply_contract else payload
     except Exception as exc:
-        failure = internal_error_response(
+        return internal_error_response(
             exc, logger=logger, boundary=f"mcp.output.{tool_name}"
         )
-        return result_model.model_validate(failure).model_dump(mode="json")
+
+
+def _reply_payload(result: Any, result_model: type[BaseModel]) -> dict[str, Any]:
+    """Apply and validate shared success fields without wrapping payload keys."""
+    if not isinstance(result, dict):
+        raise TypeError("Reply-contract tools must return an object.")
+    payload = _drop_empty_reply_fields(result)
+    status = payload["status"]
+    if status == "partial":
+        fields = _reply_item_fields(result_model)
+        groups = [payload[name] for name in fields if payload.get(name) is not None]
+        if (
+            not groups
+            or not any(groups)
+            or any(
+                item.get("status") not in _REPLY_STATUSES
+                for group in groups
+                for item in group
+            )
+        ):
+            raise ValueError("partial replies require a status on every result item")
+    return payload
+
+
+def _drop_empty_reply_fields(payload: Any) -> Any:
+    if not isinstance(payload, dict):
+        return payload
+    result = dict(payload)
+    for field in ("warnings", "truncation", "effective_params"):
+        if result.get(field) in (None, [], {}):
+            result.pop(field, None)
+    return result
+
+
+def _reply_item_fields(result_model: type[BaseModel]) -> tuple[str, ...]:
+    """Return declared list fields whose elements are item objects."""
+    fields = []
+    for name, field in result_model.model_fields.items():
+        if _is_item_list_annotation(field.annotation):
+            fields.append(name)
+    return tuple(fields)
+
+
+def _is_item_list_annotation(annotation: Any) -> bool:
+    origin = get_origin(annotation)
+    if origin is list:
+        item_type = get_args(annotation)[0]
+        return get_origin(item_type) is dict or (
+            isinstance(item_type, type) and issubclass(item_type, BaseModel)
+        )
+    return any(
+        _is_item_list_annotation(option)
+        for option in get_args(annotation)
+        if option is not type(None)
+    )
 
 
 def _advertise_tool_signature(

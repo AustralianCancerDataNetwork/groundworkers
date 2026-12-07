@@ -192,6 +192,7 @@ def test_answer_list_lookup_failure_uses_tool_error_response(cdm):
         "error": True,
         "code": "QUERY_ERROR",
         "message": "Vocabulary lookup failed with ProgrammingError.",
+        "retryable": False,
     }
 
 

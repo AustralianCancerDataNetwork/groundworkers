@@ -13,7 +13,13 @@ from groundworkers.toolsets import Toolset
 def register_domain_tools(
     server: GroundworkersMCPServer, domain_service: DomainService
 ) -> None:
-    @server.tool("domain_classify", toolsets=(Toolset.LLM,))
+    @server.tool(
+        "domain_classify",
+        toolsets=(Toolset.LLM,),
+        required_backends=("llm",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     async def domain_classify(
         label_values: Annotated[
             dict[str, list[str]],

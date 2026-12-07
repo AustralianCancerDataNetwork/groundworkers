@@ -208,7 +208,10 @@ def test_get_pack_unknown_returns_none(tmp_path):
 def test_knowledge_pack_tool_returns_content(tmp_path):
     _build_packs(tmp_path)
     server = GroundworkersMCPServer("test")
-    assert register_knowledge_tools(server, KnowledgeCatalogue.with_bundled([tmp_path])) is True
+    assert (
+        register_knowledge_tools(server, KnowledgeCatalogue.with_bundled([tmp_path]))
+        is True
+    )
 
     result = server.call("knowledge_pack", "standard-concept-preference")
 
@@ -228,11 +231,12 @@ def test_knowledge_catalogue_tool_rejects_unknown_layer(tmp_path):
 
     result = server.call("knowledge_catalogue", layer="unknown")
 
-    assert result == {
-        "error": True,
-        "code": "INVALID_INPUT",
-        "message": "layer must be one of: core, specialisation, source, localisation",
-    }
+    assert result["error"] is True
+    assert result["code"] == "INVALID_INPUT"
+    assert result["message"] == (
+        "layer must be one of: core, specialisation, source, localisation"
+    )
+    assert result["retryable"] is False
 
 
 def test_knowledge_pack_tool_not_found(tmp_path):
@@ -247,11 +251,15 @@ def test_knowledge_pack_tool_not_found(tmp_path):
 
 
 @pytest.mark.parametrize("has_missing_root", [False, True])
-def test_register_knowledge_tools_uses_default_baseline_root(tmp_path, has_missing_root):
+def test_register_knowledge_tools_uses_default_baseline_root(
+    tmp_path, has_missing_root
+):
     server = GroundworkersMCPServer("test")
     roots = [tmp_path / "missing"] if has_missing_root else []
 
-    assert register_knowledge_tools(server, KnowledgeCatalogue.with_bundled(roots)) is True
+    assert (
+        register_knowledge_tools(server, KnowledgeCatalogue.with_bundled(roots)) is True
+    )
     assert "knowledge_pack" in server.list_tools()
     assert "knowledge://catalogue" in server.list_resources()
 
@@ -269,7 +277,10 @@ def test_register_knowledge_tools_keeps_bundled_baseline_when_configured_root_is
     )
     server = GroundworkersMCPServer("test")
 
-    assert register_knowledge_tools(server, KnowledgeCatalogue.with_bundled([tmp_path])) is True
+    assert (
+        register_knowledge_tools(server, KnowledgeCatalogue.with_bundled([tmp_path]))
+        is True
+    )
 
     result = server.call("knowledge_catalogue")
     names = {pack["name"] for pack in result["packs"]}

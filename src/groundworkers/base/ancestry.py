@@ -12,7 +12,6 @@ from pydantic import (
 )
 
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
-from groundworkers.base.errors import ErrorCode
 
 PositiveConceptId = Annotated[int, Field(strict=True, gt=0, le=MAX_OMOP_CONCEPT_ID)]
 ConceptIds = Annotated[list[PositiveConceptId], Field(min_length=2, max_length=200)]
@@ -142,16 +141,4 @@ class SharedAncestorData(BaseModel):
 
 
 class SharedAncestorResponse(BaseModel):
-    error: bool = False
-    code: ErrorCode | None = None
-    message: str | None = None
-    data: SharedAncestorData | None = None
-
-    @model_validator(mode="after")
-    def consistent_envelope(self):
-        if self.error:
-            if not self.code or not self.message or self.data is not None:
-                raise ValueError("error response requires code/message and no data")
-        elif self.data is None or self.code is not None or self.message is not None:
-            raise ValueError("success response requires data and no error fields")
-        return self
+    data: SharedAncestorData

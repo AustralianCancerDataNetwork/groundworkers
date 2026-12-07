@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -16,7 +16,7 @@ from sqlalchemy.engine import Connection
 
 
 @contextmanager
-def vocabulary_connection(config_path: Path) -> Iterator[Connection]:
+def vocabulary_connection(config_path: Path) -> Generator[Connection, None, None]:
     from groundworkers._env import load_environment
     from groundworkers.bootstrap import build_app_config
 

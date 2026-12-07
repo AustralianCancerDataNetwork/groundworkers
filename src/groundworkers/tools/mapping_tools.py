@@ -68,7 +68,13 @@ def _fit_mapping_context(response: dict[str, Any]) -> dict[str, Any]:
 def register_mapping_tools(
     server: GroundworkersMCPServer, mapping_service: MappingService
 ) -> None:
-    @server.tool("concept_search_normalized", toolsets=(Toolset.SEARCH,))
+    @server.tool(
+        "concept_search_normalized",
+        toolsets=(Toolset.SEARCH,),
+        required_backends=("omop_graph",),
+        cost_class="scan",
+        data_class="vocabulary",
+    )
     def concept_search_normalized(
         query: Annotated[str, Field(description="Text to match after normalization.")],
         domain: Annotated[
@@ -125,7 +131,16 @@ def register_mapping_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_candidate_bundle", toolsets=(Toolset.SEARCH, Toolset.MAPPING))
+    @server.tool(
+        "concept_candidate_bundle",
+        toolsets=(
+            Toolset.MAPPING,
+            Toolset.SEARCH,
+        ),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     async def concept_candidate_bundle(
         query: Annotated[str, Field(description="The source term text, as written.")],
         domain: Annotated[
@@ -184,7 +199,8 @@ def register_mapping_tools(
             ResultLimit, Field(description="Maximum results per channel.")
         ] = 10,
         overall_limit: Annotated[
-            int, Field(ge=1, le=100, description="Maximum candidates in the merged list.")
+            int,
+            Field(ge=1, le=100, description="Maximum candidates in the merged list."),
         ] = 30,
     ) -> dict[str, Any]:
         """Default first search for a source term. Runs exact, normalized, full-text and embedding
@@ -242,6 +258,9 @@ def register_mapping_tools(
     @server.tool(
         "concept_shared_standard_ancestor",
         toolsets=(Toolset.MAPPING_ADVANCED,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             destructiveHint=False,
@@ -287,7 +306,13 @@ def register_mapping_tools(
         # Registration advertises and validates the typed envelope after guarding.
         return {"data": result}
 
-    @server.tool("concept_nearest_standard_ancestor", toolsets=(Toolset.MAPPING,))
+    @server.tool(
+        "concept_nearest_standard_ancestor",
+        toolsets=(Toolset.MAPPING,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     async def concept_nearest_standard_ancestor(
         query: Annotated[
             str | None,
@@ -315,7 +340,12 @@ def register_mapping_tools(
             AncestorDepth, Field(description="Maximum stored separation, 0-20.")
         ] = 5,
         candidate_limit: Annotated[
-            int, Field(ge=1, le=20, description="Maximum grounded seeds retrieved in query mode.")
+            int,
+            Field(
+                ge=1,
+                le=20,
+                description="Maximum grounded seeds retrieved in query mode.",
+            ),
         ] = 10,
     ) -> dict[str, Any]:
         """When no standard concept matches the source at its precision, find the closest broader
@@ -339,7 +369,13 @@ def register_mapping_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_mapping_context", toolsets=(Toolset.MAPPING,))
+    @server.tool(
+        "concept_mapping_context",
+        toolsets=(Toolset.MAPPING,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_mapping_context(
         concept_id: Annotated[int, Field(description="The candidate to review.")],
         include_standard_mapping: Annotated[
@@ -400,7 +436,13 @@ def register_mapping_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_map_to_value", toolsets=(Toolset.MAPPING_ADVANCED,))
+    @server.tool(
+        "concept_map_to_value",
+        toolsets=(Toolset.MAPPING_ADVANCED,),
+        required_backends=("omop_graph",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     def concept_map_to_value(vocabulary_id: str, concept_code: str) -> dict[str, Any]:
         """Return "Maps to value" target concepts for a given vocabulary/code pair."""
         try:
@@ -411,7 +453,11 @@ def register_mapping_tools(
             return exc.to_dict()
 
     @server.tool(
-        "concept_resolve_mapping_expression", toolsets=(Toolset.MAPPING_ADVANCED,)
+        "concept_resolve_mapping_expression",
+        toolsets=(Toolset.MAPPING_ADVANCED,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
     )
     def concept_resolve_mapping_expression(
         items: list[dict[str, Any]],
@@ -437,7 +483,13 @@ def register_mapping_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("mapping_evaluate_candidates", toolsets=(Toolset.OFFLINE,))
+    @server.tool(
+        "mapping_evaluate_candidates",
+        toolsets=(Toolset.OFFLINE,),
+        required_backends=(),
+        cost_class="neighbourhood",
+        data_class="vocabulary-derived",
+    )
     def mapping_evaluate_candidates(
         predicted_mappings: Annotated[
             list[dict[str, Any]],

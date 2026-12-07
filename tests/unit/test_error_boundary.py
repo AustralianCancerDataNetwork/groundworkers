@@ -14,6 +14,27 @@ def test_error_code_vocabulary_is_runtime_validated() -> None:
         GroundworkersError("UNAVAILABLE", "invalid live code")
 
 
+@pytest.mark.parametrize(
+    ("code", "retryable"),
+    [("QUERY_TIMEOUT", True), ("BACKEND_UNAVAIL", True), ("NOT_FOUND", False)],
+)
+def test_error_body_includes_retry_guidance_and_optional_input_details(code, retryable):
+    error = GroundworkersError(
+        code,
+        "Request failed.",
+        target="concept_id",
+        hint="Check postgresql://user:hint-password@db/omop",
+    )
+    assert error.to_dict() == {
+        "error": True,
+        "code": code,
+        "message": "Request failed.",
+        "retryable": retryable,
+        "target": "concept_id",
+        "hint": "Check postgresql://user:***@db/omop",
+    }
+
+
 def test_expected_mcp_error_scrubs_credentials() -> None:
     server = GroundworkersMCPServer("errors")
 
