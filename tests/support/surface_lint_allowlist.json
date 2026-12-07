@@ -1,0 +1,584 @@
+[
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_associations",
+    "parameter": "concept_id",
+    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_descendants",
+    "parameter": "concept_id",
+    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_descendants",
+    "parameter": "offset",
+    "reason": "gap: number of descendants to skip"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_equivalency_path",
+    "parameter": "source_id",
+    "reason": "gap: source concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_equivalency_path",
+    "parameter": "target_id",
+    "reason": "gap: target concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_extended_inheritance",
+    "parameter": "concept_id",
+    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_get",
+    "parameter": "concept_id",
+    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_mapping_context",
+    "parameter": "concept_id",
+    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_nearest_standard_ancestor",
+    "parameter": "concept_id",
+    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_neighbors",
+    "parameter": "concept_id",
+    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_path",
+    "parameter": "source_id",
+    "reason": "gap: source concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_path",
+    "parameter": "target_id",
+    "reason": "gap: target concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_relationships",
+    "parameter": "concept_id",
+    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_search_fulltext",
+    "parameter": "min_rank",
+    "reason": "gap: minimum relevance score"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "concept_shared_standard_ancestor",
+    "parameter": "offset",
+    "reason": "gap: number of candidates to skip"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "embedding_neighbours",
+    "parameter": "concept_id",
+    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "embedding_search_batch",
+    "parameter": "batch_size",
+    "reason": "gap: items per batch"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "mapping_evaluate_candidates",
+    "parameter": "top_k",
+    "reason": "gap: ranked candidate count"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "text_decompose",
+    "parameter": "max_terms",
+    "reason": "gap: decomposed term count"
+  },
+  {
+    "rule": "bounded-numeric",
+    "tool": "text_disambiguate",
+    "parameter": "max_interpretations",
+    "reason": "gap: interpretation count"
+  },
+  {
+    "rule": "canonical-default",
+    "tool": "concept_ground",
+    "parameter": "active_only",
+    "reason": "Default is false and needs to be true."
+  },
+  {
+    "rule": "canonical-default",
+    "tool": "concept_ground",
+    "parameter": "limit",
+    "reason": "Default is 5 and needs to be 25."
+  },
+  {
+    "rule": "canonical-default",
+    "tool": "concept_search_exact",
+    "parameter": "limit",
+    "reason": "Default is 20 and needs to be 25."
+  },
+  {
+    "rule": "canonical-default",
+    "tool": "concept_search_fulltext",
+    "parameter": "limit",
+    "reason": "Default is 20 and needs to be 25."
+  },
+  {
+    "rule": "canonical-default",
+    "tool": "concept_search_normalized",
+    "parameter": "limit",
+    "reason": "Default is 20 and needs to be 25."
+  },
+  {
+    "rule": "canonical-default",
+    "tool": "embedding_neighbours",
+    "parameter": "limit",
+    "reason": "Default is 10 and needs to be 25."
+  },
+  {
+    "rule": "canonical-default",
+    "tool": "embedding_neighbours",
+    "parameter": "standard_only",
+    "reason": "Default is true and needs to be false."
+  },
+  {
+    "rule": "canonical-default",
+    "tool": "embedding_search",
+    "parameter": "limit",
+    "reason": "Default is 10 and needs to be 25."
+  },
+  {
+    "rule": "canonical-default",
+    "tool": "embedding_search_batch",
+    "parameter": "limit",
+    "reason": "Default is 10 and needs to be 25."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "concept_candidate_bundle",
+    "parameter": "domain",
+    "reason": "Schema uses domain in place of domain_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "concept_ground",
+    "parameter": "domain",
+    "reason": "Schema uses domain in place of domain_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "concept_nearest_standard_ancestor",
+    "parameter": "domain",
+    "reason": "Schema uses domain in place of domain_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "concept_resolve_mapping_expression",
+    "parameter": "domain",
+    "reason": "Schema uses domain in place of domain_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "concept_search_exact",
+    "parameter": "domain",
+    "reason": "Schema uses domain in place of domain_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "concept_search_fulltext",
+    "parameter": "domain",
+    "reason": "Schema uses domain in place of domain_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "concept_search_normalized",
+    "parameter": "domain",
+    "reason": "Schema uses domain in place of domain_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "embedding_search",
+    "parameter": "domain",
+    "reason": "Schema uses domain in place of domain_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "embedding_search",
+    "parameter": "vocabulary",
+    "reason": "Schema uses vocabulary in place of vocabulary_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "embedding_search_batch",
+    "parameter": "domain",
+    "reason": "Schema uses domain in place of domain_id."
+  },
+  {
+    "rule": "canonical-name",
+    "tool": "embedding_search_batch",
+    "parameter": "vocabulary",
+    "reason": "Schema uses vocabulary in place of vocabulary_id."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_associations",
+    "parameter": "direction",
+    "reason": "Input schema does not list the supported directions."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_candidate_bundle",
+    "parameter": "domain",
+    "reason": "Input schema does not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_extended_inheritance",
+    "parameter": "direction",
+    "reason": "Input schema does not list the supported directions."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_ground",
+    "parameter": "domain",
+    "reason": "Input schema does not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_nearest_standard_ancestor",
+    "parameter": "domain",
+    "reason": "Input schema does not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_neighbors",
+    "parameter": "predicate_kinds",
+    "reason": "Array items do not list the supported predicate kinds."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_relationships",
+    "parameter": "predicate_kinds",
+    "reason": "Array items do not list the supported predicate kinds."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_resolve_mapping_expression",
+    "parameter": "domain",
+    "reason": "Input schema does not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_search_exact",
+    "parameter": "domain",
+    "reason": "Input schema does not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_search_fulltext",
+    "parameter": "domain",
+    "reason": "Input schema does not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "concept_search_normalized",
+    "parameter": "domain",
+    "reason": "Input schema does not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "embedding_search",
+    "parameter": "domain",
+    "reason": "Input schema does not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "embedding_search_batch",
+    "parameter": "domain",
+    "reason": "Input schema does not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "knowledge_catalogue",
+    "parameter": "domains",
+    "reason": "Array items do not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "knowledge_catalogue",
+    "parameter": "layer",
+    "reason": "Input schema does not list the supported knowledge layers."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "knowledge_pack",
+    "parameter": "layer",
+    "reason": "Input schema does not list the supported knowledge layers."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "mapping_evaluate_candidates",
+    "parameter": "match_mode",
+    "reason": "Input schema does not declare the supported match mode."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "source_plan",
+    "parameter": "content_encoding",
+    "reason": "Input schema does not list the supported file encodings."
+  },
+  {
+    "rule": "closed-set-enum",
+    "tool": "source_plan_assisted",
+    "parameter": "content_encoding",
+    "reason": "Input schema does not list the supported file encodings."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_ancestors",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_associations",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_by_code",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_candidate_bundle",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_descendants",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_equivalency_path",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_extended_inheritance",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_get",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_ground",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_map_to_standard",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_map_to_value",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_mapping_context",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_navigate_to_standard",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_nearest_standard_ancestor",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_neighbors",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_path",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_relationships",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_resolve_mapping_expression",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_search_exact",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_search_fulltext",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "concept_search_normalized",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "domain_classify",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "embedding_encode",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "embedding_index_status",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "embedding_neighbours",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "embedding_search",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "embedding_search_batch",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "knowledge_catalogue",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "knowledge_pack",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "mapping_evaluate_candidates",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "source_plan",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "source_plan_assisted",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "system_status",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "system_vocabulary_catalogue",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "text_decompose",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "text_disambiguate",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "text_mapping_cleanup",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  },
+  {
+    "rule": "output-schema",
+    "tool": "text_normalize",
+    "parameter": null,
+    "reason": "Output schema does not name reply fields."
+  }
+]

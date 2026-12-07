@@ -1,6 +1,6 @@
 # Tool contracts
 
-Groundworkers exposes structured errors and keeps successful tool payloads easy to compose. Tool authors can also declare server-side metadata and opt selected tools into shared reply fields.
+This page defines the common error format, structured reply fields, tool metadata and interface conventions used by Groundworkers.
 
 ## Errors
 
@@ -54,3 +54,39 @@ When a result is cut, `truncation` has this shape:
 `data_class` is `vocabulary-derived` when a reply is an artifact built from caller input or authored guidance: `source_plan`, `source_plan_assisted`, `mapping_evaluate_candidates`, `knowledge_catalogue` and `knowledge_pack`. Every other core tool is `vocabulary`. The `clinical-aggregate` and `clinical-record` classes are available for future tools that handle those data. `record_level_input=True` separately marks tools intended to accept whole source files that may contain data extracts; it is true for `source_plan` and `source_plan_assisted` only.
 
 `disable_tool_classes()` filters by cost and data class when building `available_tools()`. It fails closed for tools whose selected class is undeclared. Backend requirements and record-level input are recorded for host policy and diagnostics; they do not filter availability automatically. A caller can inspect the reasons for class-based exclusions through `excluded_tool_class_reasons`.
+
+## Interface conventions
+
+Core MCP tools use these interface conventions. Current exceptions are listed in the lint allowlist.
+
+- Tool annotations and explicit output schemas are required.
+- Numeric parameters declare lower and upper bounds.
+- Parameters with a closed set of accepted values declare an `enum` or `const`, including within arrays.
+- Vocabulary and domain parameters use `vocabulary_id` and `domain_id`.
+- Where applicable, `active_only` defaults to `true` and `standard_only` to `false`.
+- Result limits default to 25 for search and embedding tools and 50 for graph tools. A tool in both uses 25.
+- Model selection is managed through server configuration rather than tool arguments.
+
+The surface linter rejects new violations.
+
+## Tool surface linting
+
+The surface linter checks the conventions above against the reference surface: core tools on the test stack, with no plugins installed.
+
+Run it from the repository root:
+
+```bash
+python -m tests.support.surface_lint
+```
+
+| Rule | Checks |
+|---|---|
+| `annotations` | MCP tool annotations |
+| `output-schema` | Explicit output schemas with named reply fields |
+| `bounded-numeric` | Lower and upper bounds on numeric parameters |
+| `closed-set-enum` | `enum` or `const` on known closed-set parameters |
+| `canonical-name` | Standard domain and vocabulary parameter names |
+| `canonical-default` | Standard filtering and result limit defaults |
+| `model-name` | Absence of `model_name` in tool inputs |
+
+Existing violations are listed in `tests/support/surface_lint_allowlist.json`, and each entry needs a reason. The command exits non-zero when a new violation is not listed or a listed entry no longer occurs. The same check runs in the test suite, so CI rejects both.
