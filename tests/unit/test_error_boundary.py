@@ -23,7 +23,7 @@ def test_error_body_includes_retry_guidance_and_optional_input_details(code, ret
         code,
         "Request failed.",
         target="concept_id",
-        hint="Pass an installed concept id.",
+        hint="Check postgresql://user:hint-password@db/omop",
     )
     assert error.to_dict() == {
         "error": True,
@@ -31,7 +31,7 @@ def test_error_body_includes_retry_guidance_and_optional_input_details(code, ret
         "message": "Request failed.",
         "retryable": retryable,
         "target": "concept_id",
-        "hint": "Pass an installed concept id.",
+        "hint": "Check postgresql://user:***@db/omop",
     }
 
 

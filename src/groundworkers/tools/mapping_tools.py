@@ -72,7 +72,7 @@ def register_mapping_tools(
         "concept_search_normalized",
         toolsets=(Toolset.SEARCH,),
         required_backends=("omop_graph",),
-        cost_class="neighbourhood",
+        cost_class="scan",
         data_class="vocabulary",
     )
     def concept_search_normalized(
@@ -486,7 +486,7 @@ def register_mapping_tools(
     @server.tool(
         "mapping_evaluate_candidates",
         toolsets=(Toolset.OFFLINE,),
-        required_backends=("omop_graph",),
+        required_backends=(),
         cost_class="neighbourhood",
         data_class="vocabulary-derived",
     )

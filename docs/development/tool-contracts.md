@@ -38,15 +38,17 @@ When a result is cut, `truncation` has this shape:
 }
 ```
 
-`reason` is `limit` when a result limit cuts the list and `response_size` when the response budget cuts it. `total` and `next_offset` are included when known. `clamp_limit()` chooses the bounded parameter value before a query; `describe_truncation()` records a cut after the query. `response_size_truncation()` converts the result of the response trimmers.
+`reason` is `limit` when a result limit cuts the list and `response_size` when the response budget cuts it. `total` and `next_offset` can be null when unknown. `clamp_limit()` chooses the bounded parameter value before a query. `describe_truncation()` records a cut when the total exceeds the returned count or a next offset is known. `response_size_truncation()` uses the response trimmer's flag to record cuts even when pagination details are unknown.
 
 ## Tool metadata
 
-`required_backends` names the hard dependencies a tool needs, using the names reported by `system_status`: `omop_graph`, `omop_emb` and `llm`. A capability that can run without embeddings, but uses them when available, lists only its required graph backend. A host can use these declarations to explain why a capability is unavailable or avoid offering it when a required dependency is down. `cost_class` helps operators control latency and resource use: for example, an interactive deployment can hide vocabulary-wide scans while retaining bounded lookups. The available classes are:
+`required_backends` lists a backend if every supported mode of the tool needs it. Use the names reported by `system_status` (`omop_graph`, `omop_emb` and `llm`). For example, `embedding_search` and `embedding_search_batch` require `omop_emb` and need `omop_graph` only for `standard_only=True`.
+
+`cost_class` covers all supported modes of a tool.
 
 - `point`: a bounded lookup by identifier or code, or a single model call that does not query the vocabulary (the `domain_classify` and `text_*` tools).
 - `neighbourhood`: a search or traversal bounded by a limit, depth or response budget.
-- `scan`: work that grows with the vocabulary size regardless of the requested limit.
+- `scan`: a tool with a supported mode that can scan an entire vocabulary or embedding store regardless of the requested limit.
 - `arbitrary`: caller-written queries; no current core tool uses this class.
 
 `data_class` is `vocabulary-derived` when a reply is an artifact built from caller input or authored guidance: `source_plan`, `source_plan_assisted`, `mapping_evaluate_candidates`, `knowledge_catalogue` and `knowledge_pack`. Every other core tool is `vocabulary`. The `clinical-aggregate` and `clinical-record` classes are available for future tools that handle those data. `record_level_input=True` separately marks tools intended to accept whole source files that may contain data extracts; it is true for `source_plan` and `source_plan_assisted` only.

@@ -28,6 +28,7 @@ class ProbeReply(ToolReply):
     answer: str | None = None
     total: int | None = None
     items: list[dict[str, Any]] | None = None
+    other_items: list[dict[str, Any]] | None = None
 
 
 def _probe_server() -> GroundworkersMCPServer:
@@ -111,20 +112,23 @@ def _probe_server() -> GroundworkersMCPServer:
         }
 
     @server.tool("size_probe", result_model=ProbeReply)
-    def size_probe():
+    def size_probe(with_page_metadata: bool = True):
         total = 200
-        response = {
-            "items": [{"value": "x" * 1200} for _ in range(total)],
-            "returned": total,
-            "total": total,
-            "next_offset": None,
+        response: dict[str, Any] = {
+            "items": [{"value": "x" * 1200} for _ in range(total)]
         }
+        if with_page_metadata:
+            response.update(returned=total, total=total, next_offset=None)
 
         def update_trimmed(candidate: dict[str, Any]) -> None:
             candidate["returned"] = len(candidate["items"])
             candidate["next_offset"] = candidate["returned"]
 
-        trimmed = trim_response_list(response, "items", update_trimmed=update_trimmed)
+        trimmed = trim_response_list(
+            response,
+            "items",
+            update_trimmed=update_trimmed if with_page_metadata else None,
+        )
         return {
             "status": "ok",
             "items": trimmed[0]["items"],
@@ -143,7 +147,14 @@ def _probe_server() -> GroundworkersMCPServer:
         return {"required_name": required_name, "limit": limit, "state": state}
 
     @server.tool("failure_probe")
-    def failure_probe() -> dict[str, Any]:
+    def failure_probe(return_dict: bool = False) -> dict[str, Any]:
+        if return_dict:
+            return {
+                "error": True,
+                "code": "QUERY_TIMEOUT",
+                "message": "The database query timed out.",
+                "hint": "Check postgresql://user:hint-password@db/omop",
+            }
         raise GroundworkersError(
             "QUERY_TIMEOUT",
             "The database query timed out. Narrow the request and try again.",
@@ -256,6 +267,7 @@ def test_reply_fields_and_result_schema_over_real_mcp_session():
     )
     assert partial["status"] == "partial"
     assert [item["status"] for item in partial["items"]] == ["ok", "no_match"]
+    assert partial["other_items"] is None
 
     warning = json.loads(
         asyncio.run(_call(app, "reply_probe", {"case": "warning"})).content[0].text
@@ -305,6 +317,18 @@ def test_response_size_converter_uses_real_trimmed_payload():
         "returned": len(payload["items"]),
         "total": 200,
         "next_offset": len(payload["items"]),
+    }
+
+    payload = _call_json(
+        _mcp_app(_probe_server()), "size_probe", {"with_page_metadata": False}
+    )
+    assert 0 < len(payload["items"]) < 200
+    assert payload["truncation"] == {
+        "truncated": True,
+        "reason": "response_size",
+        "returned": len(payload["items"]),
+        "total": None,
+        "next_offset": None,
     }
 
 
@@ -371,6 +395,10 @@ def test_tool_failures_and_undeclared_arguments_use_mcp_error_channel():
     assert failure["code"] == "QUERY_TIMEOUT"
     assert failure["retryable"] is True
     assert failure["target"] == "limit"
+    assert failure["hint"] == "Pass a smaller limit."
+
+    raw_failure = _body(asyncio.run(_call(app, "failure_probe", {"return_dict": True})))
+    assert raw_failure["hint"] == "Check postgresql://user:***@db/omop"
 
     undeclared = _body(
         asyncio.run(_call(app, "reply_probe", {"case": "ok", "unlisted": "value"}))

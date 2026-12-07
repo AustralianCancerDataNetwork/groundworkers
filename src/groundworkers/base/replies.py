@@ -73,8 +73,8 @@ def response_size_truncation(
     if not was_trimmed or response.get("error") is True:
         return None
     returned = response.get("returned", len(response.get(list_key) or []))
-    return describe_truncation(
-        "response_size",
+    return Truncation(
+        reason="response_size",
         returned=returned,
         total=response.get("total"),
         next_offset=response.get("next_offset"),

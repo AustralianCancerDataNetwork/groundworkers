@@ -738,8 +738,11 @@ def _sanitise_tool_result(result: Any, *, tool_name: str) -> Any:
     safe["retryable"] = is_retryable(str(code))
     if safe.get("target") is None:
         safe.pop("target", None)
-    if safe.get("hint") is None:
+    hint = safe.get("hint")
+    if hint is None:
         safe.pop("hint", None)
+    else:
+        safe["hint"] = scrub_error_message(str(hint))
     return safe
 
 
@@ -776,7 +779,7 @@ def _reply_payload(result: Any, result_model: type[BaseModel]) -> dict[str, Any]
     status = payload["status"]
     if status == "partial":
         fields = _reply_item_fields(result_model)
-        groups = [payload.get(name) for name in fields if name in payload]
+        groups = [payload[name] for name in fields if payload.get(name) is not None]
         if (
             not groups
             or not any(groups)

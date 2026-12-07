@@ -128,8 +128,8 @@ def register_embedding_tools(
     @server.tool(
         "embedding_neighbours",
         toolsets=(Toolset.EMBEDDING,),
-        required_backends=("omop_emb", "omop_graph"),
-        cost_class="neighbourhood",
+        required_backends=("omop_emb",),
+        cost_class="scan",
         data_class="vocabulary",
     )
     def embedding_neighbours(
@@ -165,7 +165,7 @@ def register_embedding_tools(
             Toolset.EMBEDDING,
             Toolset.SEARCH,
         ),
-        required_backends=("omop_emb", "omop_graph"),
+        required_backends=("omop_emb",),
         cost_class="neighbourhood",
         data_class="vocabulary",
     )
@@ -226,7 +226,7 @@ def register_embedding_tools(
             Toolset.EMBEDDING,
             Toolset.SEARCH,
         ),
-        required_backends=("omop_emb", "omop_graph"),
+        required_backends=("omop_emb",),
         cost_class="neighbourhood",
         data_class="vocabulary",
     )

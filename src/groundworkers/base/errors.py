@@ -94,7 +94,7 @@ class GroundworkersError(Exception):
         self.code = cast(ErrorCode, code)
         self.message = scrub_error_message(message)
         self.target = target
-        self.hint = hint
+        self.hint = scrub_error_message(hint) if hint is not None else None
         super().__init__(self.message)
 
     def to_dict(self) -> dict[str, str | bool]:
