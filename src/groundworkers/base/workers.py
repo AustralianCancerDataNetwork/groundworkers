@@ -6,6 +6,9 @@ from functools import partial
 
 from anyio import CapacityLimiter, to_thread
 
+# The runtime QueuePool keeps five connections per engine before overflow.
+TOOL_WORKER_LIMIT = 5
+
 tool_worker_limiter: ContextVar[CapacityLimiter | None] = ContextVar(
     "tool_worker_limiter", default=None
 )

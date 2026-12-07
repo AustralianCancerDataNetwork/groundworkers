@@ -37,8 +37,6 @@ from groundworkers.toolsets import Backend, CostClass, DataClass, ToolMeta, sele
 logger = logging.getLogger(__name__)
 _REPLY_STATUSES = frozenset(get_args(ReplyStatus))
 
-# The runtime QueuePool keeps five connections per engine before overflow.
-_TOOL_WORKER_LIMIT = 5
 _READ_ONLY_TOOL_ANNOTATIONS = ToolAnnotations(
     readOnlyHint=True,
     destructiveHint=False,
@@ -589,7 +587,7 @@ class GroundworkersMCPServer:
             stateless_http=True,
         )
         available = self.available_tools()
-        limiter = CapacityLimiter(_TOOL_WORKER_LIMIT)
+        limiter = CapacityLimiter(TOOL_WORKER_LIMIT)
         for tool_name, func in self._tools.items():
             if tool_name not in available:
                 continue

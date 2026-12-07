@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
 
+from anyio import CapacityLimiter
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
 
@@ -12,6 +14,7 @@ from groundworkers.base.errors import (
     is_retryable,
     scrub_error_message,
 )
+from groundworkers.base.workers import TOOL_WORKER_LIMIT, tool_worker_limiter
 from groundworkers.services.source_planning.serialisation import (
     decode_content,
     serialize_pre_ingest_bundle,
@@ -73,8 +76,20 @@ def create_rest_app(
         )
         return JSONResponse(status_code=500, content=payload)
 
+    limiter = CapacityLimiter(TOOL_WORKER_LIMIT)
+
+    async def use_worker_limiter() -> AsyncIterator[None]:
+        token = tool_worker_limiter.set(limiter)
+        try:
+            yield
+        finally:
+            tool_worker_limiter.reset(token)
+
     prefix = "" if base_path == "/" else base_path
-    router = APIRouter(prefix=prefix, dependencies=[Depends(_rest_auth_dependency)])
+    router = APIRouter(
+        prefix=prefix,
+        dependencies=[Depends(_rest_auth_dependency), Depends(use_worker_limiter)],
+    )
 
     @api.get("/healthz", response_model=HealthResponse)
     def healthz() -> HealthResponse:
