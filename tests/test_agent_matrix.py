@@ -143,9 +143,13 @@ def test_score_summary_and_compare(scored_sets):
     report, regression = compare_sets(baseline, candidate)
     assert regression
     assert "| Scenarios passing a majority of repetitions | 1 | 0 | yes |" in report
+    assert "No longer passing: sample." in report
 
 
-@pytest.mark.parametrize("key", ["runner", "model", "effort", "vocabulary_release", "sampling", "api", "provider"])
+@pytest.mark.parametrize("key", [
+    "runner", "model", "effort", "vocabulary_release", "sampling", "api", "provider",
+    "turn_cap", "request_timeout_seconds", "wall_timeout_seconds", "flags",
+])
 def test_compare_refuses_incompatible_clients(scored_sets, key):
     baseline, candidate = scored_sets
     record = candidate / "client.json"
@@ -355,3 +359,37 @@ def test_compare_refuses_different_tool_surfaces(scored_sets):
     write_json(candidate / "server.json", {"tools": ["concept_get", "concept_ground", "text_normalize"]})
     with pytest.raises(ValueError, match="advertised tools differ: text_normalize"):
         compare_sets(baseline, candidate)
+
+
+def test_compare_refuses_different_server_configuration(scored_sets):
+    baseline, candidate = scored_sets
+    client = read_json(candidate / "client.json")
+    client["server_config"] = {"groundworkers": {"llm_model_name": "chat_model"}}
+    write_json(candidate / "client.json", client)
+    with pytest.raises(ValueError, match=r"incompatible server_config$"):
+        compare_sets(baseline, candidate)
+
+
+def test_compare_warns_on_claude_code_version(scored_sets):
+    baseline, candidate = scored_sets
+    for path, version in ((baseline, "2.1.0"), (candidate, "2.2.0")):
+        client = read_json(path / "client.json")
+        client["claude_version"] = version
+        write_json(path / "client.json", client)
+    report, regression = compare_sets(baseline, candidate)
+    assert not regression
+    assert "Claude Code versions differ: 2.1.0 and 2.2.0." in report
+
+
+def test_passing_scenarios_catch_a_swap():
+    from tests.support.agent_matrix.score import passing_scenarios
+
+    def rows(passing, failing):
+        return [{"scenario": s, "success": True} for s in passing for _ in range(3)] + [
+            {"scenario": s, "success": False} for s in failing for _ in range(3)
+        ]
+
+    before = passing_scenarios(rows(["a"], ["b"]))
+    after = passing_scenarios(rows(["b"], ["a"]))
+    assert len(before) == len(after)
+    assert before - after == {"a"}

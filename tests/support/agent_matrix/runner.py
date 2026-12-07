@@ -37,7 +37,7 @@ STARTUP_TIMEOUT = 240
 # A local model on one GPU spends most of a turn reading the ~10k-token tool list.
 REQUEST_TIMEOUT = {"local": 600, "openrouter": 90}
 WALL_TIMEOUT = {"claude": 240, "local": 1800, "openrouter": 300}
-LOCAL_SAMPLING = {"temperature": 0, "max_tokens": 4096}
+LOCAL_SAMPLING = {"temperature": 0, "max_tokens": 16384}
 CLAUDE_SETTINGS = {"autoMemoryEnabled": False, "disableAllHooks": True}
 
 

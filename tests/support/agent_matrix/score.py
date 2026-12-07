@@ -146,9 +146,36 @@ def cells(rows: list[dict[str, Any]], keys: list[str]) -> str:
     return " | ".join("—" if value is None else f"{value:g}" for value in values)
 
 
-def success_count(rows: list[dict[str, Any]]) -> int:
-    return sum(sum(row["success"] for row in group) > len(group) / 2
-               for group in attempts_by_scenario(rows).values())
+def passing_scenarios(rows: list[dict[str, Any]]) -> set[str]:
+    return {
+        scenario for scenario, group in attempts_by_scenario(rows).items()
+        if sum(row["success"] for row in group) > len(group) / 2
+    }
+
+
+# Settings that must match for two run sets to be comparable. Version, commit, date and
+# concurrency are expected to differ and do not affect scores.
+COMPARED_SETTINGS = (
+    "runner", "model", "effort", "vocabulary_release", "sampling", "reps", "system_prompt",
+    "provider", "api", "turn_cap", "request_timeout_seconds", "wall_timeout_seconds",
+    "flags", "server_config",
+)
+
+
+def check_comparable_settings(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    """Raise on settings that make run sets incomparable; return warnings for the rest."""
+    for key in COMPARED_SETTINGS:
+        old, new = before.get(key), after.get(key)
+        if old != new:
+            detail = "" if isinstance(old, dict) or isinstance(new, dict) else f": {old!r} vs {new!r}"
+            raise ValueError(f"incompatible {key}{detail}")
+    warnings = []
+    if before.get("claude_version") != after.get("claude_version"):
+        warnings.append(
+            f"Claude Code versions differ: {before.get('claude_version')} and "
+            f"{after.get('claude_version')}."
+        )
+    return warnings
 
 
 def summary(
@@ -257,12 +284,7 @@ def increase_over_ten_percent(before: float | None, after: float | None) -> bool
 
 def compare_sets(baseline: Path, candidate: Path) -> tuple[str, bool]:
     before, after = (read_json(path / "client.json") for path in (baseline, candidate))
-    for key in (
-        "runner", "model", "effort", "vocabulary_release", "sampling", "reps", "system_prompt",
-        "provider", "api",
-    ):
-        if before.get(key) != after.get(key):
-            raise ValueError(f"incompatible {key}: {before.get(key)!r} vs {after.get(key)!r}")
+    warnings = check_comparable_settings(before, after)
     surfaces = [sorted(read_json(path / "server.json")["tools"]) for path in (baseline, candidate)]
     if surfaces[0] != surfaces[1]:
         changed = sorted(set(surfaces[0]) ^ set(surfaces[1]))
@@ -274,8 +296,10 @@ def compare_sets(baseline: Path, candidate: Path) -> tuple[str, bool]:
     old, new = (read_scores(path, planned) for path in (baseline, candidate))
     old_tokens, new_tokens = (summarize_metric(rows, "total_tokens") for rows in (old, new))
     old_calls, new_calls = (summarize_metric(rows, "calls") for rows in (old, new))
-    old_success, new_success = success_count(old), success_count(new)
-    success_drop = old_success - new_success >= 1
+    old_passing, new_passing = passing_scenarios(old), passing_scenarios(new)
+    old_success, new_success = len(old_passing), len(new_passing)
+    lost, gained = sorted(old_passing - new_passing), sorted(new_passing - old_passing)
+    success_drop = bool(lost)
     calls_rise = increase_over_ten_percent(old_calls, new_calls)
     tokens_rise = increase_over_ten_percent(old_tokens, new_tokens)
     regressed = success_drop or calls_rise or tokens_rise
@@ -289,9 +313,14 @@ def compare_sets(baseline: Path, candidate: Path) -> tuple[str, bool]:
         f"| Median tokens per run | {old_tokens if old_tokens is not None else '—'} | "
         f"{new_tokens if new_tokens is not None else '—'} | "
         f"{'unavailable' if None in (old_tokens, new_tokens) else ('yes' if tokens_rise else 'no')} |",
-        "",
-        "Smaller differences are noise at this sample size.",
     ]
+    if lost:
+        report.extend(["", f"No longer passing: {', '.join(lost)}."])
+    if gained:
+        report.extend(["", f"Now passing: {', '.join(gained)}."])
+    report.extend(["", "Smaller differences are noise at this sample size."])
+    for warning in warnings:
+        report.extend(["", warning])
     token_counts = [sum(row["total_tokens"] is not None for row in rows) for rows in (old, new)]
     if token_counts != [len(planned), len(planned)]:
         report.extend(["", f"Token coverage was {token_counts[0]}/{len(planned)} for the baseline "

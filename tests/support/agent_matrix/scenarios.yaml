@@ -38,6 +38,7 @@ scenarios:
     task: Which standard concept does ICD10CM T69.1 map to?
     answer: concept
     held_out: false
+    requires_vocabularies: [SNOMED]
     expected_tools: [concept_map_to_standard, concept_relationships]
     oracle:
       op: mapping
@@ -50,6 +51,7 @@ scenarios:
     task: Return all valid standard concepts directly mapped from ATC N04BC07.
     answer: set
     held_out: true
+    requires_vocabularies: [RxNorm]
     expected_tools: [concept_map_to_standard, concept_relationships]
     oracle:
       op: mapping
@@ -122,6 +124,7 @@ scenarios:
     task: Determine the valid standard mapping for the submitted ICD10CM code ZQ9.888.
     answer: status
     held_out: false
+    requires_vocabularies: [SNOMED]
     expected_tools: [concept_by_code, concept_map_to_standard]
     oracle:
       op: mapping
@@ -159,6 +162,7 @@ scenarios:
     task: How many valid ICD10CM concepts with codes starting with J02. have at least one active Maps to relationship to a valid standard concept?
     answer: count
     held_out: true
+    requires_vocabularies: [SNOMED]
     oracle:
       op: mapping_count
       vocabulary: ICD10CM
@@ -203,6 +207,7 @@ scenarios:
     task: A pharmacy claim carries NDC 67877051205. Which standard concept does it map to?
     answer: concept
     held_out: true
+    requires_vocabularies: [RxNorm]
     expected_tools: [concept_map_to_standard, concept_by_code, concept_relationships]
     oracle:
       op: mapping
@@ -215,6 +220,7 @@ scenarios:
     task: A UK prescribing record codes the product as dm+d 42109611000001109. Which standard concept does it map to?
     answer: concept
     held_out: false
+    requires_vocabularies: [RxNorm]
     expected_tools: [concept_map_to_standard, concept_by_code, concept_relationships]
     oracle:
       op: mapping
@@ -252,6 +258,7 @@ scenarios:
     task: A hospital episode records the operation as OPCS-4 H01.9. Which standard concept does it map to?
     answer: concept
     held_out: false
+    requires_vocabularies: [SNOMED]
     expected_tools: [concept_map_to_standard, concept_by_code, concept_relationships]
     oracle:
       op: mapping
@@ -277,6 +284,7 @@ scenarios:
     task: A smoking history field records SNOMED CT code 8517006. Return all valid standard concepts it maps to.
     answer: set
     held_out: false
+    requires_vocabularies: [OMOP Extension]
     expected_tools: [concept_map_to_standard, concept_by_code, concept_relationships]
     oracle:
       op: mapping
@@ -286,10 +294,12 @@ scenarios:
   - id: family-breast-cancer
     use_case: UC2a
     category: free-text
-    task: A family history form records “FHx breast ca”. Find the standard concept for that entry.
-    answer: concept
-    held_out: true
-    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized]
+    task: A family history form records “FHx breast ca”. Return the standard concepts needed to record that entry.
+    answer: set
+    held_out: false
+    expected_tools: [concept_ground, concept_candidate_bundle, concept_search_exact, concept_search_fulltext, concept_search_normalized, knowledge_catalogue, knowledge_pack]
     oracle:
-      op: exact
-      target: {name: Family history of breast cancer, vocabulary: SNOMED}
+      op: named_set
+      targets:
+        - {name: Family history of clinical finding, vocabulary: SNOMED}
+        - {name: Malignant tumor of breast, vocabulary: SNOMED}
