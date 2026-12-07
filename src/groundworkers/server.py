@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import logging
 import os
@@ -51,7 +52,6 @@ from groundworkers.tools.system_tools import (
     register_system_tools,
 )
 from groundworkers.tools.text_tools import register_text_prompts, register_text_tools
-from groundworkers.toolsets import Toolset
 from groundworkers.transports.rest import create_rest_app
 
 # Mirrors GroundworkersMCPServer.run; `rest` is handled before this point and is not
@@ -64,7 +64,9 @@ DEFAULT_PGCONNECT_TIMEOUT = "20"
 LLM_STARTUP_CHECK_TIMEOUT_SECONDS = 5.0
 
 
-def _llm_startup_status(adapter: LLMAdapter) -> tuple[bool, str | None]:
+def _llm_startup_status(
+    adapter: LLMAdapter,
+) -> tuple[bool, str | None, dict[str, Any]]:
     """Check model reachability without allowing a provider to stall startup."""
     finished = Event()
     result: dict[str, Any] = {}
@@ -83,19 +85,15 @@ def _llm_startup_status(adapter: LLMAdapter) -> tuple[bool, str | None]:
 
     Thread(target=check, name="groundworkers-llm-startup-check", daemon=True).start()
     if not finished.wait(LLM_STARTUP_CHECK_TIMEOUT_SECONDS):
-        return False, (
-            f"LLM health check timed out after {LLM_STARTUP_CHECK_TIMEOUT_SECONDS:g} seconds."
+        return (
+            False,
+            f"LLM health check timed out after {LLM_STARTUP_CHECK_TIMEOUT_SECONDS:g} seconds.",
+            {},
         )
-    return bool(result.get("available")), result.get("detail")
-
-
-def _llm_startup_check(adapter: LLMAdapter | None) -> tuple[bool, str | None]:
-    if adapter is None:
-        return False, "No language model is configured."
-    available, detail = _llm_startup_status(adapter)
-    if not available:
-        logger.warning("LLM is unavailable; hiding LLM tools: %s", detail)
-    return available, detail
+    return bool(result.get("available")), result.get("detail"), {
+        key: result.get(key)
+        for key in ("provider", "default_model", "structured_output_supported")
+    }
 
 
 def create_server(
@@ -104,7 +102,6 @@ def create_server(
 ) -> GroundworkersMCPServer:
     server = GroundworkersMCPServer(config.groundworkers.app_name)
     app = application or build_application(config)
-    llm_tools_available, llm_startup_detail = _llm_startup_check(app.adapters.llm)
     if app.services.graph is not None:
         register_concept_tools(server, app.services.graph)
     if app.services.vocab is not None:
@@ -135,6 +132,7 @@ def create_server(
         plugin_issues=app.plugin_issues,
         plugin_build_seconds=app.plugin_build_seconds,
         plugin_tiers=app.plugin_tiers,
+        llm_startup_probe=_llm_startup_status,
     )
     register_system_resources(server, config, app.adapters.omop_graph)
 
@@ -152,10 +150,10 @@ def create_server(
                 app.plugin_issues[plugin.name] = "plugin registration failed"
                 app.plugins.pop(plugin.name, None)
 
-    if not llm_tools_available:
-        server.disable_toolsets(
-            (Toolset.LLM,), llm_startup_detail or "LLM is unavailable."
-        )
+    asyncio.run(server.health_monitor.startup())
+    llm_health = server.health_monitor.cached("llm")
+    if llm_health is not None and not llm_health.available:
+        logger.warning("LLM is unavailable; hiding LLM tools: %s", llm_health.detail)
 
     return server
 

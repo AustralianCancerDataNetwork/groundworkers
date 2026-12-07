@@ -18,8 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any
 
@@ -27,12 +26,12 @@ from groundworkers.adapters.omop_graph import OmopGraphAdapter
 from groundworkers.app import Adapters
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
-from groundworkers.base.workers import run_blocking
 from groundworkers.config import AppConfig
 from groundworkers.services.vocab import VocabService
+from groundworkers.tools.backend_health import BackendHealthMonitor, run_daemon_thread
 from groundworkers.toolsets import Toolset
 
-_HEALTH_PROBE_CACHE_SECONDS = 30.0
+LLMStartupProbe = Callable[[Any], tuple[bool, str | None, dict[str, Any]]]
 
 
 def register_system_resources(
@@ -92,27 +91,15 @@ def register_system_tools(
     plugin_issues: Mapping[str, str] | None = None,
     plugin_build_seconds: Mapping[str, float] | None = None,
     plugin_tiers: Mapping[str, str] | None = None,
+    llm_startup_probe: LLMStartupProbe | None = None,
 ) -> None:
     adapters = adapters or Adapters()
     graph_adapter = adapters.omop_graph
-    emb_adapter = adapters.omop_emb
-    llm_adapter = adapters.llm
-    embedding_configuration_detail = adapters.embedding_configuration_detail
-    probe_locks = {"fulltext": asyncio.Lock(), "embedding": asyncio.Lock()}
-    probe_cache: dict[str, tuple[float, tuple[bool, str | None]]] = {}
-
-    async def async_cached_probe(
-        key: str,
-        probe: Callable[[], Awaitable[tuple[bool, str | None]]],
-    ) -> tuple[bool, str | None]:
-        async with probe_locks[key]:
-            now = time.monotonic()
-            cached = probe_cache.get(key)
-            if cached is not None and now - cached[0] < _HEALTH_PROBE_CACHE_SECONDS:
-                return cached[1]
-            result = await probe()
-            probe_cache[key] = (time.monotonic(), result)
-            return result
+    if server.health_monitor is None:
+        server.health_monitor = create_backend_health_monitor(
+            adapters, vocab_service, llm_startup_probe
+        )
+    monitor = server.health_monitor
 
     @server.tool(
         "system_status",
@@ -124,125 +111,81 @@ def register_system_tools(
     async def system_status() -> dict[str, Any]:
         """Health of each configured backend (overall: healthy, degraded or unavailable) and a
         list of loaded plugins and plugin issues. Call it when a capability seems missing."""
-        # Only configured backends appear in components. Full-text and embedding live
-        # probes are briefly cached. embedding_resolver_active requires a complete
-        # read-only vector-store and resolved-model configuration accepted by the graph.
-        # No configured or available components yields overall=unavailable.
+        # Backend health and these details come from the same bounded probe cache
+        # used by MCP tool discovery.
         components: dict[str, Any] = {}
-        llm_disabled_reason = server.disabled_toolsets.get(Toolset.LLM)
-        llm_tool_status = {
-            "tools_available": llm_disabled_reason is None,
-            "hidden_tools": []
-            if llm_disabled_reason is None
-            else server.toolset_members(Toolset.LLM),
-            "startup_check_detail": llm_disabled_reason,
-        }
-        embedding_live: tuple[bool, str | None] | None = None
-
-        if graph_adapter is not None:
-            available, detail, embedding_active = await run_blocking(
-                _probe_graph, graph_adapter
-            )
-            fulltext_available: bool | None = None
-            fulltext_detail: str | None = None
-            if available and vocab_service is not None:
-                fulltext_available, fulltext_detail = await async_cached_probe(
-                    "fulltext", partial(run_blocking, vocab_service.probe_fulltext)
-                )
-            components["omop_graph"] = {
-                "available": available,
-                "db_connected": available,
-                "fulltext_available": fulltext_available,
-                "fulltext_detail": fulltext_detail,
-                "embedding_resolver_active": embedding_active,
+        health = await monitor.get_all()
+        hidden = server.health_hidden_tool_reasons(health)
+        for backend, result in health.items():
+            detail = result.detail
+            component: dict[str, Any] = {
+                "available": result.available,
                 "detail": detail,
+                "checked_at": result.checked_at,
+                "hidden_tools": sorted(
+                    name
+                    for name in hidden
+                    if backend
+                    in (server._tool_metadata[name].required_backends or ())
+                ),
+                **dict(result.extra),
             }
-
-        if emb_adapter is not None:
-            try:
-                status = await run_blocking(emb_adapter.index_status)
-                live_probe = getattr(emb_adapter, "async_probe_live_query", None)
-                if (
-                    status["available"]
-                    and emb_adapter.has_model_backend()
-                    and callable(live_probe)
-                ):
-                    embedding_live = await async_cached_probe(
-                        "embedding",
-                        live_probe,
-                    )
-                store_available = status["available"]
-                live_available = (
-                    embedding_live[0] if embedding_live is not None else None
+            if backend == "omop_graph":
+                component.setdefault("fulltext_available", None)
+                component.setdefault("fulltext_detail", None)
+                component.setdefault("embedding_resolver_active", False)
+                component["db_connected"] = result.available
+            if backend == "omop_emb":
+                component.update(
+                    {
+                        "store_available": component.get("store_available", False),
+                        "live_query_available": component.get("live_query_available"),
+                        "backend_type": component.get("backend_type"),
+                        "model_count": component.get("model_count", 0),
+                        "model_backend_configured": component.get(
+                            "model_backend_configured",
+                            adapters.embedding_configuration_detail is not None
+                            or (
+                                adapters.omop_emb.has_model_backend()
+                                if adapters.omop_emb is not None
+                                else False
+                            ),
+                        ),
+                    }
                 )
-                components["omop_emb"] = {
-                    "available": store_available
-                    and (live_available is None or live_available),
-                    "store_available": store_available,
-                    "live_query_available": live_available,
-                    "backend_type": status.get("backend_type"),
-                    "model_count": len(status.get("models", [])),
-                    "model_backend_configured": emb_adapter.has_model_backend(),
-                    "detail": status.get("detail"),
-                }
-                if embedding_live is not None and not embedding_live[0]:
-                    components["omop_emb"]["detail"] = _join_details(
-                        components["omop_emb"]["detail"], embedding_live[1]
-                    )
-            except Exception as exc:
-                components["omop_emb"] = {
-                    "available": False,
-                    "store_available": False,
-                    "live_query_available": None,
-                    "backend_type": None,
-                    "model_count": 0,
-                    "model_backend_configured": emb_adapter.has_model_backend(),
-                    "detail": (f"Embedding status failed with {type(exc).__name__}."),
-                }
-        elif embedding_configuration_detail is not None:
-            components["omop_emb"] = {
-                "available": False,
-                "backend_type": None,
-                "model_count": 0,
-                "model_backend_configured": True,
-                "store_available": False,
-                "live_query_available": None,
-                "detail": embedding_configuration_detail,
-            }
+            if backend == "llm":
+                for field in (
+                    "provider",
+                    "default_model",
+                    "structured_output_supported",
+                ):
+                    component.setdefault(field, None)
+            components[backend] = component
+        embedding = components.get("omop_emb")
+        graph = components.get("omop_graph")
+        if (
+            embedding is not None
+            and embedding.get("live_query_available") is False
+            and graph is not None
+        ):
+            graph["embedding_resolver_active"] = False
+        components["plugin_tools_without_backend_requirements"] = sorted(
+            name
+            for name, metadata in server._tool_metadata.items()
+            if metadata.required_backends is None
+            and any(toolset.startswith("plugin:") for toolset in metadata.toolsets)
+        )
 
-        if embedding_live is not None and not embedding_live[0]:
-            graph = components.get("omop_graph")
-            if graph is not None:
-                graph["embedding_resolver_active"] = False
-
-        if llm_adapter is not None:
-            try:
-                status = await llm_adapter.async_status()
-                components["llm"] = {
-                    "available": status["available"],
-                    "provider": status.get("provider"),
-                    "default_model": status.get("default_model"),
-                    "structured_output_supported": status.get(
-                        "structured_output_supported"
-                    ),
-                    "detail": status.get("detail"),
-                    **llm_tool_status,
-                }
-            except Exception as exc:
-                components["llm"] = {
-                    "available": False,
-                    "provider": None,
-                    "default_model": None,
-                    "structured_output_supported": None,
-                    "detail": f"LLM status failed with {type(exc).__name__}.",
-                    **llm_tool_status,
-                }
-
-        if not components:
+        configured = [
+            result
+            for name, result in health.items()
+            if monitor.probes[name] is not None
+        ]
+        if not configured:
             overall = "unavailable"
-        elif all(v["available"] for v in components.values()):
+        elif all(value.available for value in configured):
             overall = "healthy"
-        elif any(v["available"] for v in components.values()):
+        elif any(value.available for value in configured):
             overall = "degraded"
         else:
             overall = "unavailable"
@@ -279,9 +222,89 @@ def register_system_tools(
             return exc.to_dict()
 
 
-def _probe_graph(graph: OmopGraphAdapter) -> tuple[bool, str | None, bool]:
-    available, detail = graph.probe()
-    return available, detail, available and graph.embedding_resolver_active
+def create_backend_health_monitor(
+    adapters: Adapters,
+    vocab_service: VocabService | None,
+    llm_startup_probe: LLMStartupProbe | None = None,
+) -> BackendHealthMonitor:
+    return BackendHealthMonitor(
+        {
+            "omop_graph": (
+                partial(_probe_graph_backend, adapters.omop_graph, vocab_service)
+                if adapters.omop_graph is not None
+                else None
+            ),
+            "omop_emb": (
+                partial(_probe_embedding_backend, adapters.omop_emb)
+                if adapters.omop_emb is not None
+                else None
+            ),
+            "llm": (
+                partial(_probe_llm_backend, adapters.llm, llm_startup_probe)
+                if adapters.llm is not None
+                else None
+            ),
+        }
+    )
+
+
+async def _probe_graph_backend(graph, vocab_service):
+    available, detail = await run_daemon_thread(graph.probe)
+    fulltext_available = None
+    fulltext_detail = None
+    embedding_active = available and graph.embedding_resolver_active
+    if available and vocab_service is not None:
+        try:
+            fulltext_available, fulltext_detail = await asyncio.wait_for(
+                run_daemon_thread(vocab_service.probe_fulltext), timeout=2.0
+            )
+        except TimeoutError:
+            fulltext_available = False
+            fulltext_detail = "Full-text health check timed out after 2 seconds."
+    return available, detail, {
+        "fulltext_available": fulltext_available,
+        "fulltext_detail": fulltext_detail,
+        "embedding_resolver_active": embedding_active,
+    }
+
+
+async def _probe_embedding_backend(adapter):
+    model_configured = adapter.has_model_backend()
+    try:
+        status = await run_daemon_thread(adapter.probe_store)
+    except Exception as exc:
+        return False, f"Embedding status failed with {type(exc).__name__}.", {
+            "store_available": False,
+            "live_query_available": None,
+            "backend_type": None,
+            "model_count": 0,
+            "model_backend_configured": model_configured,
+        }
+    store_available = bool(status.get("available"))
+    live_available = None
+    detail = status.get("detail")
+    live_probe = getattr(adapter, "async_probe_live_query", None)
+    if store_available and model_configured and callable(live_probe):
+        live_available, live_detail = await live_probe()
+        if not live_available:
+            detail = _join_details(detail, live_detail)
+    return store_available and (live_available is None or live_available), detail, {
+        "store_available": store_available,
+        "live_query_available": live_available,
+        "backend_type": status.get("backend_type"),
+        "model_count": status.get("model_count", len(status.get("models", []))),
+        "model_backend_configured": model_configured,
+    }
+
+
+async def _probe_llm_backend(adapter, startup_probe):
+    if startup_probe is not None:
+        return await run_daemon_thread(lambda: startup_probe(adapter))
+    status = await run_daemon_thread(adapter.status)
+    return bool(status.get("available")), status.get("detail"), {
+        key: status.get(key)
+        for key in ("provider", "default_model", "structured_output_supported")
+    }
 
 
 def _join_details(first: str | None, second: str | None) -> str | None:

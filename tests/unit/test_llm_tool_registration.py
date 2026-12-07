@@ -6,7 +6,6 @@ from typing import Any
 from groundworkers.app import build_application
 from groundworkers.bootstrap import build_app_config_from_stack
 from groundworkers.server import create_server
-from groundworkers.toolsets import Toolset
 from tests.support.stack_config import add_chat_model, build_cdm_stack
 
 
@@ -78,25 +77,25 @@ def test_plugin_chat_backend_shares_the_llm_adapter_cache(monkeypatch):
 def test_llm_tools_hidden_when_no_language_model_is_configured():
     config = build_app_config_from_stack(build_cdm_stack())
     server = create_server(config, build_application(config))
-    names = set(server.list_tools())
-    assert "source_plan" in names
-    assert not {"source_plan_assisted", "text_normalize", "domain_classify"} & names
-    assert server.disabled_toolsets[Toolset.LLM] == "No language model is configured."
+    assert "source_plan" in server.list_tools()
+    llm = server.call("system_status")["components"]["llm"]
+    assert llm["detail"] == "not configured"
+    assert "source_plan_assisted" in llm["hidden_tools"]
+    assert "source_plan_assisted" in server.describe_tools()
 
 
 def test_llm_tools_and_status_report_when_health_check_fails():
     server = _server(False)
-    names = set(server.list_tools())
     hidden = {
         "text_normalize", "text_disambiguate", "text_decompose",
         "text_mapping_cleanup", "domain_classify", "source_plan_assisted",
     }
-    assert not hidden.intersection(names)
     assert server.list_prompts()
     llm = server.call("system_status")["components"]["llm"]
-    assert llm["tools_available"] is False
+    assert llm["available"] is False
     assert set(llm["hidden_tools"]) == hidden
-    assert "offline" in llm["startup_check_detail"]
+    assert hidden <= set(server.health_hidden_tool_reasons())
+    assert "offline" in llm["detail"]
 
 
 def test_llm_startup_timeout_hides_tools_and_reports_reason(monkeypatch):
@@ -125,9 +124,9 @@ def test_llm_startup_timeout_hides_tools_and_reports_reason(monkeypatch):
     finally:
         release.set()
     llm = server.call("system_status")["components"]["llm"]
-    assert llm["tools_available"] is False
+    assert llm["available"] is False
     assert "text_normalize" in llm["hidden_tools"]
-    assert "timed out" in llm["startup_check_detail"]
+    assert "timed out" in llm["detail"]
 
 
 def test_llm_startup_exception_hides_tools_and_reports_reason():
@@ -145,6 +144,6 @@ def test_llm_startup_exception_hides_tools_and_reports_reason():
     app.adapters.llm = BrokenLLM(False)  # type: ignore[assignment]
     server = create_server(config, app)
     llm = server.call("system_status")["components"]["llm"]
-    assert llm["tools_available"] is False
+    assert llm["available"] is False
     assert "text_normalize" in llm["hidden_tools"]
-    assert "RuntimeError" in llm["startup_check_detail"]
+    assert "RuntimeError" in llm["detail"]
