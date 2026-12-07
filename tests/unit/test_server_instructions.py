@@ -176,6 +176,7 @@ def test_instructions_are_selected_after_plugin_tool_registration():
         plugins={plugin.name: object()},
         plugin_issues={},
         plugin_build_seconds={},
+        plugin_tiers={plugin.name: "restricted"},
     )
     server = create_server(config, app)
     assert server.describe_instructions()["sections"] == [

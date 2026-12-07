@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import ClassVar, cast
 
 import pytest
-from oa_configurator import PackageConfigBase
+from oa_configurator import PackageConfigBase, Resolver
 from pydantic import Field
 
 from groundworkers.app import build_application, verify_plugin_readiness
@@ -27,6 +27,7 @@ from groundworkers.base.errors import GroundworkersError
 from groundworkers.bootstrap import build_app_config_from_stack
 from groundworkers.plugins import (
     GroundworkersPluginLinter,
+    PluginConfigResolver,
     PluginContext,
     PluginLintDiagnostic,
     PluginLintReport,
@@ -39,7 +40,11 @@ from groundworkers.plugins import (
     validate_plugin_identities,
 )
 from groundworkers.server import create_server
-from tests.support.stack_config import build_cdm_stack, build_embedding_stack
+from tests.support.stack_config import (
+    add_chat_model,
+    build_cdm_stack,
+    build_embedding_stack,
+)
 
 
 class FakePluginConfig(PackageConfigBase):
@@ -121,6 +126,7 @@ class MalformedReportLinterPlugin(FakeLinterPlugin):
 
 def _embedding_stack(tmp_path: Path, extra: dict | None = None):
     stack = build_embedding_stack()
+    stack.tools["groundworkers"]["trusted_plugins"] = ["fake_plugin"]
     # Redirect the sqlite-backed vector store off the real filesystem/cwd,
     # matching tests/test_server_registry.py's own embedding-stack fixtures.
     stack.connections["embedding_main"].database_name = str(tmp_path / "emb.db")
@@ -207,6 +213,7 @@ def test_server_skips_every_duplicate_plugin_and_reports_discovery_issues(
     assert server.call("system_status")["components"]["plugins"] == {
         "loaded": ["fake_plugin"],
         "issues": app.plugin_issues,
+        "tiers": {"fake_plugin": "trusted"},
         "build_seconds": {
             name: round(seconds, 2)
             for name, seconds in app.plugin_build_seconds.items()
@@ -220,6 +227,163 @@ def installed_fake_plugin(monkeypatch):
         "groundworkers.plugins.entry_points",
         lambda **_kwargs: (FakeEntryPoint("fake_plugin", FakePlugin()),),
     )
+
+
+def test_plugin_context_can_be_constructed_without_a_host_plugin_name():
+    resolver = PluginConfigResolver(Resolver(build_cdm_stack()))
+    context = PluginContext(
+        resolver=resolver,
+        cdm_database=None,
+        cdm_engine=None,
+        vector_store=None,
+        embedding_backend_factory=None,
+        embedding_model_backend_factory=None,
+        chat_backend_factory=None,
+    )
+    assert context.plugin_name is None
+    assert context.cdm_engine is None
+    assert context.resolver.resolve_database("cdm_db").name == "cdm_db"
+
+
+@pytest.mark.parametrize("trusted", [False, True])
+def test_plugin_context_grants_only_the_configured_tier(tmp_path, monkeypatch, trusted):
+    class ContextPlugin(FakePlugin):
+        def build(self, context, config):
+            return context
+
+    class AnotherPlugin(ContextPlugin):
+        name = "another_plugin"
+        config_cls = None
+
+    monkeypatch.setattr(
+        "groundworkers.app.discover_plugins",
+        lambda: ([ContextPlugin(), AnotherPlugin()], {}),
+    )
+    stack = add_chat_model(_embedding_stack(tmp_path))
+    stack.tools["groundworkers"]["trusted_plugins"] = ["fake_plugin"] if trusted else []
+    stack.tools["fake_plugin"] = {
+        "database": "embedding_db",
+        "model": "embedding_model",
+        "store": "embedding_store",
+        "unconfigured": "absent_store",
+        "nested": ["chat_model"],
+    }
+    stack.tools["another_plugin"] = {"database": "cdm_db"}
+    config = build_app_config_from_stack(stack)
+    app = build_application(config)
+
+    context = app.plugins["fake_plugin"]
+    assert isinstance(context, PluginContext)
+    assert context.plugin_name == "fake_plugin"
+    assert context.mapping_context is not None
+    assert context.mapping_context.grounding_available
+    assert context.knowledge_packs is not None
+    assert context.knowledge_packs.get_pack("domain-routing") is not None
+    assert context.resolver.resolve_database("embedding_db").name == "embedding_db"
+    assert context.resolver.resolve_model("embedding_model").name == "embedding_model"
+    assert (
+        context.resolver.resolve_vector_store("embedding_store").name
+        == "embedding_store"
+    )
+    other_context = app.plugins["another_plugin"]
+    assert other_context.resolver.resolve_database("cdm_db").name == "cdm_db"
+    with pytest.raises(
+        GroundworkersError, match=r"embedding_db.*outside the plugin's config"
+    ):
+        other_context.resolver.resolve_database("embedding_db")
+
+    host_handles = {
+        "cdm_database": config.cdm_database,
+        "cdm_engine": config.cdm_engine,
+        "cdm_session_factory": config.cdm_session_factory,
+        "cdm_vocab_engine": config.cdm_vocab_engine,
+        "vector_store": config.vector_store,
+        "embedding_backend_factory": app.adapters.embedding_backend_factory,
+        "embedding_model_backend_factory": app.adapters.embedding_model_backend_factory,
+        "chat_backend_factory": app.adapters.chat_backend_factory,
+    }
+    if trusted:
+        for field_name, value in host_handles.items():
+            assert getattr(context, field_name) is value
+        assert context.resolver.resolve_database("cdm_db").name == "cdm_db"
+        assert context.resolver.resolve_model("chat_model").name == "chat_model"
+    else:
+        for field_name in host_handles:
+            with pytest.raises(
+                GroundworkersError, match=f"{field_name}.*trusted_plugins"
+            ):
+                getattr(context, field_name, None)
+        for resolve, name in (
+            (context.resolver.resolve_database, "cdm_db"),
+            (context.resolver.resolve_model, "chat_model"),
+            (context.resolver.resolve_vector_store, "absent_store"),
+        ):
+            with pytest.raises(
+                GroundworkersError, match=f"{name}.*outside the plugin's config"
+            ):
+                resolve(name)
+
+
+def test_unknown_trusted_plugin_is_reported_without_stopping_startup(
+    monkeypatch, caplog
+):
+    monkeypatch.setattr("groundworkers.app.discover_plugins", lambda: ([], {}))
+    config = build_app_config_from_stack(
+        build_cdm_stack(groundworkers={"trusted_plugins": ["not_installed"]})
+    )
+    server = create_server(config)
+
+    assert "knowledge_catalogue" in server.list_tools()
+    assert "Plugin 'not_installed' is listed in trusted_plugins" in caplog.text
+    assert server.call("system_status")["components"]["plugins"]["issues"] == {
+        "not_installed": "listed in trusted_plugins but not installed"
+    }
+
+
+def test_restricted_plugin_cannot_grant_itself_trust(monkeypatch, caplog):
+    class EnginePlugin(FakePlugin):
+        def build(self, context, config):
+            return context.cdm_engine
+
+    monkeypatch.setattr(
+        "groundworkers.app.discover_plugins", lambda: ([EnginePlugin()], {})
+    )
+    stack = build_cdm_stack()
+    stack.tools["fake_plugin"] = {"trusted_plugins": ["fake_plugin"]}
+    config = build_app_config_from_stack(stack)
+    server = create_server(config)
+
+    assert "knowledge_catalogue" in server.list_tools()
+    assert "fake_plugin_greet" not in server.list_tools()
+    assert "cannot access 'cdm_engine' in a restricted context" in caplog.text
+    assert "Add the plugin to trusted_plugins in [tools.groundworkers]" in caplog.text
+    plugins = server.call("system_status")["components"]["plugins"]
+    assert plugins["tiers"] == {"fake_plugin": "restricted"}
+    assert plugins["issues"] == {"fake_plugin": "needs trusted_plugins (cdm_engine)"}
+
+
+def test_restricted_plugin_resource_outside_its_config_is_reported(
+    monkeypatch, caplog
+):
+    class DatabasePlugin(FakePlugin):
+        def build(self, context, config):
+            return context.resolver.resolve_database("cdm_db")
+
+    monkeypatch.setattr(
+        "groundworkers.app.discover_plugins", lambda: ([DatabasePlugin()], {})
+    )
+    config = build_app_config_from_stack(build_cdm_stack())
+    server = create_server(config)
+
+    assert "fake_plugin_greet" not in server.list_tools()
+    assert (
+        "Resource 'cdm_db' is outside the plugin's config. Name it in "
+        "[tools.fake_plugin] or add the plugin to trusted_plugins" in caplog.text
+    )
+    plugins = server.call("system_status")["components"]["plugins"]
+    assert plugins["issues"] == {
+        "fake_plugin": "resource outside plugin config (cdm_db)"
+    }
 
 
 def test_build_application_uses_config_defaults_when_no_section_present(
@@ -248,7 +412,7 @@ def test_build_application_honors_an_explicit_config_value(
 
 
 def test_system_status_reports_build_duration_for_success_none_and_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class DurationPlugin:
         config_cls = None
@@ -280,7 +444,7 @@ def test_system_status_reports_build_duration_for_success_none_and_failure(
     timestamps = iter((1.0, 1.126, 2.0, 2.004, 3.0, 3.999))
     monkeypatch.setattr("groundworkers.app.perf_counter", lambda: next(timestamps))
 
-    config = build_app_config_from_stack(_embedding_stack(tmp_path))
+    config = build_app_config_from_stack(build_cdm_stack())
     app = build_application(config)
     status = create_server(config, app).call("system_status")["components"]["plugins"]
 
@@ -314,7 +478,9 @@ def test_build_application_skips_plugin_when_prerequisite_backend_is_absent(
 ) -> None:
     """A CDM-only stack has no vector store; build() opts out on its own
     terms, the same way a core service does when its adapter is unavailable."""
-    config = build_app_config_from_stack(build_cdm_stack())
+    config = build_app_config_from_stack(
+        build_cdm_stack(groundworkers={"trusted_plugins": ["fake_plugin"]})
+    )
     app = build_application(config)
     assert "fake_plugin" not in app.plugins
     assert app.plugin_issues == {"fake_plugin": "plugin prerequisites are unavailable"}
@@ -338,7 +504,9 @@ def test_create_server_registers_plugin_tools(
 def test_create_server_skips_registration_when_build_returns_none(
     installed_fake_plugin,
 ) -> None:
-    config = build_app_config_from_stack(build_cdm_stack())
+    config = build_app_config_from_stack(
+        build_cdm_stack(groundworkers={"trusted_plugins": ["fake_plugin"]})
+    )
     server = create_server(config)
     assert "fake_plugin_greet" not in server.list_tools()
 
@@ -452,7 +620,9 @@ def test_linter_dispatch_returns_safe_error_for_broken_plugin(
 
 def test_readiness_reports_unconfigured_when_plugin_cannot_build() -> None:
     report = verify_plugin_readiness(
-        build_app_config_from_stack(build_cdm_stack()),
+        build_app_config_from_stack(
+            build_cdm_stack(groundworkers={"trusted_plugins": ["fake_plugin"]})
+        ),
         FakeReadinessPlugin(),
     )
 

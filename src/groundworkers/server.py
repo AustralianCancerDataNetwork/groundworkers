@@ -134,6 +134,7 @@ def create_server(
         plugins=app.plugins,
         plugin_issues=app.plugin_issues,
         plugin_build_seconds=app.plugin_build_seconds,
+        plugin_tiers=app.plugin_tiers,
     )
     register_system_resources(server, config, app.adapters.omop_graph)
 

@@ -70,22 +70,23 @@ def validate_duckdb_embedding_file(
 
 
 def create_runtime_cdm_engines(resolved: ResolvedCDMDatabase) -> tuple[Engine, Engine]:
-    """Open serving engines with a session timeout on each Postgres connection."""
+    """Open serving engines with read-only, time-bounded Postgres sessions."""
     engines = create_cdm_read_engines(resolved)
     for engine in dict.fromkeys(engines):
         if engine.dialect.name == "postgresql":
             # Claim validation can already have opened a pooled connection.
             engine.dispose()
-            event.listen(engine, "connect", _set_statement_timeout)
+            event.listen(engine, "connect", _configure_postgres_session)
     return engines
 
 
-def _set_statement_timeout(connection: Any, _record: Any) -> None:
+def _configure_postgres_session(connection: Any, _record: Any) -> None:
     autocommit = connection.autocommit
     connection.autocommit = True
     try:
         with connection.cursor() as cursor:
             cursor.execute(f"SET statement_timeout = {POSTGRES_STATEMENT_TIMEOUT_MS}")
+            cursor.execute("SET default_transaction_read_only = on")
     finally:
         connection.autocommit = autocommit
 

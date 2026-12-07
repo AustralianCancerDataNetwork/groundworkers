@@ -31,7 +31,11 @@ flowchart TD
 
 The plugin's service contains its own behaviour. Groundworkers provides discovery, shared runtime access, MCP registration, and common setup features. Registering MCP capabilities does not automatically create REST endpoints; REST exposes a separate set of workflows.
 
-Plugins run inside the Groundworkers process so they can share connections, models, and configuration with the core. Installed plugins are trusted code: Groundworkers contains plugin failures, and plugins extend the host through `groundworkers.plugins` rather than replacing core functions. `build()` runs during start-up before the host serves anything and has no overall time limit, so keep it fast and bound network and model calls. Postgres connection attempts default to 20 seconds; set `PGCONNECT_TIMEOUT` or `connect_timeout` in the resource URL to change this. `system_status` reports each plugin's build time.
+Plugins run inside the Groundworkers process. Install code you trust.
+`build()` runs during startup and has no overall time limit, so keep it fast
+and bound network and model calls. Postgres connection attempts default to
+20 seconds. Set `PGCONNECT_TIMEOUT` or `connect_timeout` in the resource URL
+to change this. `system_status` reports each plugin's build time and context tier.
 
 ## The interface contract
 
@@ -44,7 +48,11 @@ Every runtime plugin implements four parts:
 | `build(context, config)` | Use shared resources and validated plugin settings to create the state needed by the plugin. Return `None` if a required prerequisite is missing. |
 | `register(server, state)` | Expose MCP tools, prompts, or resources using the state returned by `build`. |
 
-The supplied `PluginContext` gives a plugin access to resolved CDM resources, the routed CDM session factory, and optional embedding, chat, and mapping capabilities. A plugin can reuse the host's grounding and mapping through `mapping_context`. Routed CDM sessions support installations where vocabulary tables use a different connection from clinical tables.
+By default, a plugin can use the host's mapping services and knowledge packs, and
+resolve the named resources declared in its own configuration. An operator can
+grant a plugin the trusted tier for direct access to the host's CDM engines,
+routed sessions, shared backend factories, and full resolver through
+`trusted_plugins` in `[tools.groundworkers]`.
 
 Plugins can also declare references to independent databases, models, or vector stores. Their settings belong in `[tools.<plugin_name>]`; connection details and credentials stay in the shared resource entries they reference. See [Configuration](usage/configuration.md#plugin-configuration) for how these settings fit into the stack.
 

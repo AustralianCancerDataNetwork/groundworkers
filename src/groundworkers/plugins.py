@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from importlib.metadata import entry_points
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, runtime_checkable
@@ -218,23 +218,41 @@ class PluginSetupStep:
     apply_label: str = "Run"
 
 
+class PluginResourceOutOfScope(GroundworkersError):
+    """A restricted plugin resolved a resource its own config does not name."""
+
+    def __init__(self, plugin_name: str | None, resource_name: str) -> None:
+        self.resource_name = resource_name
+        section = f"[tools.{plugin_name}]" if plugin_name else "its config section"
+        super().__init__(
+            "INVALID_INPUT",
+            f"Resource {resource_name!r} is outside the plugin's config. Name it in "
+            f"{section} or add the plugin to trusted_plugins in [tools.groundworkers].",
+        )
+
+
 @dataclass(frozen=True)
 class PluginConfigResolver:
-    """
-    Wraps `oa_configurator.Resolver` so a plugin's dependency
-    on oa-configurator can't grow past what core itself relies
-    on today.
-    """
+    """Resolve named stack resources within the plugin's granted scope."""
 
-    _resolver: Resolver
+    _resolver: Resolver = field(repr=False)
+    _allowed_names: frozenset[str] | None = field(default=None, repr=False)
+    _plugin_name: str | None = field(default=None, repr=False)
+
+    def _require_allowed_name(self, name: str) -> None:
+        if self._allowed_names is not None and name not in self._allowed_names:
+            raise PluginResourceOutOfScope(self._plugin_name, name)
 
     def resolve_database(self, name: str) -> ResolvedDatabase:
+        self._require_allowed_name(name)
         return self._resolver.resolve_database(name)
 
     def resolve_model(self, name: str) -> ResolvedModel:
+        self._require_allowed_name(name)
         return self._resolver.resolve_model(name)
 
     def resolve_vector_store(self, name: str) -> ResolvedVectorStore:
+        self._require_allowed_name(name)
         return self._resolver.resolve_vector_store(name)
 
 
@@ -341,19 +359,7 @@ class MappingContext:
 
 @dataclass(frozen=True)
 class PluginContext:
-    """Resolved, read-only handles passed to every plugin.
-
-    Not `AppConfig`, and — deliberately — not `StackConfig` either: this
-    shape is the stability boundary plugins are written against, and must
-    keep changing independently of both.
-
-    Most plugins want the CDM database and/or the embedding vector store;
-    those come already resolved (`cdm_database`/`cdm_engine`,
-    `vector_store`/`embedding_backend_factory`) so a plugin that only needs
-    those needs no config of its own at all. A plugin that genuinely needs an
-    independent database, model, or vector store resolves it itself via
-    `resolver`.
-    """
+    """Resolved handles supplied by the host or by a standalone caller."""
 
     resolver: PluginConfigResolver
     cdm_database: ResolvedDatabase | None
@@ -366,6 +372,69 @@ class PluginContext:
     cdm_session_factory: Callable[[], Any] | None = None
     cdm_vocab_engine: Engine | None = None
     knowledge_packs: KnowledgePackReader | None = None
+    plugin_name: str | None = field(default=None, kw_only=True)
+
+
+_TRUSTED_CONTEXT_FIELDS = frozenset(
+    {
+        "cdm_database",
+        "cdm_engine",
+        "cdm_session_factory",
+        "cdm_vocab_engine",
+        "vector_store",
+        "embedding_backend_factory",
+        "embedding_model_backend_factory",
+        "chat_backend_factory",
+    }
+)
+
+
+class PluginTrustRequired(GroundworkersError):
+    """A plugin accessed a context field that requires operator trust."""
+
+    def __init__(self, plugin_name: str | None, field_name: str) -> None:
+        if field_name not in _TRUSTED_CONTEXT_FIELDS:
+            raise ValueError("Expected a trusted plugin context field")
+        self.field_name = field_name
+        super().__init__(
+            "INVALID_INPUT",
+            f"Plugin {plugin_name!r} cannot access {field_name!r} in a restricted "
+            "context. Add the plugin to trusted_plugins in [tools.groundworkers].",
+        )
+
+
+class RestrictedPluginContext(PluginContext):
+    """Host context limited to the mapping façade, pack reader, and resolver."""
+
+    def __init__(
+        self,
+        *,
+        plugin_name: str,
+        resolver: PluginConfigResolver,
+        mapping_context: MappingContext,
+        knowledge_packs: KnowledgePackReader | None,
+    ) -> None:
+        super().__init__(
+            resolver=resolver,
+            cdm_database=None,
+            cdm_engine=None,
+            vector_store=None,
+            embedding_backend_factory=None,
+            embedding_model_backend_factory=None,
+            chat_backend_factory=None,
+            mapping_context=mapping_context,
+            knowledge_packs=knowledge_packs,
+            plugin_name=plugin_name,
+        )
+
+    __repr__ = object.__repr__
+    __eq__ = object.__eq__
+    __hash__ = object.__hash__
+
+    def __getattribute__(self, name: str) -> Any:
+        if name in _TRUSTED_CONTEXT_FIELDS:
+            raise PluginTrustRequired(self.plugin_name, name)
+        return super().__getattribute__(name)
 
 
 class GroundworkersPlugin(Protocol):

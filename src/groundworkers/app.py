@@ -23,6 +23,9 @@ from groundworkers.plugins import (
     PluginContext,
     PluginReadinessResult,
     PluginReadinessState,
+    PluginResourceOutOfScope,
+    PluginTrustRequired,
+    RestrictedPluginContext,
     discover_plugins,
 )
 from groundworkers.services import (
@@ -88,6 +91,14 @@ class GroundworkersApp:
     plugin_definitions: tuple[GroundworkersPlugin, ...] = ()
     plugin_issues: dict[str, str] = field(default_factory=dict)
     plugin_build_seconds: dict[str, float] = field(default_factory=dict)
+
+    @property
+    def plugin_tiers(self) -> dict[str, str]:
+        trusted = self.config.groundworkers.trusted_plugins
+        return {
+            plugin.name: "trusted" if plugin.name in trusted else "restricted"
+            for plugin in self.plugin_definitions
+        }
 
 
 def build_adapters(
@@ -242,18 +253,43 @@ def build_mapping_context(
 def _build_plugin_context(
     config: AppConfig,
     adapters: Adapters,
-    services: Services | None = None,
+    services: Services,
+    plugin_name: str,
 ) -> PluginContext:
-    """Assemble the resolved handles every plugin is given.
+    """Build one plugin's context using the shared adapters and services."""
 
-    `cdm_database`/`vector_store` come straight off `AppConfig`, already
-    resolved; the three backend factories are the same lazily-built closures
-    `build_adapters` shares between `OmopEmbAdapter`/`OmopGraphAdapter`/
-    `LLMAdapter` above, now also exposed on `Adapters` for this purpose.
-    """
-
+    mapping_context = build_mapping_context(
+        config, adapters=adapters, services=services
+    )
+    knowledge_packs = (
+        KnowledgePackReader(services.knowledge)
+        if services.knowledge is not None
+        else None
+    )
+    stack = config.stack
+    resolver = Resolver(stack)
+    if plugin_name not in config.groundworkers.trusted_plugins:
+        configured_names = (
+            stack.databases.keys() | stack.models.keys() | stack.vector_stores.keys()
+        )
+        allowed_names = frozenset(
+            value
+            for value in stack.tools.get(plugin_name, {}).values()
+            if isinstance(value, str) and value in configured_names
+        )
+        return RestrictedPluginContext(
+            resolver=PluginConfigResolver(
+                resolver, allowed_names, _plugin_name=plugin_name
+            ),
+            mapping_context=mapping_context,
+            knowledge_packs=knowledge_packs,
+            plugin_name=plugin_name,
+        )
     return PluginContext(
-        resolver=PluginConfigResolver(Resolver(config.stack)),
+        resolver=PluginConfigResolver(resolver),
+        mapping_context=mapping_context,
+        knowledge_packs=knowledge_packs,
+        plugin_name=plugin_name,
         cdm_database=config.cdm_database,
         cdm_engine=config.cdm_engine,
         cdm_session_factory=config.cdm_session_factory,
@@ -262,29 +298,19 @@ def _build_plugin_context(
         embedding_backend_factory=adapters.embedding_backend_factory,
         embedding_model_backend_factory=adapters.embedding_model_backend_factory,
         chat_backend_factory=adapters.chat_backend_factory,
-        mapping_context=(
-            build_mapping_context(config, adapters=adapters, services=services)
-            if services is not None
-            else None
-        ),
-        knowledge_packs=(
-            KnowledgePackReader(services.knowledge)
-            if services is not None and services.knowledge is not None
-            else None
-        ),
     )
 
 
 def _build_plugins(
     config: AppConfig,
-    context: PluginContext,
+    adapters: Adapters,
+    services: Services,
     plugin_definitions: tuple[GroundworkersPlugin, ...],
 ) -> tuple[dict[str, object], dict[str, str], dict[str, float]]:
     """Resolve each installed plugin's own config and build its state.
 
-    A plugin with no `config_cls` gets `config=None`. A plugin whose config
-    section is absent or fails validation is treated the same as a missing
-    optional backend elsewhere in this module: skipped, not fatal to startup.
+    A plugin with no `config_cls` gets `config=None`. Invalid configuration
+    and failed plugin builds are recorded as startup issues.
     """
 
     plugins: dict[str, object] = {}
@@ -292,7 +318,7 @@ def _build_plugins(
     build_seconds: dict[str, float] = {}
     for plugin in plugin_definitions:
         started_at = perf_counter()
-        state, issue = _build_plugin(config, context, plugin)
+        state, issue = _build_plugin(config, adapters, services, plugin)
         build_seconds[plugin.name] = perf_counter() - started_at
         if state is not None:
             plugins[plugin.name] = state
@@ -303,7 +329,8 @@ def _build_plugins(
 
 def _build_plugin(
     config: AppConfig,
-    context: PluginContext,
+    adapters: Adapters,
+    services: Services,
     plugin: GroundworkersPlugin,
 ) -> tuple[object | None, str | None]:
     plugin_config = None
@@ -318,9 +345,14 @@ def _build_plugin(
             )
             return None, f"invalid configuration ({type(exc).__name__})"
     try:
+        context = _build_plugin_context(config, adapters, services, plugin.name)
         state = plugin.build(context, plugin_config)
     except Exception as exc:
         logger.exception("Groundworkers plugin %s failed to build.", plugin.name)
+        if isinstance(exc, PluginTrustRequired):
+            return None, f"needs trusted_plugins ({exc.field_name})"
+        if isinstance(exc, PluginResourceOutOfScope):
+            return None, f"resource outside plugin config ({exc.resource_name})"
         return None, f"plugin build failed ({_short_reason(exc)})"
     if state is None:
         return None, "plugin prerequisites are unavailable"
@@ -361,8 +393,7 @@ def verify_plugin_readiness(
     with ExitStack() as resources:
         adapters = build_adapters(config, resources=resources)
         services = build_services(config, adapters)
-        context = _build_plugin_context(config, adapters, services)
-        state, issue = _build_plugin(config, context, plugin)
+        state, issue = _build_plugin(config, adapters, services, plugin)
         if state is None:
             return PluginReadinessResult(
                 state=PluginReadinessState.UNCONFIGURED,
@@ -419,12 +450,17 @@ def load_plugin_readiness(
 def build_application(config: AppConfig) -> GroundworkersApp:
     adapters = build_adapters(config)
     services = build_services(config, adapters)
-    context = _build_plugin_context(config, adapters, services)
     discovered, discovery_issues = discover_plugins()
     plugin_definitions = tuple(discovered)
     plugins, plugin_issues, plugin_build_seconds = _build_plugins(
-        config, context, plugin_definitions
+        config, adapters, services, plugin_definitions
     )
+    known_names = {plugin.name for plugin in discovered} | discovery_issues.keys()
+    for name in sorted(set(config.groundworkers.trusted_plugins) - known_names):
+        logger.warning(
+            "Plugin %r is listed in trusted_plugins and is not installed.", name
+        )
+        plugin_issues[name] = "listed in trusted_plugins but not installed"
     return GroundworkersApp(
         config=config,
         adapters=adapters,

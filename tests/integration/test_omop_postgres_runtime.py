@@ -4,8 +4,10 @@ import os
 
 import pytest
 from oa_configurator import Role
+from psycopg.errors import ReadOnlySqlTransaction
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import DBAPIError
 
 from groundworkers.app import Adapters, build_adapters, build_application
 from groundworkers.application.setup.configuration import load_configuration
@@ -69,6 +71,24 @@ def test_postgres_runtime_connections_keep_statement_timeout():
     finally:
         for engine in engines:
             engine.dispose()
+
+
+@pytest.mark.required_integration
+def test_postgres_runtime_sessions_reject_writes(indexed_runtime_config):
+    config, _schema = indexed_runtime_config
+
+    for engine in dict.fromkeys((config.cdm_engine, config.cdm_vocab_engine)):
+        with engine.connect() as connection:
+            assert connection.scalar(text("SHOW default_transaction_read_only")) == "on"
+            assert connection.scalar(text("SHOW statement_timeout")) == "1min"
+            assert connection.scalar(text("SELECT 1")) == 1
+            with pytest.raises(DBAPIError) as error:
+                connection.exec_driver_sql(
+                    "CREATE TABLE gw_read_only_probe (id integer)"
+                )
+            assert isinstance(error.value.orig, ReadOnlySqlTransaction)
+            connection.rollback()
+            assert connection.scalar(text("SHOW default_transaction_read_only")) == "on"
 
 
 @pytest.mark.required_integration
