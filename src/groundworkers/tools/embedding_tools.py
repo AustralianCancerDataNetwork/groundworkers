@@ -111,7 +111,13 @@ def register_embedding_tools(
     emb_adapter: OmopEmbAdapter,
     vocab: VocabService | None,
 ) -> None:
-    @server.tool("embedding_index_status", toolsets=(Toolset.EMBEDDING,))
+    @server.tool(
+        "embedding_index_status",
+        toolsets=(Toolset.EMBEDDING,),
+        required_backends=("omop_emb",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     def embedding_index_status() -> dict[str, Any]:
         """Returns status of the embedding backend and registered models."""
         try:
@@ -119,7 +125,13 @@ def register_embedding_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("embedding_neighbours", toolsets=(Toolset.EMBEDDING,))
+    @server.tool(
+        "embedding_neighbours",
+        toolsets=(Toolset.EMBEDDING,),
+        required_backends=("omop_emb", "omop_graph"),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def embedding_neighbours(
         concept_id: int,
         limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 10,
@@ -147,7 +159,16 @@ def register_embedding_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("embedding_search", toolsets=(Toolset.SEARCH, Toolset.EMBEDDING))
+    @server.tool(
+        "embedding_search",
+        toolsets=(
+            Toolset.EMBEDDING,
+            Toolset.SEARCH,
+        ),
+        required_backends=("omop_emb", "omop_graph"),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     async def embedding_search(
         query: Annotated[str, Field(description="Text to search for by meaning.")],
         limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 10,
@@ -199,10 +220,21 @@ def register_embedding_tools(
         )
         return result
 
-    @server.tool("embedding_search_batch", toolsets=(Toolset.SEARCH, Toolset.EMBEDDING))
+    @server.tool(
+        "embedding_search_batch",
+        toolsets=(
+            Toolset.EMBEDDING,
+            Toolset.SEARCH,
+        ),
+        required_backends=("omop_emb", "omop_graph"),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     async def embedding_search_batch(
         queries: list[str],
-        limit: Annotated[ResultLimit, Field(description="Maximum results per query.")] = 10,
+        limit: Annotated[
+            ResultLimit, Field(description="Maximum results per query.")
+        ] = 10,
         domain: str | None = None,
         vocabulary: str | None = None,
         standard_only: bool = False,
@@ -259,7 +291,13 @@ def register_embedding_tools(
         ]
         return result
 
-    @server.tool("embedding_encode", toolsets=(Toolset.OFFLINE,))
+    @server.tool(
+        "embedding_encode",
+        toolsets=(Toolset.OFFLINE,),
+        required_backends=("omop_emb",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     async def embedding_encode(
         text: str,
     ) -> dict[str, Any]:

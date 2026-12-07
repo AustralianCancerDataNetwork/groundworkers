@@ -113,7 +113,13 @@ def register_system_tools(
             probe_cache[key] = (time.monotonic(), result)
             return result
 
-    @server.tool("system_status", toolsets=(Toolset.SYSTEM,))
+    @server.tool(
+        "system_status",
+        toolsets=(Toolset.SYSTEM,),
+        required_backends=(),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     async def system_status() -> dict[str, Any]:
         """Health of each configured backend (overall: healthy, degraded or unavailable) and a
         list of loaded plugins and plugin issues. Call it when a capability seems missing."""
@@ -250,7 +256,13 @@ def register_system_tools(
         }
         return {"overall": overall, "components": components}
 
-    @server.tool("system_vocabulary_catalogue", toolsets=(Toolset.SYSTEM,))
+    @server.tool(
+        "system_vocabulary_catalogue",
+        toolsets=(Toolset.SYSTEM,),
+        required_backends=("omop_graph",),
+        cost_class="scan",
+        data_class="vocabulary",
+    )
     def system_vocabulary_catalogue() -> dict[str, Any]:
         """Returns all OMOP vocabularies, domains, and concept classes."""
         if graph_adapter is None:

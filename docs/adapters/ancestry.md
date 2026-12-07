@@ -20,9 +20,10 @@ result = context.concept_shared_standard_ancestor(
 )
 ```
 
-The Python/plugin method returns the service payload. The MCP operation wraps
-that payload in its typed `data` field; errors have `error=true`, a code and a
-message, with no selected target.
+The Python/plugin method returns the service payload. MCP failures use
+`isError=true` and the shared error body (`error`, `code`, `message` and
+`retryable`, with `target` and `hint` when known). A failed request does not
+select an ancestor.
 
 The operation requires 2–200 supplied positive integer IDs and at least two
 distinct IDs. Boolean, string and fractional IDs are rejected. Class and

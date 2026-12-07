@@ -136,14 +136,24 @@ class StubGraphAdapter:
         }
 
     def get_edges(
-        self, concept_id: int, *, limit: int, relationship_ids=None, predicate_kinds=None
+        self,
+        concept_id: int,
+        *,
+        limit: int,
+        relationship_ids=None,
+        predicate_kinds=None,
     ) -> dict:
-        self.calls.append(("get_edges", {
-            "concept_id": concept_id,
-            "limit": limit,
-            "relationship_ids": relationship_ids,
-            "predicate_kinds": predicate_kinds,
-        }))
+        self.calls.append(
+            (
+                "get_edges",
+                {
+                    "concept_id": concept_id,
+                    "limit": limit,
+                    "relationship_ids": relationship_ids,
+                    "predicate_kinds": predicate_kinds,
+                },
+            )
+        )
         if concept_id == 999:
             raise GroundworkersError("NOT_FOUND", f"Concept {concept_id} was not found")
         return {
@@ -169,7 +179,8 @@ class StubGraphAdapter:
             "truncated": False,
             "direction_totals": {"outbound": 1, "inbound": 1},
             "relationship_counts": {
-                "outbound": {"Is a": 1}, "inbound": {"Subsumes": 1}
+                "outbound": {"Is a": 1},
+                "inbound": {"Subsumes": 1},
             },
         }
 
@@ -447,8 +458,10 @@ def wide_graph():
     )
     graph.get_ancestors = Mock(return_value=descendants)
     relationship_rows = [
-        {"relationship_id": "Maps to" if index < 5 else "Is a",
-         "target_concept": _concept(2000 + index, name="é" * 500)}
+        {
+            "relationship_id": "Maps to" if index < 5 else "Is a",
+            "target_concept": _concept(2000 + index, name="é" * 500),
+        }
         for index in range(60)
     ]
     graph.get_edges = Mock(
@@ -460,8 +473,10 @@ def wide_graph():
             "returned": 70,
             "truncated": False,
             "direction_totals": {"outbound": 60, "inbound": 10},
-            "relationship_counts": {"outbound": {"Is a": 55, "Maps to": 5},
-                                    "inbound": {"Is a": 5, "Maps to": 5}},
+            "relationship_counts": {
+                "outbound": {"Is a": 55, "Maps to": 5},
+                "inbound": {"Is a": 5, "Maps to": 5},
+            },
         }
     )
     return graph
@@ -488,6 +503,7 @@ def test_concept_get_with_unknown_id_returns_not_found_error():
         "error": True,
         "code": "NOT_FOUND",
         "message": "Concept 999 was not found",
+        "retryable": False,
     }
 
 
@@ -532,9 +548,7 @@ def test_concept_descendants_returns_limited_page_with_total_and_scope():
         row["concept_id"] for row in second["descendants"]
     )
     assert [
-        row["concept_id"]
-        for page in (first, second)
-        for row in page["descendants"]
+        row["concept_id"] for page in (first, second) for row in page["descendants"]
     ] == [row["concept_id"] for row in unpaged["descendants"]]
     assert [call[1]["limit"] for call in adapter.calls] == [2, 2, 500]
 
@@ -556,7 +570,9 @@ def test_concept_descendants_size_limited_page_continues_at_next_offset(wide_gra
 
 
 def test_concept_ancestors_size_limit_drops_the_farthest_ancestors(wide_graph):
-    result = build_server(wide_graph).call("concept_ancestors", concept_id=321, max_depth=20)
+    result = build_server(wide_graph).call(
+        "concept_ancestors", concept_id=321, max_depth=20
+    )
 
     assert result["size_limited"] is True
     assert result["selection_complete"] is False
@@ -576,7 +592,9 @@ def test_concept_ancestors_within_budget_reports_a_complete_selection():
 
 
 def test_concept_relationships_size_limit_caps_both_directions_equally(wide_graph):
-    result = build_server(wide_graph).call("concept_relationships", concept_id=321, limit=500)
+    result = build_server(wide_graph).call(
+        "concept_relationships", concept_id=321, limit=500
+    )
 
     outbound, inbound = result["outbound"], result["inbound"]
     cap = len(outbound)
@@ -624,7 +642,9 @@ def test_concept_descendants_schema_rejects_out_of_range_paging_values(monkeypat
     server.run()
 
     async def run():
-        async with create_connected_server_and_client_session(captured["app"]) as client:
+        async with create_connected_server_and_client_session(
+            captured["app"]
+        ) as client:
             tools = {tool.name: tool for tool in (await client.list_tools()).tools}
             schema = tools["concept_descendants"].inputSchema["properties"]
             assert schema["limit"]["minimum"] == 1
@@ -700,6 +720,7 @@ def test_concept_by_code_not_found_has_recovery_hint():
             "from memory rather than seen in the source or a tool result, search "
             "by meaning with concept_candidate_bundle instead."
         ),
+        "retryable": False,
     }
 
 
@@ -840,7 +861,9 @@ def test_concept_ground_rejects_parent_ids_outside_omop_range(invalid_id):
     grounding = StubGroundingService()
     server = build_server(adapter, grounding)
 
-    result = server.call("concept_ground", query="diabetes", parent_ids=[4002649, invalid_id])
+    result = server.call(
+        "concept_ground", query="diabetes", parent_ids=[4002649, invalid_id]
+    )
 
     assert result["error"] is True
     assert result["code"] == "INVALID_INPUT"
@@ -972,9 +995,9 @@ def test_concept_neighbors_size_limit_keeps_closest_nodes(wide_graph, include_ed
     assert result["edge_count"] == 4
     assert result["terminated_early"] is True
     assert result["terminated_reason"] == "response_size"
-    assert [
-        (edge["subject_id"], edge["object_id"]) for edge in result["edges"]
-    ] == ([(100, 300), (300, 200)] if include_edges else [])
+    assert [(edge["subject_id"], edge["object_id"]) for edge in result["edges"]] == (
+        [(100, 300), (300, 200)] if include_edges else []
+    )
 
 
 def test_graph_tool_mcp_text_responses_fit_budget(wide_graph, monkeypatch):
@@ -995,7 +1018,9 @@ def test_graph_tool_mcp_text_responses_fit_budget(wide_graph, monkeypatch):
                 assert result.isError is False
                 (content,) = result.content
                 assert isinstance(content, TextContent)
-                assert 0 < len(content.text.encode("utf-8")) <= TOOL_RESPONSE_BUDGET_BYTES
+                assert (
+                    0 < len(content.text.encode("utf-8")) <= TOOL_RESPONSE_BUDGET_BYTES
+                )
 
     asyncio.run(run())
 
@@ -1051,29 +1076,48 @@ def test_concept_relationships_known_concept_returns_edge_structure():
 
 def test_concept_relationships_passes_filters_and_limit_to_service():
     adapter = StubGraphAdapter()
-    response = {"concept_id": 123, "outbound": [], "inbound": [], "total": 0,
-                "returned": 0, "truncated": False,
-                "direction_totals": {"outbound": 0, "inbound": 0},
-                "relationship_counts": {"outbound": {}, "inbound": {}}}
+    response = {
+        "concept_id": 123,
+        "outbound": [],
+        "inbound": [],
+        "total": 0,
+        "returned": 0,
+        "truncated": False,
+        "direction_totals": {"outbound": 0, "inbound": 0},
+        "relationship_counts": {"outbound": {}, "inbound": {}},
+    }
 
     def get_edges(_concept_id, *, limit, relationship_ids, predicate_kinds):
-        adapter.calls.append(("get_edges_args", {
-            "limit": limit, "relationship_ids": relationship_ids,
-            "predicate_kinds": predicate_kinds,
-        }))
+        adapter.calls.append(
+            (
+                "get_edges_args",
+                {
+                    "limit": limit,
+                    "relationship_ids": relationship_ids,
+                    "predicate_kinds": predicate_kinds,
+                },
+            )
+        )
         return response
 
     adapter.get_edges = get_edges
     server = build_server(adapter)
     result = server.call(
-        "concept_relationships", concept_id=123, limit=1,
-        relationship_ids=["Is a"], predicate_kinds=["HIERARCHY"],
+        "concept_relationships",
+        concept_id=123,
+        limit=1,
+        relationship_ids=["Is a"],
+        predicate_kinds=["HIERARCHY"],
     )
     assert result == {**response, "size_limited": False}
-    assert adapter.calls[-1] == ("get_edges_args", {
-        "limit": 1, "relationship_ids": ["Is a"],
-        "predicate_kinds": ["HIERARCHY"],
-    })
+    assert adapter.calls[-1] == (
+        "get_edges_args",
+        {
+            "limit": 1,
+            "relationship_ids": ["Is a"],
+            "predicate_kinds": ["HIERARCHY"],
+        },
+    )
 
 
 def test_concept_path_same_source_and_target_returns_empty_steps():

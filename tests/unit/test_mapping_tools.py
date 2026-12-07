@@ -105,7 +105,13 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
         "exact": {"available": True, "results": [{}, {}], "retrieval_notes": ["exact"]},
         "normalized": {"available": True, "results": [{}], "retrieval_notes": []},
         "fulltext": {"available": True, "results": [], "retrieval_notes": []},
-        "embedding": {"available": False, "results": [], "retrieval_notes": [], "requested": 5, "returned": 0},
+        "embedding": {
+            "available": False,
+            "results": [],
+            "retrieval_notes": [],
+            "requested": 5,
+            "returned": 0,
+        },
     }
     full_result = {
         "query": "demo",
@@ -146,7 +152,9 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
     }
     if "embedding" in channel_names:
         expected["channels"]["embedding"] = {
-            "available": False, "requested": 5, "returned": 0,
+            "available": False,
+            "requested": 5,
+            "returned": 0,
         }
     assert result == expected
     assert full_result == original
@@ -176,7 +184,7 @@ def test_concept_search_normalized_passes_bounded_limit_to_service():
                 "include_synonyms": False,
                 "normalization_profile": "verbatim",
                 "remove_stop_phrases": True,
-        "limit": 50,
+                "limit": 50,
                 "allow_unindexed_scan": False,
             },
         )
@@ -205,6 +213,7 @@ def test_concept_candidate_bundle_rejects_invalid_input_from_service():
         "error": True,
         "code": "INVALID_INPUT",
         "message": "query must be a non-empty string",
+        "retryable": False,
     }
 
 
@@ -217,7 +226,12 @@ def test_concept_nearest_standard_ancestor_returns_groundworkers_error_dict():
 
     result = server.call("concept_nearest_standard_ancestor", concept_id=999)
 
-    assert result == {"error": True, "code": "NOT_FOUND", "message": "missing"}
+    assert result == {
+        "error": True,
+        "code": "NOT_FOUND",
+        "message": "missing",
+        "retryable": False,
+    }
 
 
 def test_concept_mapping_context_separates_ancestor_depth_from_limit():
@@ -340,7 +354,10 @@ def test_mapping_evaluate_candidates_calls_service():
 
 def test_concept_mapping_context_size_limit_trims_neighbors_before_hierarchy():
     def rows(start, count):
-        return [{"concept_id": start + index, "concept_name": "é" * 500} for index in range(count)]
+        return [
+            {"concept_id": start + index, "concept_name": "é" * 500}
+            for index in range(count)
+        ]
 
     context = {
         "concept": {"concept_id": 123},

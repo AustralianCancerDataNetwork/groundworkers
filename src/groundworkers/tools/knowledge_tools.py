@@ -86,7 +86,13 @@ def register_knowledge_tools(
     def knowledge_catalogue_resource() -> str:
         return json.dumps(_catalogue_payload(catalogue.all()))
 
-    @server.tool("knowledge_catalogue", toolsets=(Toolset.KNOWLEDGE,))
+    @server.tool(
+        "knowledge_catalogue",
+        toolsets=(Toolset.KNOWLEDGE,),
+        required_backends=(),
+        cost_class="point",
+        data_class="vocabulary-derived",
+    )
     def knowledge_catalogue(
         source_system: Annotated[
             str | None,
@@ -136,7 +142,13 @@ def register_knowledge_tools(
             )
         )
 
-    @server.tool("knowledge_pack", toolsets=(Toolset.KNOWLEDGE,))
+    @server.tool(
+        "knowledge_pack",
+        toolsets=(Toolset.KNOWLEDGE,),
+        required_backends=(),
+        cost_class="point",
+        data_class="vocabulary-derived",
+    )
     def knowledge_pack(
         name: Annotated[
             str,

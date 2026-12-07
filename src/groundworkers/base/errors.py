@@ -24,6 +24,13 @@ ErrorCode = Literal[
 ]
 
 ERROR_CODES = frozenset(get_args(ErrorCode))
+RETRYABLE_ERROR_CODES = frozenset({"QUERY_TIMEOUT", "BACKEND_UNAVAIL"})
+
+
+def is_retryable(code: str) -> bool:
+    """Return whether retrying the same request may succeed later."""
+    return code in RETRYABLE_ERROR_CODES
+
 
 _URL_CREDENTIALS = re.compile(
     r"(?P<scheme>[a-z][a-z0-9+.-]*://)(?P<user>[^\s:/@]+):[^\s/@]+@",
@@ -69,22 +76,42 @@ def internal_error_response(
         "error": True,
         "code": "INTERNAL_ERROR",
         "message": f"An internal error occurred. Incident ID: {incident_id}.",
+        "retryable": False,
     }
 
 
 class GroundworkersError(Exception):
-    def __init__(self, code: ErrorCode | str, message: str):
+    def __init__(
+        self,
+        code: ErrorCode | str,
+        message: str,
+        *,
+        target: str | None = None,
+        hint: str | None = None,
+    ):
         if code not in ERROR_CODES:
             raise ValueError(f"Unknown Groundworkers error code: {code}")
         self.code = cast(ErrorCode, code)
         self.message = scrub_error_message(message)
+        self.target = target
+        self.hint = hint
         super().__init__(self.message)
 
     def to_dict(self) -> dict[str, str | bool]:
         # Thin tool functions can serialize this before reaching the MCP guard.
         if self.code != "QUERY_TIMEOUT" and is_query_canceled(self):
             return query_timeout_error().to_dict()
-        return {"error": True, "code": self.code, "message": self.message}
+        result: dict[str, str | bool] = {
+            "error": True,
+            "code": self.code,
+            "message": self.message,
+            "retryable": is_retryable(self.code),
+        }
+        if self.target is not None:
+            result["target"] = self.target
+        if self.hint is not None:
+            result["hint"] = self.hint
+        return result
 
 
 def exception_chain(exc: BaseException) -> Iterator[object]:
@@ -114,7 +141,8 @@ def is_query_canceled(exc: BaseException) -> bool:
 
 def query_timeout_error() -> GroundworkersError:
     return GroundworkersError(
-        "QUERY_TIMEOUT", "The database query timed out. Narrow the request and try again."
+        "QUERY_TIMEOUT",
+        "The database query timed out. Narrow the request and try again.",
     )
 
 
@@ -164,7 +192,8 @@ def embedding_store_error(exc: BaseException) -> GroundworkersError | None:
         )
     if isinstance(exc, ReadOnlyStoreError):
         return GroundworkersError(
-            "READ_ONLY_STORE", "This embedding store is read-only; write operations are refused."
+            "READ_ONLY_STORE",
+            "This embedding store is read-only; write operations are refused.",
         )
     return None
 
@@ -175,5 +204,6 @@ __all__ = [
     "GroundworkersError",
     "embedding_store_error",
     "internal_error_response",
+    "is_retryable",
     "scrub_error_message",
 ]

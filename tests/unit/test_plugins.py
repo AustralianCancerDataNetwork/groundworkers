@@ -152,7 +152,9 @@ def test_discover_plugins_loads_one_and_multiple_plugins(monkeypatch) -> None:
     second.name = "readiness_plugin"
     second.config_cls = None
     registry = [FakeEntryPoint("first", first)]
-    monkeypatch.setattr("groundworkers.plugins.entry_points", lambda **_kwargs: registry)
+    monkeypatch.setattr(
+        "groundworkers.plugins.entry_points", lambda **_kwargs: registry
+    )
     assert discover_plugins() == ([first], {})
 
     registry.append(FakeEntryPoint("second", second))
@@ -173,7 +175,8 @@ def test_broken_plugin_entry_point_does_not_hide_a_valid_plugin(monkeypatch) -> 
 
 
 def test_server_skips_every_duplicate_plugin_and_reports_discovery_issues(
-    tmp_path: Path, monkeypatch,
+    tmp_path: Path,
+    monkeypatch,
 ) -> None:
     class DuplicatePlugin(FakePlugin):
         name = "duplicate"
@@ -270,7 +273,9 @@ def test_system_status_reports_build_duration_for_success_none_and_failure(
     )
     monkeypatch.setattr(
         "groundworkers.plugins.entry_points",
-        lambda **_kwargs: tuple(FakeEntryPoint(plugin.name, plugin) for plugin in plugins),
+        lambda **_kwargs: tuple(
+            FakeEntryPoint(plugin.name, plugin) for plugin in plugins
+        ),
     )
     timestamps = iter((1.0, 1.126, 2.0, 2.004, 3.0, 3.999))
     monkeypatch.setattr("groundworkers.app.perf_counter", lambda: next(timestamps))
@@ -312,20 +317,21 @@ def test_build_application_skips_plugin_when_prerequisite_backend_is_absent(
     config = build_app_config_from_stack(build_cdm_stack())
     app = build_application(config)
     assert "fake_plugin" not in app.plugins
-    assert app.plugin_issues == {
-        "fake_plugin": "plugin prerequisites are unavailable"
-    }
+    assert app.plugin_issues == {"fake_plugin": "plugin prerequisites are unavailable"}
 
 
-def test_create_server_registers_plugin_tools(tmp_path: Path, installed_fake_plugin) -> None:
-    config = build_app_config_from_stack(
-        _embedding_stack(tmp_path, {"greeting": "hi"})
-    )
+def test_create_server_registers_plugin_tools(
+    tmp_path: Path, installed_fake_plugin
+) -> None:
+    config = build_app_config_from_stack(_embedding_stack(tmp_path, {"greeting": "hi"}))
     server = create_server(config)
     assert "fake_plugin_greet" in server.list_tools()
     assert server.call("fake_plugin_greet") == {"greeting": "hi"}
     assert server.call("fake_plugin_fail") == {
-        "error": True, "code": "NOT_FOUND", "message": "nothing here",
+        "error": True,
+        "code": "NOT_FOUND",
+        "message": "nothing here",
+        "retryable": False,
     }
 
 
@@ -337,7 +343,9 @@ def test_create_server_skips_registration_when_build_returns_none(
     assert "fake_plugin_greet" not in server.list_tools()
 
 
-def test_describe_reports_loaded_plugin_names(tmp_path: Path, installed_fake_plugin) -> None:
+def test_describe_reports_loaded_plugin_names(
+    tmp_path: Path, installed_fake_plugin
+) -> None:
     config = build_app_config_from_stack(_embedding_stack(tmp_path))
     app = build_application(config)
     assert sorted(app.plugins) == ["fake_plugin"]

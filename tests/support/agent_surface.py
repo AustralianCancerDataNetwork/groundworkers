@@ -39,6 +39,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SURFACE_DIR = REPO_ROOT / "tests" / "support"
 REFERENCE_PATH = SURFACE_DIR / "agent_surface_reference.json"
 BUDGET_PATH = SURFACE_DIR / "agent_surface_budget.json"
+TOOL_METADATA_PATH = SURFACE_DIR / "tool_metadata_reference.json"
 REGENERATE_COMMAND = "python -m tests.support.agent_surface --write"
 
 _LOWER_BOUND_KEYS = ("minimum", "exclusiveMinimum")
@@ -150,6 +151,22 @@ def surface_document(
     }
 
 
+def tool_metadata_document(server: Any) -> dict[str, Any]:
+    """Return server-side tool metadata without adding it to the MCP surface."""
+    return {
+        name: {
+            "toolsets": sorted(meta.toolsets),
+            "required_backends": sorted(meta.required_backends)
+            if meta.required_backends is not None
+            else None,
+            "cost_class": meta.cost_class,
+            "data_class": meta.data_class,
+            "record_level_input": meta.record_level_input,
+        }
+        for name, meta in sorted(server._tool_metadata.items())
+    }
+
+
 def _dump(items: list[Any]) -> list[dict[str, Any]]:
     return [
         item.model_dump(mode="json", by_alias=True, exclude_none=True) for item in items
@@ -226,9 +243,12 @@ def reference_server() -> Iterator[Any]:
         stack.connections["embedding_main"].database_name = str(Path(tmp) / "emb.db")
         add_chat_model(stack)
         config = build_app_config_from_stack(stack)
-        with patch("groundworkers.plugins.entry_points", return_value=()), patch(
-            "groundworkers.adapters.llm.LLMAdapter.status",
-            return_value={"available": True, "detail": None},
+        with (
+            patch("groundworkers.plugins.entry_points", return_value=()),
+            patch(
+                "groundworkers.adapters.llm.LLMAdapter.status",
+                return_value={"available": True, "detail": None},
+            ),
         ):
             yield create_server(config)
 

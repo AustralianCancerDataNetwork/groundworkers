@@ -21,7 +21,13 @@ def register_search_tools(
 ) -> None:
     """Register lexical search tools against the MCP server."""
 
-    @server.tool("concept_search_exact", toolsets=(Toolset.SEARCH,))
+    @server.tool(
+        "concept_search_exact",
+        toolsets=(Toolset.SEARCH,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_search_exact(
         query: Annotated[str, Field(description="Exact name or synonym to match.")],
         domain: Annotated[
@@ -67,7 +73,13 @@ def register_search_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_search_fulltext", toolsets=(Toolset.SEARCH,))
+    @server.tool(
+        "concept_search_fulltext",
+        toolsets=(Toolset.SEARCH,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_search_fulltext(
         query: Annotated[str, Field(description="Words to search for.")],
         domain: Annotated[
@@ -85,9 +97,7 @@ def register_search_tools(
         min_rank: Annotated[
             float, Field(description="Drop results below this ts_rank.")
         ] = 0.0,
-        limit: Annotated[
-            int, Field(ge=1, le=30, description="Maximum results.")
-        ] = 20,
+        limit: Annotated[int, Field(ge=1, le=30, description="Maximum results.")] = 20,
     ) -> dict[str, Any]:
         """Ranked word-based search on concept names (PostgreSQL full text).
         concept_candidate_bundle already runs this channel; call it directly to see more
@@ -125,7 +135,13 @@ def register_search_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_navigate_to_standard", toolsets=(Toolset.MAPPING,))
+    @server.tool(
+        "concept_navigate_to_standard",
+        toolsets=(Toolset.MAPPING,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_navigate_to_standard(
         concept_ids: Annotated[
             list[int], Field(description="List of concept_ids to resolve.")

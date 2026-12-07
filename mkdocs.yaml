@@ -68,6 +68,7 @@ nav:
       - Testing: usage/testing.md
       - Contract probes: development/contract-probes.md
       - Agent matrix: development/agent-matrix.md
+      - Tool contracts: development/tool-contracts.md
       - CDM adapter: adapters/cdm.md
       - OMOP graph adapter: adapters/omop_graph.md
       - Ancestry and relationship queries: adapters/ancestry.md

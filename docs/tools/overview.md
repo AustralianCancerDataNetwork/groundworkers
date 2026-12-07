@@ -77,11 +77,13 @@ sections. The section text and declared tool dependencies live in
 
 `system_status` and `system_vocabulary_catalogue` are always registered so a client can inspect the deployment before assuming optional capabilities exist. Optional tool groups are omitted when their backing runtime is not configured, and LLM-backed tools are omitted when the configured chat model does not answer at startup. Use `groundworkers --describe` to inspect the exact active surface.
 
-MCP tools return a JSON-safe error object rather than raising across the transport boundary:
+MCP tools return failures through `isError=true`; the JSON body also stays available to REST and Python callers:
 
 ```json
-{"error": true, "code": "ERROR_CODE", "message": "Human-readable description"}
+{"error": true, "code": "ERROR_CODE", "message": "Actionable description", "retryable": false}
 ```
+
+`target` and `hint` appear when the failing input and a useful correction are known. `QUERY_TIMEOUT` and `BACKEND_UNAVAIL` set `retryable` to `true`.
 
 Common codes are `NOT_FOUND`, `INVALID_INPUT`, `BACKEND_UNAVAIL`, `QUERY_ERROR`, and `INTERNAL_ERROR`. Direct Python services raise `GroundworkersError` or `ValueError` instead; REST maps the same categories to HTTP responses.
 

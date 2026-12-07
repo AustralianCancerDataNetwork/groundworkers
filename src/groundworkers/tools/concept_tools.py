@@ -35,7 +35,9 @@ _ConceptClassIds = Annotated[
 ]
 
 
-def _set_descendant_page_fields(response: dict[str, Any], *, size_limited: bool) -> None:
+def _set_descendant_page_fields(
+    response: dict[str, Any], *, size_limited: bool
+) -> None:
     returned = len(response["descendants"])
     next_offset = response["offset"] + returned
     more = next_offset < response["total"]
@@ -154,7 +156,13 @@ def register_concept_tools(
     For direct lexical search with retrieval signals see search_tools.py.
     """
 
-    @server.tool("concept_get", toolsets=(Toolset.LOOKUP,))
+    @server.tool(
+        "concept_get",
+        toolsets=(Toolset.LOOKUP,),
+        required_backends=("omop_graph",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     def concept_get(
         concept_id: Annotated[int, Field(description="OMOP concept_id.")],
     ) -> dict[str, Any]:
@@ -179,7 +187,13 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_by_code", toolsets=(Toolset.LOOKUP,))
+    @server.tool(
+        "concept_by_code",
+        toolsets=(Toolset.LOOKUP,),
+        required_backends=("omop_graph",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     def concept_by_code(
         vocabulary_id: Annotated[
             str, Field(description="Exact vocabulary_id, for example ICD10CM or LOINC.")
@@ -220,7 +234,16 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_ancestors", toolsets=(Toolset.GRAPH, Toolset.MAPPING))
+    @server.tool(
+        "concept_ancestors",
+        toolsets=(
+            Toolset.GRAPH,
+            Toolset.MAPPING,
+        ),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_ancestors(
         concept_id: Annotated[
             PositiveConceptId, Field(description="The more specific concept.")
@@ -259,7 +282,16 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_descendants", toolsets=(Toolset.GRAPH, Toolset.MAPPING))
+    @server.tool(
+        "concept_descendants",
+        toolsets=(
+            Toolset.GRAPH,
+            Toolset.MAPPING,
+        ),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_descendants(
         concept_id: Annotated[int, Field(description="The broader concept.")],
         max_depth: Annotated[
@@ -319,10 +351,18 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_relationships", toolsets=(Toolset.GRAPH,))
+    @server.tool(
+        "concept_relationships",
+        toolsets=(Toolset.GRAPH,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_relationships(
         concept_id: Annotated[int, Field(description="OMOP concept_id.")],
-        limit: Annotated[int, Field(ge=1, le=500, description="Maximum rows per direction.")] = 50,
+        limit: Annotated[
+            int, Field(ge=1, le=500, description="Maximum rows per direction.")
+        ] = 50,
         relationship_ids: Annotated[
             list[str] | None,
             Field(
@@ -361,7 +401,13 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_equivalency_path", toolsets=(Toolset.GRAPH,))
+    @server.tool(
+        "concept_equivalency_path",
+        toolsets=(Toolset.GRAPH,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_equivalency_path(
         source_id: int,
         target_id: int,
@@ -374,7 +420,9 @@ def register_concept_tools(
         found can be broader than an exact equivalence."""
         # Identity traversal always allows cross-domain edges and excludes attribute,
         # composition and association edges. Hierarchy traversal is optional.
-        if any(not 1 <= value <= MAX_OMOP_CONCEPT_ID for value in (source_id, target_id)):
+        if any(
+            not 1 <= value <= MAX_OMOP_CONCEPT_ID for value in (source_id, target_id)
+        ):
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -388,7 +436,13 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_path", toolsets=(Toolset.GRAPH,))
+    @server.tool(
+        "concept_path",
+        toolsets=(Toolset.GRAPH,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_path(
         source_id: int,
         target_id: int,
@@ -398,7 +452,9 @@ def register_concept_tools(
         """Shortest path between two known concepts over any relationship type. within_domain=true
         (default) keeps both ends of every edge in one domain; set it false to cross domains
         through attribute edges such as finding site."""
-        if any(not 1 <= value <= MAX_OMOP_CONCEPT_ID for value in (source_id, target_id)):
+        if any(
+            not 1 <= value <= MAX_OMOP_CONCEPT_ID for value in (source_id, target_id)
+        ):
             return {
                 "error": True,
                 "code": "INVALID_INPUT",
@@ -412,7 +468,13 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_neighbors", toolsets=(Toolset.GRAPH,))
+    @server.tool(
+        "concept_neighbors",
+        toolsets=(Toolset.GRAPH,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_neighbors(
         concept_id: int,
         max_depth: Annotated[int, Field(ge=1, le=4)] = 2,
@@ -424,7 +486,11 @@ def register_concept_tools(
         ] = None,
         max_nodes: Annotated[
             int,
-            Field(ge=2, le=500, description="Maximum concepts, including the starting concept."),
+            Field(
+                ge=2,
+                le=500,
+                description="Maximum concepts, including the starting concept.",
+            ),
         ] = 100,
         include_edges: bool = True,
     ) -> dict[str, Any]:
@@ -455,13 +521,21 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_associations", toolsets=(Toolset.GRAPH,))
+    @server.tool(
+        "concept_associations",
+        toolsets=(Toolset.GRAPH,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_associations(
         concept_id: int,
         direction: str = "out",
         predicate_subkinds: list[str] | None = None,
         active_only: bool = True,
-        limit: Annotated[int, Field(ge=1, le=200, description="Maximum rows per direction.")] = 50,
+        limit: Annotated[
+            int, Field(ge=1, le=200, description="Maximum rows per direction.")
+        ] = 50,
     ) -> dict[str, Any]:
         """List a concept's clinical or therapeutic association edges (for example regimen to
         component drugs, drug to indication), each with the related concept's standard flag and
@@ -494,13 +568,21 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_extended_inheritance", toolsets=(Toolset.GRAPH,))
+    @server.tool(
+        "concept_extended_inheritance",
+        toolsets=(Toolset.GRAPH,),
+        required_backends=("omop_graph",),
+        cost_class="neighbourhood",
+        data_class="vocabulary",
+    )
     def concept_extended_inheritance(
         concept_id: int,
         direction: str = "out",
         predicate_subkinds: list[str] | None = None,
         active_only: bool = True,
-        limit: Annotated[int, Field(ge=1, le=200, description="Maximum rows per direction.")] = 50,
+        limit: Annotated[
+            int, Field(ge=1, le=200, description="Maximum rows per direction.")
+        ] = 50,
     ) -> dict[str, Any]:
         """Raw single-hop hierarchy edges from concept_relationship, including classification (for
         example ATC) and cross-vocabulary links. Use concept_ancestors or concept_descendants
@@ -532,7 +614,13 @@ def register_concept_tools(
         except GroundworkersError as exc:
             return exc.to_dict()
 
-    @server.tool("concept_map_to_standard", toolsets=(Toolset.MAPPING_ADVANCED,))
+    @server.tool(
+        "concept_map_to_standard",
+        toolsets=(Toolset.MAPPING_ADVANCED,),
+        required_backends=("omop_graph",),
+        cost_class="point",
+        data_class="vocabulary",
+    )
     def concept_map_to_standard(
         vocabulary_id: Annotated[
             str, Field(description="Exact vocabulary_id of the code.")

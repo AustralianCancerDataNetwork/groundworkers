@@ -1,0 +1,432 @@
+{
+  "concept_ancestors": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "graph",
+      "mapping"
+    ]
+  },
+  "concept_associations": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "graph"
+    ]
+  },
+  "concept_by_code": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "lookup"
+    ]
+  },
+  "concept_candidate_bundle": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "mapping",
+      "search"
+    ]
+  },
+  "concept_descendants": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "graph",
+      "mapping"
+    ]
+  },
+  "concept_equivalency_path": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "graph"
+    ]
+  },
+  "concept_extended_inheritance": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "graph"
+    ]
+  },
+  "concept_get": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "lookup"
+    ]
+  },
+  "concept_ground": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "search"
+    ]
+  },
+  "concept_map_to_standard": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "mapping_advanced"
+    ]
+  },
+  "concept_map_to_value": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "mapping_advanced"
+    ]
+  },
+  "concept_mapping_context": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "mapping"
+    ]
+  },
+  "concept_navigate_to_standard": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "mapping"
+    ]
+  },
+  "concept_nearest_standard_ancestor": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "mapping"
+    ]
+  },
+  "concept_neighbors": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "graph"
+    ]
+  },
+  "concept_path": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "graph"
+    ]
+  },
+  "concept_relationships": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "graph"
+    ]
+  },
+  "concept_resolve_mapping_expression": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "mapping_advanced"
+    ]
+  },
+  "concept_search_exact": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "search"
+    ]
+  },
+  "concept_search_fulltext": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "search"
+    ]
+  },
+  "concept_search_normalized": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "search"
+    ]
+  },
+  "concept_shared_standard_ancestor": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "mapping_advanced"
+    ]
+  },
+  "domain_classify": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "llm"
+    ],
+    "toolsets": [
+      "llm"
+    ]
+  },
+  "embedding_encode": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_emb"
+    ],
+    "toolsets": [
+      "offline"
+    ]
+  },
+  "embedding_index_status": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_emb"
+    ],
+    "toolsets": [
+      "embedding"
+    ]
+  },
+  "embedding_neighbours": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_emb",
+      "omop_graph"
+    ],
+    "toolsets": [
+      "embedding"
+    ]
+  },
+  "embedding_search": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_emb",
+      "omop_graph"
+    ],
+    "toolsets": [
+      "embedding",
+      "search"
+    ]
+  },
+  "embedding_search_batch": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_emb",
+      "omop_graph"
+    ],
+    "toolsets": [
+      "embedding",
+      "search"
+    ]
+  },
+  "knowledge_catalogue": {
+    "cost_class": "point",
+    "data_class": "vocabulary-derived",
+    "record_level_input": false,
+    "required_backends": [],
+    "toolsets": [
+      "knowledge"
+    ]
+  },
+  "knowledge_pack": {
+    "cost_class": "point",
+    "data_class": "vocabulary-derived",
+    "record_level_input": false,
+    "required_backends": [],
+    "toolsets": [
+      "knowledge"
+    ]
+  },
+  "mapping_evaluate_candidates": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary-derived",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "offline"
+    ]
+  },
+  "source_plan": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary-derived",
+    "record_level_input": true,
+    "required_backends": [],
+    "toolsets": [
+      "source"
+    ]
+  },
+  "source_plan_assisted": {
+    "cost_class": "neighbourhood",
+    "data_class": "vocabulary-derived",
+    "record_level_input": true,
+    "required_backends": [
+      "llm"
+    ],
+    "toolsets": [
+      "llm",
+      "source"
+    ]
+  },
+  "system_status": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [],
+    "toolsets": [
+      "system"
+    ]
+  },
+  "system_vocabulary_catalogue": {
+    "cost_class": "scan",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "system"
+    ]
+  },
+  "text_decompose": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "llm"
+    ],
+    "toolsets": [
+      "llm"
+    ]
+  },
+  "text_disambiguate": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "llm"
+    ],
+    "toolsets": [
+      "llm"
+    ]
+  },
+  "text_mapping_cleanup": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "llm"
+    ],
+    "toolsets": [
+      "llm"
+    ]
+  },
+  "text_normalize": {
+    "cost_class": "point",
+    "data_class": "vocabulary",
+    "record_level_input": false,
+    "required_backends": [
+      "llm"
+    ],
+    "toolsets": [
+      "llm"
+    ]
+  }
+}

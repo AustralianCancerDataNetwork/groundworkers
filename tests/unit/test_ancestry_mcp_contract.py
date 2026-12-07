@@ -151,37 +151,39 @@ def test_native_round_trip_preserves_tie_when_page_hides_alternatives(stack):
     asyncio.run(run())
 
 
-def test_native_schema_errors_are_distinct_from_service_validation_errors(stack):
+async def _exercise_native_validation_cases(app):
+    async with create_connected_server_and_client_session(app) as client:
+        for args in [
+            {"concept_ids": [True, 2]},
+            {"concept_ids": [1.0, 2]},
+            {"concept_ids": ["1", 2]},
+            {"concept_ids": [1]},
+            {"concept_ids": [1, 2], "max_depth": -1},
+            {"concept_ids": [1, 2], "max_depth": 21},
+            {"concept_ids": [1, 2], "limit": 0},
+            {"concept_ids": [1, 2], "concept_class_ids": []},
+            {"concept_ids": [1] * 201},
+        ]:
+            assert (
+                await client.call_tool("concept_shared_standard_ancestor", args)
+            ).isError
+        for args in [
+            {"concept_ids": [1, 1]},
+            {"concept_ids": [1, 2], "concept_class_ids": ["no-such-class"]},
+            {"concept_ids": [1, 2], "concept_class_ids": [" "]},
+        ]:
+            result = await client.call_tool("concept_shared_standard_ancestor", args)
+            assert result.isError
+            assert result.structuredContent is None
+            data = json.loads(result.content[0].text)
+            assert data["error"] and data["code"] == "INVALID_INPUT"
+            assert data["retryable"] is False
+            assert "data" not in data
+
+
+def test_native_schema_and_service_validation_use_shared_error_channel(stack):
     _, app, _, _ = stack
-
-    async def run():
-        async with create_connected_server_and_client_session(app) as client:
-            for args in [
-                {"concept_ids": [True, 2]},
-                {"concept_ids": [1.0, 2]},
-                {"concept_ids": ["1", 2]},
-                {"concept_ids": [1]},
-                {"concept_ids": [1, 2], "max_depth": -1},
-                {"concept_ids": [1, 2], "max_depth": 21},
-                {"concept_ids": [1, 2], "limit": 0},
-                {"concept_ids": [1, 2], "concept_class_ids": []},
-                {"concept_ids": [1] * 201},
-            ]:
-                assert (
-                    await client.call_tool("concept_shared_standard_ancestor", args)
-                ).isError
-            for args in [
-                {"concept_ids": [1, 1]},
-                {"concept_ids": [1, 2], "concept_class_ids": ["no-such-class"]},
-                {"concept_ids": [1, 2], "concept_class_ids": [" "]},
-            ]:
-                data = _payload(
-                    await client.call_tool("concept_shared_standard_ancestor", args)
-                )
-                assert data["error"] and data["code"] == "INVALID_INPUT"
-                assert data["data"] is None
-
-    asyncio.run(run())
+    asyncio.run(_exercise_native_validation_cases(app))
 
 
 def test_no_match_mixed_domains_unknown_seed_and_backend_failure(stack, monkeypatch):
@@ -202,7 +204,7 @@ def test_no_match_mixed_domains_unknown_seed_and_backend_failure(stack, monkeypa
 
     monkeypatch.setattr(mapping, "concept_shared_standard_ancestor", timeout)
     result = server.call(tool, concept_ids=[1, 2])
-    assert result["code"] == "QUERY_TIMEOUT" and result["data"] is None
+    assert result["code"] == "QUERY_TIMEOUT" and "data" not in result
 
 
 def test_actual_wire_error_and_malformed_output_have_no_selection(stack, monkeypatch):
@@ -213,23 +215,24 @@ def test_actual_wire_error_and_malformed_output_have_no_selection(stack, monkeyp
 
     async def call():
         async with create_connected_server_and_client_session(app) as client:
-            return _payload(
-                await client.call_tool(
-                    "concept_shared_standard_ancestor", {"concept_ids": [1, 2]}
-                )
+            return await client.call_tool(
+                "concept_shared_standard_ancestor", {"concept_ids": [1, 2]}
             )
 
     monkeypatch.setattr(mapping, "concept_shared_standard_ancestor", failure)
     result = asyncio.run(call())
-    assert result["data"] is None and result["code"] == "BACKEND_UNAVAIL"
-    assert "secret" not in result["message"]
+    assert result.isError and result.structuredContent is None
+    body = json.loads(result.content[0].text)
+    assert body["code"] == "BACKEND_UNAVAIL" and body["retryable"] is True
+    assert "secret" not in body["message"]
     monkeypatch.setattr(
         mapping,
         "concept_shared_standard_ancestor",
         lambda *a, **kw: {"selected_ancestor": {"concept_id": 10}},
     )
     result = asyncio.run(call())
-    assert result["data"] is None and result["code"] == "INTERNAL_ERROR"
+    assert result.isError and result.structuredContent is None
+    assert json.loads(result.content[0].text)["code"] == "INTERNAL_ERROR"
 
 
 def test_zero_distance_is_visible_consistently_and_context_depth_is_independent(stack):
@@ -276,9 +279,9 @@ def test_database_cancel_is_classified_as_timeout():
     assert result.code == "QUERY_TIMEOUT"
 
 
-
 def test_async_guard_normalizes_typed_service_errors_and_success(stack):
     from groundworkers.base.ancestry import SharedAncestorResponse
+
     server, _, mapping, _ = stack
 
     @server.tool("async_ancestry_contract", result_model=SharedAncestorResponse)
@@ -292,15 +295,24 @@ def test_async_guard_normalizes_typed_service_errors_and_success(stack):
         assert success["data"]["status"] == "ambiguous"
         failure = await server.call_async("async_ancestry_contract", fail=True)
         assert failure["code"] == "QUERY_TIMEOUT"
-        assert failure["data"] is None
+        assert failure["retryable"] is True
+        assert "data" not in failure
+
     asyncio.run(run())
 
 
-def test_incomplete_selected_distance_evidence_becomes_internal_error(stack, monkeypatch):
+def test_incomplete_selected_distance_evidence_becomes_internal_error(
+    stack, monkeypatch
+):
     server, _, mapping, _ = stack
-    result = mapping.concept_shared_standard_ancestor([1, 2], concept_class_ids=["Clinical Drug"])
+    result = mapping.concept_shared_standard_ancestor(
+        [1, 2], concept_class_ids=["Clinical Drug"]
+    )
     result["selected_distances_by_input"].pop("2")
-    monkeypatch.setattr(mapping, "concept_shared_standard_ancestor", lambda *a, **kw: result)
+    monkeypatch.setattr(
+        mapping, "concept_shared_standard_ancestor", lambda *a, **kw: result
+    )
     response = server.call("concept_shared_standard_ancestor", concept_ids=[1, 2])
     assert response["code"] == "INTERNAL_ERROR"
-    assert response["data"] is None
+    assert response["retryable"] is False
+    assert "data" not in response
