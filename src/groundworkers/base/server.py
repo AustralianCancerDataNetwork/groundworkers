@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from contextvars import copy_context
 from dataclasses import dataclass
 from difflib import get_close_matches
-from functools import wraps
+from functools import partial, wraps
 from threading import Lock, Thread
 from types import MappingProxyType
 from typing import Annotated, Any, Literal, get_args, get_origin, get_type_hints
@@ -57,29 +57,30 @@ def _tool_annotations_or_default(
     return _READ_ONLY_TOOL_ANNOTATIONS
 
 
-def _install_mcp_argument_validation(
-    app: Any, *, reply_tools: Collection[str] = ()
-) -> Any:
-    """Reject unregistered keys before the MCP SDK drops them from arguments."""
-    tool_manager = getattr(app, "_tool_manager", None)
-    if tool_manager is None:
-        return app
+@dataclass(frozen=True)
+class _MCPCallValidation:
+    tool_manager: Any
+    call_tool: Callable[..., Awaitable[Any]]
+    reply_tools: frozenset[str]
+    server: Any
 
-    call_tool = tool_manager.call_tool
-    opted_in = frozenset(reply_tools)
-
-    async def validate_tool_arguments(
+    async def __call__(
+        self,
         name: str,
         arguments: dict[str, Any],
         context: Any = None,
         convert_result: bool = False,
     ) -> Any:
-        tool = tool_manager.get_tool(name)
+        tool = self.tool_manager.get_tool(name)
+        if self.server is not None and tool is not None:
+            health_error = await _health_call_error(name, self.server)
+            if health_error is not None:
+                return health_error
         argument_error = _undeclared_argument_error(tool, arguments)
         if argument_error is not None:
             return _mcp_error_result(argument_error)
         try:
-            result = await call_tool(
+            result = await self.call_tool(
                 name,
                 arguments,
                 context=context,
@@ -92,7 +93,7 @@ def _install_mcp_argument_validation(
             return _mcp_error_result(error_body)
         if _is_tool_error(result):
             return _mcp_error_result(_sanitise_tool_result(result, tool_name=name))
-        if name in opted_in and tool is not None:
+        if name in self.reply_tools and tool is not None:
             result = _effective_defaults(result, tool, arguments)
         if convert_result and tool is not None:
             try:
@@ -105,11 +106,65 @@ def _install_mcp_argument_validation(
                         boundary=f"mcp.output.{name}",
                     )
                 )
-
         return result
 
-    tool_manager.call_tool = validate_tool_arguments
+
+def _install_mcp_argument_validation(
+    app: Any,
+    *,
+    reply_tools: Collection[str] = (),
+    server: Any = None,
+) -> Any:
+    """Validate calls and apply live health decisions at the MCP boundary."""
+    tool_manager = getattr(app, "_tool_manager", None)
+    if tool_manager is None:
+        return app
+
+    tool_manager.call_tool = _MCPCallValidation(
+        tool_manager,
+        tool_manager.call_tool,
+        frozenset(reply_tools),
+        server,
+    )
+    if server is not None and server.health_monitor is not None:
+        app.list_tools = partial(_list_tools_with_health, app.list_tools, server)
+        app._mcp_server.list_tools()(app.list_tools)
     return app
+
+
+async def _list_tools_with_health(list_tools: Callable[..., Awaitable[Any]], server: Any):
+    tools = await list_tools()
+    health = await server.health_monitor.get_all()
+    hidden = server.health_hidden_tool_reasons(health)
+    return [tool for tool in tools if tool.name not in hidden]
+
+
+async def _health_call_error(name: str, server: Any) -> Any:
+    """Return an MCP error when a declared tool dependency is unavailable."""
+    if server.health_monitor is None:
+        return None
+    metadata = server._tool_metadata.get(name)
+    if metadata is None or not metadata.required_backends:
+        return None
+    monitor = server.health_monitor
+    backends = sorted(
+        backend for backend in metadata.required_backends if backend in monitor.probes
+    )
+    # Refresh only this tool's backends, so a call never waits on unrelated probes.
+    results = await asyncio.gather(*(monitor.get(backend) for backend in backends))
+    unavailable = [
+        (backend, result)
+        for backend, result in zip(backends, results, strict=True)
+        if not result.available
+    ]
+    if not unavailable:
+        return None
+    backend, result = unavailable[0]
+    error = GroundworkersError(
+        "BACKEND_UNAVAIL",
+        f"{backend} backend is unavailable: {result.detail or 'probe failed'}",
+    )
+    return _mcp_error_result(error.to_dict())
 
 
 def _undeclared_argument_error(
@@ -253,12 +308,19 @@ class GroundworkersMCPServer:
         self._tool_annotations: dict[str, ToolAnnotations | None] = {}
         self._tool_metadata: dict[str, ToolMeta] = {}
         self._reply_contract_tools: set[str] = set()
-        self._disabled_toolsets: dict[str, str] = {}
         self._disabled_cost_classes: dict[str, str] = {}
         self._disabled_data_classes: dict[str, str] = {}
         self._registration_toolsets: frozenset[str] = frozenset()
         self._prompts: dict[str, _RegisteredPrompt] = {}
         self._resources: dict[str, tuple[Callable[..., Any], str | None]] = {}
+
+    @property
+    def health_monitor(self) -> Any:
+        return getattr(self, "_health_monitor", None)
+
+    @health_monitor.setter
+    def health_monitor(self, monitor: Any) -> None:
+        self._health_monitor = monitor
 
     def tool(
         self,
@@ -404,7 +466,7 @@ class GroundworkersMCPServer:
         selected = select_tools(
             {name: self._tool_metadata[name].toolsets for name in self._tools},
             include=None,
-            exclude=self._disabled_toolsets.keys(),
+            exclude=frozenset(),
         )
         return frozenset(
             name
@@ -423,15 +485,6 @@ class GroundworkersMCPServer:
                     reason = next(iter(disabled.values()))
                 return f"{label}={value or 'undeclared'}: {reason}"
         return None
-
-    @property
-    def disabled_toolsets(self) -> Mapping[str, str]:
-        """Read-only reasons for toolsets hidden from the advertised surface."""
-        return MappingProxyType(self._disabled_toolsets)
-
-    def disable_toolsets(self, toolsets: Collection[str], reason: str) -> None:
-        """Hide all tools in selected toolsets from the advertised MCP surface."""
-        self._disabled_toolsets.update({toolset: reason for toolset in toolsets})
 
     @property
     def disabled_tool_classes(self) -> Mapping[str, Mapping[str, str]]:
@@ -464,14 +517,6 @@ class GroundworkersMCPServer:
         """Hide matching tools; tools with undeclared selected metadata fail closed."""
         self._disabled_cost_classes.update({item: reason for item in cost_classes})
         self._disabled_data_classes.update({item: reason for item in data_classes})
-
-    def toolset_members(self, toolset: str) -> list[str]:
-        """Return every registered tool name assigned to a toolset, including hidden tools."""
-        return sorted(
-            name
-            for name, metadata in self._tool_metadata.items()
-            if toolset in metadata.toolsets
-        )
 
     def list_prompts(self) -> list[str]:
         return sorted(self._prompts.keys())
@@ -519,8 +564,9 @@ class GroundworkersMCPServer:
     def describe_tools(self) -> dict[str, dict[str, Any]]:
         description: dict[str, dict[str, Any]] = {}
         available = self.available_tools()
+        health_hidden = self.health_hidden_tool_reasons()
         for name, func in self._tools.items():
-            if name not in available:
+            if name not in available and name not in health_hidden:
                 continue
             signature = inspect.signature(func)
             description[name] = {
@@ -528,9 +574,39 @@ class GroundworkersMCPServer:
                 "doc": inspect.getdoc(func) or "",
                 "toolsets": sorted(self._tool_metadata[name].toolsets),
             }
+            if name not in available or name in health_hidden:
+                description[name]["available"] = False
+                if name in health_hidden:
+                    description[name]["hidden_reason"] = health_hidden[name]
             if (annotations := self._tool_annotations.get(name)) is not None:
                 description[name]["annotations"] = annotations.model_dump()
         return description
+
+    def health_hidden_tool_reasons(
+        self, health: Mapping[str, Any] | None = None
+    ) -> dict[str, str]:
+        """Explain registered tools whose declared backend is currently down."""
+        if self.health_monitor is None:
+            return {}
+        current = health or {
+            name: self.health_monitor.cached(name)
+            for name in self.health_monitor.probes
+        }
+        unavailable = {
+            name: result
+            for name, result in current.items()
+            if result is not None and not result.available
+        }
+        return {
+            tool_name: "; ".join(
+                f"{backend}: {unavailable[backend].detail or 'unavailable'}"
+                for backend in sorted(metadata.required_backends or ())
+                if backend in unavailable
+            )
+            for tool_name, metadata in self._tool_metadata.items()
+            if metadata.required_backends
+            and any(backend in unavailable for backend in metadata.required_backends)
+        }
 
     def describe_prompts(self) -> dict[str, dict[str, Any]]:
         description: dict[str, dict[str, Any]] = {}
@@ -634,7 +710,9 @@ class GroundworkersMCPServer:
             app.resource(uri, description=description or "")(func)
 
         _install_mcp_argument_validation(
-            app, reply_tools=self._reply_contract_tools
+            app,
+            reply_tools=self._reply_contract_tools,
+            server=self,
         ).run(transport=transport)
 
 

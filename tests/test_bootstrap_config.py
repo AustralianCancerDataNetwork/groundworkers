@@ -14,9 +14,9 @@ from oa_configurator import (
 )
 from oa_configurator.io import save_stack_config
 from sqlalchemy import create_engine
+from sqlalchemy.exc import OperationalError
 
 from groundworkers.bootstrap import (
-    DatabaseUnavailableError,
     build_app_config,
     build_app_config_from_stack,
 )
@@ -112,7 +112,7 @@ def test_startup_failure_includes_scrubbed_legacy_config_reason(tmp_path: Path) 
     assert "review-secret" not in message
 
 
-def test_startup_failure_identifies_closed_database_without_credentials(
+def test_closed_database_keeps_runtime_config_available_without_credentials(
     tmp_path: Path,
 ) -> None:
     path = tmp_path / "closed-port.toml"
@@ -124,15 +124,16 @@ def test_startup_failure_identifies_closed_database_without_credentials(
         '[tools.groundworkers]\ncdm_db = "cdm_db"\n',
         encoding="utf-8",
     )
+    path.chmod(0o600)
 
-    with pytest.raises(DatabaseUnavailableError) as raised:
-        build_app_config(config_path=path)
-    message = _configuration_failure(raised.value, config_path=str(path))
-
-    assert "Check the configured CDM database endpoint" in message
-    assert "both role databases" not in message
-    assert message.count("(") == message.count(")")
-    assert "review-secret" not in message
+    config = build_app_config(config_path=path)
+    assert config.cdm_engine.url.host == "127.0.0.1"
+    assert config.cdm_engine.get_execution_options()["schema_translate_map"] == {
+        "primary": None,
+        "vocab": None,
+        "results": None,
+    }
+    config.cdm_engine.dispose()
 
 
 def test_config_validation_error_does_not_echo_rejected_secret(
@@ -248,6 +249,28 @@ def test_cdm_engine_initialization_error_includes_safe_cause(monkeypatch) -> Non
     assert "RuntimeError: schema registry rejected" in message
     assert "fixture-password" not in message
     assert "***" in message
+
+
+def test_unreachable_postgres_builds_lazy_runtime_engines(monkeypatch) -> None:
+    import groundworkers.bootstrap as bootstrap
+
+    stack = build_cdm_stack(cdm_schema="clinical", vocab_schema="vocabulary")
+
+    def fail_to_connect(*_args, **_kwargs):
+        raise OperationalError("connect", {}, OSError("connection refused"))
+
+    monkeypatch.setattr(bootstrap, "create_runtime_cdm_engines", fail_to_connect)
+    config = build_app_config_from_stack(stack)
+
+    assert config.cdm_engine.url.host == "postgres.example.test"
+    assert config.cdm_engine.get_execution_options()["schema_translate_map"] == {
+        "primary": "clinical",
+        "vocab": "vocabulary",
+        "results": "clinical",
+    }
+    config.cdm_engine.dispose()
+    if config.cdm_vocab_engine is not config.cdm_engine:
+        config.cdm_vocab_engine.dispose()
 
 
 def test_optional_model_and_vector_store_are_resolved_without_building_backends() -> (

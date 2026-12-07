@@ -248,6 +248,22 @@ def reference_server() -> Generator[Any, None, None]:
         with (
             patch("groundworkers.plugins.entry_points", return_value=()),
             patch(
+                "groundworkers.adapters.omop_graph.OmopGraphAdapter.probe",
+                return_value=(True, None),
+            ),
+            patch(
+                "groundworkers.adapters.omop_emb.OmopEmbAdapter.probe_store",
+                return_value={
+                    "available": True,
+                    "backend_type": "sqlitevec",
+                    "models": [{"model_name": "reference-model"}],
+                },
+            ),
+            patch(
+                "groundworkers.adapters.omop_emb.OmopEmbAdapter.async_probe_live_query",
+                return_value=(True, None),
+            ),
+            patch(
                 "groundworkers.adapters.llm.LLMAdapter.status",
                 return_value={"available": True, "detail": None},
             ),

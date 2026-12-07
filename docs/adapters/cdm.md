@@ -46,6 +46,6 @@ app.services.vocab  # backed by app.adapters.cdm
 
 ## Lifecycle
 
-`build_app_config()` creates role engines through `create_cdm_engines(..., register_claims=False)`. Startup fails fast when either database role is unreachable and prints the scrubbed reason with a database recovery hint. `CDMAdapter.is_available()` also performs a lightweight Core query (`SELECT 1`).
+`build_app_config()` creates role engines through `create_cdm_engines(..., register_claims=False)`. If a PostgreSQL role refuses the connection or times out, startup continues with engines that connect on first use. Tools that need the database stay hidden until it answers. Other failures, such as rejected credentials or a missing schema, stop startup and print the scrubbed reason with a database recovery hint. `CDMAdapter.is_available()` also performs a lightweight Core query (`SELECT 1`).
 
 `close()` disposes both role engines. Call it explicitly in teardown (for example in a test fixture `yield`/`finally` block) when you need to ensure connections are returned promptly. Process-level startup and shutdown wiring belongs in the application or transport layer, not in the adapter itself.

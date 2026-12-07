@@ -3,11 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from typing import Annotated, Any, Literal
-from unittest.mock import patch
 
-from mcp import ClientSession
-from mcp.server.fastmcp import FastMCP
-from mcp.shared.memory import create_client_server_memory_streams
 from pydantic import Field
 
 from groundworkers.base.errors import GroundworkersError
@@ -20,6 +16,8 @@ from groundworkers.base.replies import (
 from groundworkers.base.results import trim_response_list
 from groundworkers.base.server import GroundworkersMCPServer
 from tests.support.agent_surface import collect_surface
+from tests.support.mcp_test_utils import create_mcp_app as _mcp_app
+from tests.support.mcp_test_utils import mcp_request as _call
 
 
 class ProbeReply(ToolReply):
@@ -163,35 +161,6 @@ def _probe_server() -> GroundworkersMCPServer:
         )
 
     return server
-
-
-def _mcp_app(server: GroundworkersMCPServer):
-    captured: dict[str, Any] = {}
-    with patch.object(FastMCP, "run", lambda app, **kwargs: captured.update(app=app)):
-        server.run()
-    return captured["app"]
-
-
-async def _call(app: Any, name: str, arguments: dict[str, Any]):
-    import anyio
-
-    mcp_server = app._mcp_server
-    async with create_client_server_memory_streams() as (
-        client_streams,
-        server_streams,
-    ):
-        async with anyio.create_task_group() as tasks:
-            tasks.start_soon(
-                mcp_server.run,
-                *server_streams,
-                mcp_server.create_initialization_options(),
-            )
-            try:
-                async with ClientSession(*client_streams) as client:
-                    await client.initialize()
-                    return await client.call_tool(name, arguments)
-            finally:
-                tasks.cancel_scope.cancel()
 
 
 def _call_json(app: Any, name: str, arguments: dict[str, Any]) -> dict[str, Any]:

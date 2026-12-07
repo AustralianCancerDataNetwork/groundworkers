@@ -99,11 +99,9 @@ Each Groundworkers process maintains a small connection pool per database. Accou
 
 ## Tool availability
 
-Tool registration depends on the deployment configuration:
+Tools are registered according to the deployment configuration and each tool's declared backend requirements. A tool is omitted from `tools/list` while any required backend is unavailable. Health is checked at startup and refreshed when clients list tools, using a 30-second cache. Installed plugins may register additional tools; a plugin tool with no declared backend requirement remains listed.
 
-- Tools requiring an unconfigured backend are omitted.
-- Language-model tools are omitted if the configured chat model is unavailable at startup.
-- Installed plugins may register additional tools.
+If a client calls a tool while a required backend is unavailable, the server returns a retryable `BACKEND_UNAVAIL` error naming the backend and probe detail. A shared HTTP server can advertise recovered tools on a later `tools/list` request without restarting. `groundworkers --describe` includes tools hidden by health checks and their reasons.
 
 Individual tools and toolsets cannot be disabled through configuration. To exclude a group of tools from a shared deployment, omit the corresponding backend or plugin.
 

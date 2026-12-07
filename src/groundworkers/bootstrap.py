@@ -11,8 +11,12 @@ from oa_configurator import (  # type: ignore[import-untyped]
     load_stack_config,
 )
 from omop_alchemy.cross_database import cdm_sessionmaker
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
 
 from groundworkers.base.database import (
+    _configure_postgres_session,
     create_runtime_cdm_engines,
     validate_duckdb_embedding_file,
 )
@@ -69,28 +73,19 @@ def build_app_config_from_stack(stack: StackConfig) -> AppConfig:
     try:
         cdm_engine, cdm_vocab_engine = create_runtime_cdm_engines(cdm_database)
     except Exception as exc:
-        detail = " ".join(str(exc).splitlines())
-        for role in (Role.PRIMARY, Role.VOCAB):
-            connection = cdm_database.connection_for_role(role)
-            detail = detail.replace(connection.url, connection.safe_url)
-        primary = cdm_database.connection_for_role(Role.PRIMARY)
-        vocab = cdm_database.connection_for_role(Role.VOCAB)
-        endpoints = (
-            "the configured CDM database endpoint"
-            if primary.url == vocab.url
-            else "the primary and vocabulary database endpoints"
-        )
-        raise DatabaseUnavailableError(
-            f"Could not initialize Groundworkers CDM database {cdm_database.name!r}. "
-            f"Check {endpoints}, credentials, configured schemas, and user access. "
-            f"({type(exc).__name__}: {detail})"
-        ) from exc
+        if (
+            isinstance(exc, OperationalError)
+            and cdm_database.connection.dialect_name == "postgresql"
+            and _is_connection_unavailable(exc)
+        ):
+            cdm_engine, cdm_vocab_engine = _create_offline_runtime_cdm_engines(cdm_database)
+        else:
+            raise _database_unavailable_error(exc, cdm_database) from exc
     cdm_session_factory = cdm_sessionmaker(
         cdm_database,
         primary=cdm_engine,
         vocab=cdm_vocab_engine,
     )
-
     return AppConfig(
         stack=stack,
         groundworkers=groundworkers,
@@ -104,6 +99,62 @@ def build_app_config_from_stack(stack: StackConfig) -> AppConfig:
         knowledge_roots=knowledge_roots,
     )
 
+
+def _is_connection_unavailable(exc: OperationalError) -> bool:
+    detail = " ".join(str(exc).lower().split())
+    return any(
+        marker in detail
+        for marker in (
+            "connection refused",
+            "could not connect",
+            "connection timed out",
+            "timeout expired",
+            "network is unreachable",
+            "no route to host",
+        )
+    )
+
+
+def _create_offline_runtime_cdm_engines(
+    resolved: ResolvedCDMDatabase,
+) -> tuple[Engine, Engine]:
+    """Build PostgreSQL engines when connection-time schema checks cannot run."""
+    primary = resolved.connection_for_role(Role.PRIMARY).create_engine()
+    vocab_connection = resolved.connection_for_role(Role.VOCAB)
+    same_engine = resolved.connection.addresses_same_database_as(
+        resolved.vocab_connection
+    )
+    vocab = primary if same_engine else vocab_connection.create_engine()
+    for engine in dict.fromkeys((primary, vocab)):
+        if engine.dialect.name == "postgresql":
+            event.listen(engine, "connect", _configure_postgres_session)
+    schema_map = resolved.configured_internal_schema_translate_map()
+    primary = primary.execution_options(schema_translate_map=schema_map)
+    vocab = primary if same_engine else vocab.execution_options(
+        schema_translate_map=schema_map
+    )
+    return primary, vocab
+
+
+def _database_unavailable_error(
+    exc: Exception, cdm_database: ResolvedCDMDatabase
+) -> DatabaseUnavailableError:
+    detail = " ".join(str(exc).splitlines())
+    for role in (Role.PRIMARY, Role.VOCAB):
+        connection = cdm_database.connection_for_role(role)
+        detail = detail.replace(connection.url, connection.safe_url)
+    primary = cdm_database.connection_for_role(Role.PRIMARY)
+    vocab = cdm_database.connection_for_role(Role.VOCAB)
+    endpoints = (
+        "the configured CDM database endpoint"
+        if primary.url == vocab.url
+        else "the primary and vocabulary database endpoints"
+    )
+    return DatabaseUnavailableError(
+        f"Could not initialize Groundworkers CDM database {cdm_database.name!r}. "
+        f"Check {endpoints}, credentials, configured schemas, and user access. "
+        f"({type(exc).__name__}: {detail})"
+    )
 
 def _resolve_path(path: str, loaded_path: Path | None) -> Path:
     expanded = Path(path).expanduser()

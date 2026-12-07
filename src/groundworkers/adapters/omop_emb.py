@@ -171,6 +171,34 @@ class OmopEmbAdapter:
             "detail": detail,
         }
 
+    def probe_store(self) -> dict[str, Any]:
+        """Check store and registry availability without scanning vector rows."""
+        try:
+            backend = self._get_backend()
+            records = backend.get_registered_models()
+            return {
+                "available": bool(records),
+                "backend_type": self._backend_type
+                or self._backend_type_from_backend(backend),
+                "model_count": len(records),
+                "model_backend_configured": self.has_model_backend(),
+            }
+        except GroundworkersError as exc:
+            detail = exc.message
+        except Exception as exc:
+            translated = embedding_store_error(exc)
+            if translated is not None:
+                detail = translated.message
+            else:
+                detail = f"Embedding store inspection failed with {type(exc).__name__}."
+        return {
+            "available": False,
+            "backend_type": self._backend_type,
+            "model_count": 0,
+            "model_backend_configured": self.has_model_backend(),
+            "detail": detail,
+        }
+
     def get_neighbours(
         self,
         concept_id: int,

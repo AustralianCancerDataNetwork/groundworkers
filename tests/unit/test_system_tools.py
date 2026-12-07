@@ -74,6 +74,18 @@ class StubEmbAdapter:
             result["detail"] = self._detail
         return result
 
+    def probe_store(self) -> dict:
+        status = self.index_status()
+        return {
+            key: status.get(key)
+            for key in (
+                "available",
+                "backend_type",
+                "model_backend_configured",
+                "detail",
+            )
+        } | {"model_count": len(status.get("models", []))}
+
 
 class StubLLMAdapter:
     def __init__(self, *, available: bool = True, provider: str = "openai-compatible",
@@ -179,9 +191,15 @@ def test_system_status_overall_unavailable_when_no_adapters_configured():
     server = _server()
     result = server.call("system_status")
     assert result["overall"] == "unavailable"
-    assert result["components"] == {
-        "plugins": {"loaded": [], "issues": {}, "tiers": {}, "build_seconds": {}}
-    }
+    for backend in ("omop_graph", "omop_emb", "llm"):
+        assert result["components"][backend]["available"] is False
+        assert result["components"][backend]["detail"] == "not configured"
+        if backend == "omop_graph":
+            assert result["components"][backend]["hidden_tools"] == [
+                "system_vocabulary_catalogue"
+            ]
+        else:
+            assert result["components"][backend]["hidden_tools"] == []
 
 
 def test_system_status_overall_healthy_with_only_graph_configured():
@@ -356,7 +374,7 @@ def test_mcp_status_shares_a_slow_fulltext_probe_without_filling_workers(monkeyp
     release = Event()
     now = 0.0
     monkeypatch.setattr(
-        "groundworkers.tools.system_tools.time", SimpleNamespace(monotonic=lambda: now)
+        "groundworkers.tools.backend_health.time", SimpleNamespace(monotonic=lambda: now)
     )
 
     @server.tool()
@@ -387,8 +405,7 @@ def test_mcp_status_shares_a_slow_fulltext_probe_without_filling_workers(monkeyp
         ]
         try:
             await asyncio.wait_for(probe_started.wait(), timeout=3)
-            for _ in status_calls:
-                await asyncio.wait_for(graph_checks.get(), timeout=3)
+            await asyncio.wait_for(graph_checks.get(), timeout=3)
             await wait_all_tasks_blocked()
             _, result = await asyncio.wait_for(app.call_tool("fast", {}), timeout=3)
             assert result == {"ready": True}
@@ -440,15 +457,15 @@ def test_system_status_reports_model_without_vector_store():
     result = server.call("system_status")
 
     assert result["overall"] == "unavailable"
-    assert result["components"]["omop_emb"] == {
-        "available": False,
-        "backend_type": None,
-        "model_count": 0,
-        "model_backend_configured": True,
-        "store_available": False,
-        "live_query_available": None,
-        "detail": "The embedding model is configured without a vector store.",
-    }
+    component = result["components"]["omop_emb"]
+    assert component["available"] is False
+    assert component["backend_type"] is None
+    assert component["model_count"] == 0
+    assert component["model_backend_configured"] is True
+    assert component["store_available"] is False
+    assert component["live_query_available"] is None
+    assert component["detail"] == "not configured"
+    assert component["checked_at"]
 
 
 # ---------------------------------------------------------------------------
@@ -478,10 +495,10 @@ def test_system_status_llm_unavailable_includes_detail():
     assert "refused" in comp["detail"]
 
 
-def test_system_status_llm_does_not_appear_when_not_configured():
+def test_system_status_llm_reports_not_configured_backend():
     server = _server(graph=StubGraphAdapter())
     result = server.call("system_status")
-    assert "llm" not in result["components"]
+    assert result["components"]["llm"]["detail"] == "not configured"
 
 
 def test_system_status_overall_degraded_when_llm_unavailable_and_graph_available():
@@ -510,11 +527,11 @@ def test_system_status_llm_status_exception_still_returns_component():
     assert comp["detail"] is not None
 
 
-def test_system_status_only_configured_adapters_appear_in_components():
+def test_system_status_reports_each_backend_when_only_graph_is_configured():
     server = _server(graph=StubGraphAdapter())
     result = server.call("system_status")
     assert "omop_graph" in result["components"]
-    assert "omop_emb" not in result["components"]
+    assert result["components"]["omop_emb"]["detail"] == "not configured"
 
 
 # ---------------------------------------------------------------------------
