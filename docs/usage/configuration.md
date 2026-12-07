@@ -383,7 +383,20 @@ Text preparation and domain classification tools are registered. Assisted source
 
 Installed plugins can have their own `[tools.<plugin_name>]` settings and references to shared resources. They may provide console configuration pages or additional setup steps. Install plugins in the Groundworkers environment, follow their configuration guide, and restart the host after installation or configuration changes.
 
-Use `groundworkers --describe` to check which plugins and tools were registered. Plugins that provide readiness checks can report missing configuration or dependencies in the console. Plugin settings belong to the plugin; they are not additional fields in `[tools.groundworkers]`.
+Set `trusted_plugins` in `[tools.groundworkers]` to the list of plugin names
+that may receive the full host context. The default is `[]`. Use the plugin's
+registered name, such as `cqi_workers`, rather than its distribution name.
+Names missing from the installation produce a startup warning and an issue in
+`system_status`.
+
+```toml
+[tools.groundworkers]
+trusted_plugins = ["cqi_workers"]
+```
+
+Use `groundworkers --describe` to check which plugins and tools were
+registered. Plugins that provide readiness checks can report missing
+configuration or dependencies in the console.
 
 ## CLI selection rules
 

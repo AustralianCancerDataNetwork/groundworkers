@@ -62,6 +62,13 @@ Groundworkers does not enforce per-user resource limits. Configure these at the 
 
 Groundworkers needs only read access to vocabulary and embedding databases at runtime.
 
+Plugins receive the restricted context by default. Use `trusted_plugins` in
+`[tools.groundworkers]` to grant a named plugin direct access to shared engines
+and other host backends. Groundworkers sets `default_transaction_read_only = on`
+on runtime PostgreSQL CDM and vocabulary connections for core tools and plugins
+that use those connections. Plugin-owned database connections follow the
+plugin's own connection policy.
+
 ### PostgreSQL
 
 The recommended database role configuration for shared deployments includes:

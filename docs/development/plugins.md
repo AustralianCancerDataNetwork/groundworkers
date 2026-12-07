@@ -7,7 +7,9 @@ covers the implementation contract for plugin authors.
 
 Groundworkers plugins are independently installed packages that add an adapter, service, and MCP surface without adding plugin-specific imports to Groundworkers. They register one ready-to-use plugin object under the `groundworkers.plugins` entry-point group.
 
-Plugins run inside the Groundworkers process by design, so they can share connections, models, and configuration with the core. Groundworkers contains plugin failures, not plugin behaviour: an installed plugin is trusted code. Plugins must extend Groundworkers through `groundworkers.plugins` rather than replacing core functions.
+Plugins run inside the Groundworkers process and extend it through
+`groundworkers.plugins`. Context tiers control which handles the host supplies.
+Operators must trust the code in any plugin they install.
 
 ```toml
 [project.entry-points."groundworkers.plugins"]
@@ -25,7 +27,7 @@ flowchart LR
     subgraph HOST["Groundworkers — the host application"]
         direction TB
         DISC["Discovery<br/><i>looks up installed plugins</i>"]
-        CTX["Shared connections<br/><i>database, embeddings — already<br/>set up by Groundworkers itself</i>"]
+        CTX["Plugin context<br/><i>restricted or trusted</i>"]
         SRV["Shared MCP tool server"]
     end
 
@@ -52,21 +54,46 @@ class MyPlugin:
 plugin = MyPlugin()
 ```
 
+## Context tiers
+
+Every plugin starts in the **restricted** tier unless an operator lists its
+`name` in `trusted_plugins` under `[tools.groundworkers]`.
+
+| Tier | Fields supplied by the host |
+|---|---|
+| Restricted | `mapping_context`, `knowledge_packs`, and a scoped `resolver`. |
+| Trusted | `mapping_context`, `knowledge_packs`, the full `resolver`, `cdm_database`, `cdm_engine`, `cdm_session_factory`, `cdm_vocab_engine`, `vector_store`, `embedding_backend_factory`, `embedding_model_backend_factory`, and `chat_backend_factory`. |
+
+The scoped resolver accepts exact database, model, and vector store names
+written as top-level string values in that plugin's own `[tools.<name>]`
+section. A name supplied only by a package default, another section, or a
+list does not grant access. For example, `database = "catalogue_db"` grants
+`resolve_database("catalogue_db")` if `[databases.catalogue_db]` is configured.
+An out-of-scope call raises `GroundworkersError` with a message such as
+“Resource 'other_db' is outside the plugin's config. Name it in
+[tools.my_plugin] or add the plugin to trusted_plugins in
+[tools.groundworkers].” If the error propagates from `build()`, Groundworkers
+records an issue such as `resource outside plugin config (other_db)` in
+`system_status`.
+
+Accessing a trusted-only field from a restricted context raises
+`GroundworkersError`. For example, “Plugin 'my_plugin' cannot access
+'cdm_engine' in a restricted context. Add the plugin to trusted_plugins in
+[tools.groundworkers].” If the error propagates from `build()`, Groundworkers
+records an issue such as `needs trusted_plugins (cdm_engine)` in
+`system_status` and continues startup without that plugin. A trusted
+optional field can be `None` when its backend is unavailable.
+
 ## Start from the use case
 
-A plugin's configuration should follow from what it needs to be able to complete its task. 
-
-Work through each requirement before writing the class.
-
-For example, a plugin recommending comparator cohorts might reason like this.
-
-**Reuse a resource Groundworkers already resolved.** Nothing to declare — read it straight off `PluginContext` inside `build()`:
+Reuse a host capability when it fits what the plugin needs.
 
 | Use case | What you need | How you get it |
 |---|---|---|
-| Look up existing OMOP concepts | Read access through Groundworkers' routed vocabulary session | `context.cdm_session_factory` / `context.resolver` |
-| Rank or filter by similarity to concepts Groundworkers already embedded | The concept embeddings Groundworkers already populated, via omop-emb | `context.vector_store` + `context.embedding_backend_factory` |
-| Ask an LLM to help decide something | The chat model Groundworkers already configured, via omop-llm | `context.chat_backend_factory` |
+| Ground text or get candidate bundles | The host's mapping and grounding services | `context.mapping_context` |
+| Run role-routed OMOP queries | The host's CDM session factory | `context.cdm_session_factory` (trusted) |
+| Rank or filter by similarity to concepts Groundworkers already embedded | The concept embeddings Groundworkers already populated, via omop-emb | `context.vector_store` and `context.embedding_backend_factory` (trusted) |
+| Ask an LLM to help decide something | The chat model Groundworkers already configured, via omop-llm | `context.chat_backend_factory` (trusted) |
 
 **Create something this plugin owns.** Each becomes a field on its own `PackageConfigBase` — see [Package configuration](#package-configuration):
 
@@ -79,14 +106,23 @@ For example, a plugin recommending comparator cohorts might reason like this.
 
 The concept-embedding row and the free-text-embedding row look similar but are not the same decision: the first reuses a vector store Groundworkers already populated with OMOP concepts; the second stands up an independent embedding model and vector store for data that was never a concept to begin with. Reusing `context.vector_store` for the second case would put unrelated vectors in Groundworkers' own concept index.
 
-### Assumptions this table is making
+### Mapping and vocabulary access
 
-- **Vocabulary only, so far.** Every example above reads OMOP vocabulary: concepts, concept relationships, concept embeddings, or the host's shared grounding cascade. `context.cdm_session_factory` routes vocabulary and primary roles, including on split-vocabulary deployments. Clinical/person-level queries need a database role explicitly configured for them.
-- **Shared mapping access.** `PluginContext.mapping_context` is an optional,read-only capability façade over the host's mapping and grounding policy. Use its operations when a plugin needs candidate bundles, text grounding, or concept context. `concept_shared_standard_ancestor(concept_ids, max_depth=5, concept_class_ids=None, vocabulary_ids=None, limit=10, offset=0)` selects from complete stored ancestry with active standard targets, optional exact catalogue constraints and explicit nearest-distance ties. Depth is stored minimum separation (0..20), including distinct zero-distance ancestors. Pagination affects display only. Empty constraints are invalid. The response retains `found`, `selected_ancestor` and `selection_reason` and adds status, evidence, constraints and complete-set counts. The same capability is exposed as an MCP tool with a typed envelope; plugin callers retain the transport-neutral dictionary. The underlying vocabulary, graph, and service objects are deliberately not exposed. Do not construct a second `omop-graph` or vocabulary adapter from `context.cdm_engine`. The field is `None` only when the host did not compose services for the plugin context.
+`PluginContext.mapping_context` is a read-only façade over the host's mapping
+and grounding policy. Use it for candidate bundles, text grounding, or concept
+context. `concept_shared_standard_ancestor(concept_ids, max_depth=5, concept_class_ids=None, vocabulary_ids=None, limit=10, offset=0)`
+selects from complete stored ancestry with active standard targets, optional
+exact catalogue constraints and explicit nearest-distance ties. Depth is
+stored minimum separation (0..20), including distinct zero-distance ancestors.
+Pagination affects display only. Empty constraints are invalid. Plugin callers
+receive a transport-neutral dictionary with the selection, status, evidence,
+constraints, and complete-set counts.
 
 ## Build and register a new plugin
 
-`build()` receives `PluginContext`. The context provides the resolved CDM database and primary engine, routed `cdm_session_factory`, vocabulary engine, vector store, shared lazy model backend factories, the optional read-only `mapping_context`, and a deliberately narrow resolver for independent named OA resources. Return `None` when a prerequisite is unavailable. Groundworkers then keeps serving its core capabilities and reports why the plugin was not activated.
+`build()` receives the plugin's `PluginContext` and validated configuration.
+Return `None` when a prerequisite is unavailable. Groundworkers keeps serving
+its core capabilities and reports the inactive plugin.
 
 `build()` runs during start-up, before Groundworkers serves anything, and has no
 overall time limit. Keep it fast and bounded: defer slow work, and set timeouts
@@ -95,7 +131,11 @@ seconds by default; set `PGCONNECT_TIMEOUT` or `connect_timeout` in the resource
 URL to change this. `system_status` shows how long each plugin took to build
 and, for a failed build, the type of error, such as `ConnectionTimeout`.
 
-Use `context.cdm_session_factory` for role-tagged OMOP queries. `context.cdm_engine` remains available for primary-role access. On split-vocabulary stacks, plugins must use the routed factory; an Engine-based OmopGraphAdapter or DomainNameResolver cannot route vocabulary queries and will fail with upgrade guidance.
+Trusted plugins use `context.cdm_session_factory` for role-tagged OMOP queries,
+including split-vocabulary deployments. `context.cdm_engine` provides
+primary-role access. Runtime PostgreSQL CDM and vocabulary sessions default to
+read-only. A database the plugin resolves and opens itself follows its own
+connection policy.
 
 Plugins may pass `toolsets=("my_toolset",)` to `server.tool()` to declare their
 own toolsets. When omitted or empty during plugin registration, the server uses
@@ -135,7 +175,7 @@ sequenceDiagram
     Note over GW,P: 2.
 
     GW->>P: Resolve its config class into validated settings
-    GW->>P: build(shared connections, those settings)
+    GW->>P: build(plugin context, those settings)
     P-->>GW: its own service object (or "not available")
 
     GW->>P: register(shared MCP server, that service object)
@@ -260,4 +300,6 @@ The command prints a JSON report and exits with status 1 if any linter reports a
 
 Groundworkers discovers plugins once per application build, validates their identities, resolves their configuration, and builds their state. If multiple plugins use the same name, Groundworkers skips all of them. If MCP registration fails, Groundworkers discards the tools, prompts, and resources added during that registration.
 
-`system_status` and `groundworkers --describe` list active plugins and short reasons for skipped plugins. Use the host logs for details.
+`system_status` and `groundworkers --describe` list active plugins and short
+reasons for skipped plugins. `system_status` also lists the assigned context
+tier for each discovered plugin. Use the host logs for details.

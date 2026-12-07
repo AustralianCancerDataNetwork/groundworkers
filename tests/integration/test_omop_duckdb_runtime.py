@@ -782,12 +782,17 @@ def test_plugin_readiness_releases_host_files_before_preparation(
 ):
     from types import SimpleNamespace
 
+    from oa_configurator import load_stack_config
+
     from groundworkers.app import load_plugin_readiness
     from groundworkers.application.setup.embedding_setup import (
         initialize_embedding_store,
     )
     from groundworkers.plugins import PluginReadinessResult, PluginReadinessState
 
+    stack = load_stack_config(preparation_config)
+    stack.tools["groundworkers"]["trusted_plugins"] = ["preparation_probe"]
+    save_stack_config(stack, preparation_config)
     snapshot = load_configuration(config_path=preparation_config)
     assert initialize_embedding_store(snapshot).reachable
 

@@ -91,6 +91,7 @@ def register_system_tools(
     plugins: Mapping[str, object] | None = None,
     plugin_issues: Mapping[str, str] | None = None,
     plugin_build_seconds: Mapping[str, float] | None = None,
+    plugin_tiers: Mapping[str, str] | None = None,
 ) -> None:
     adapters = adapters or Adapters()
     graph_adapter = adapters.omop_graph
@@ -249,6 +250,7 @@ def register_system_tools(
         components["plugins"] = {
             "loaded": sorted(plugins or {}),
             "issues": dict(sorted((plugin_issues or {}).items())),
+            "tiers": dict(sorted((plugin_tiers or {}).items())),
             "build_seconds": {
                 name: round(seconds, 2)
                 for name, seconds in sorted((plugin_build_seconds or {}).items())

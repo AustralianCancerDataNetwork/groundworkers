@@ -174,6 +174,16 @@ class GroundworkersConfig(PackageConfigBase):
         ),
     )
 
+    # -- Plugins ------------------------------------------------------------
+
+    trusted_plugins: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Plugin names allowed to use the full host context. "
+            "Other plugins receive a restricted context."
+        ),
+    )
+
     @field_validator("rest_base_path")
     @classmethod
     def validate_rest_base_path(cls, value: str) -> str:

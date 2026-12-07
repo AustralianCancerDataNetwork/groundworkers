@@ -180,7 +180,7 @@ def test_system_status_overall_unavailable_when_no_adapters_configured():
     result = server.call("system_status")
     assert result["overall"] == "unavailable"
     assert result["components"] == {
-        "plugins": {"loaded": [], "issues": {}, "build_seconds": {}}
+        "plugins": {"loaded": [], "issues": {}, "tiers": {}, "build_seconds": {}}
     }
 
 
