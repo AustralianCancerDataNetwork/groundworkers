@@ -37,14 +37,14 @@ Runs the tiered grounding pipeline and returns:
 - `results`: ranked serialized concepts with grounding scores
 - `grounding_explanation`: matched tier, embedding usage, and the applied ancestry constraint
 
-Resolver tiers are tried in this order:
+Groundworkers tries resolver tiers in this order, independent of omop-graph's ranking within a resolver's matches:
 
 1. exact label and synonym matches
 2. full-text label and synonym matches
 3. embedding retrieval, when an embedding client is wired into `OmopGraphAdapter`
 4. partial label and synonym matches, when the search space is already constrained enough to keep them practical
 
-Omit `parent_ids` or pass an empty sequence to ground without an ancestry constraint. Domain and vocabulary constraints still apply. With a non-empty `parent_ids`, results must be descendants of at least one listed concept.
+Omit `parent_ids` or pass an empty sequence to ground without an ancestry constraint. Domain and vocabulary constraints still apply. With a non-empty `parent_ids`, results must be descendants of at least one listed concept. Stored `concept_ancestor` rows with zero separation between distinct IDs count as ancestry for this check.
 
 ### Ground a coded answer
 

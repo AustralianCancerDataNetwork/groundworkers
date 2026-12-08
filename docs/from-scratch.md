@@ -73,6 +73,14 @@ You can use basic vocabulary operations before preparing every index. Prepare th
 
 For DuckDB, **Graph → Prepare graph** can load relationship classification. Stop services and close other readers using the CDM file before starting it. PostgreSQL full-text, GIN/trigram indexes and CLUSTER maintenance do not apply to DuckDB and are disabled in this wizard.
 
+After upgrading to a new major version of `omop-graph`, reload the classification for the configured CDM before starting Groundworkers:
+
+```bash
+omop-graph relationship-classification
+```
+
+The classification tables change between major versions and cannot be reused across them.
+
 ## 5. Add embeddings (optional)
 
 Embedding search needs a named embedding model, a named vector store, and vectors for the concepts you want to search. The query model must be compatible with the stored vectors.

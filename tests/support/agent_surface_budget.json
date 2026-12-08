@@ -1,5 +1,5 @@
 {
-  "max_model_visible_tool_chars": 37106,
+  "max_model_visible_tool_chars": 38400,
   "max_instructions_chars": 1050,
   "history": [
     {
@@ -9,6 +9,22 @@
       "max_model_visible_tool_chars": 37106,
       "max_instructions_chars": 1050,
       "reason": "Committed reference surface; ceilings carried over."
+    },
+    {
+      "date": "2026-12-08",
+      "model_visible_tool_chars": 38058,
+      "instructions_chars": 952,
+      "max_model_visible_tool_chars": 38150,
+      "max_instructions_chars": 1050,
+      "reason": "Document omop-graph 5.0 predicate, ancestry, path-depth and grounding contracts in the MCP tool descriptions."
+    },
+    {
+      "date": "2026-12-08",
+      "model_visible_tool_chars": 38292,
+      "instructions_chars": 952,
+      "max_model_visible_tool_chars": 38400,
+      "max_instructions_chars": 1050,
+      "reason": "Describe that concept_by_code returns all matching concepts for shared codes and that named relationship IDs can select METADATA edges."
     }
   ]
 }

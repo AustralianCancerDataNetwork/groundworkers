@@ -7,7 +7,10 @@ from oa_configurator import CDMDatabaseConfig, ConnectionConfig, Resolver
 from omop_alchemy.cdm.model.vocabulary import Concept, Concept_Relationship
 from omop_alchemy.config import create_cdm_engines
 from omop_alchemy.cross_database import cdm_sessionmaker
-from omop_graph.extensions.omop_alchemy import RelationshipMapping
+from omop_graph.extensions.relationship_classification import (
+    RelationshipClass,
+    RelationshipMapping,
+)
 
 from groundworkers.services.graph import GraphService
 from tests.support.stack_config import build_cdm_stack
@@ -27,16 +30,29 @@ def test_classified_edges_use_canonical_nested_concept_payload(
         )
     resolved = Resolver(stack).resolve_database("cdm_db")
     primary, vocab = create_cdm_engines(resolved, register_claims=False)
+    RelationshipClass.__table__.create(primary)
     RelationshipMapping.__table__.create(primary)
     Concept.__table__.create(vocab)
     Concept_Relationship.__table__.create(vocab)
     with primary.begin() as connection:
+        connection.execute(
+            RelationshipClass.__table__.insert(),
+            {
+                "predicate_kind": "Association",
+                "predicate_subkind": "Therapeutic",
+                "description": "Therapeutic association",
+                "semantics": "Associated",
+                "inference": "None",
+            },
+        )
         connection.execute(
             RelationshipMapping.__table__.insert(),
             {
                 "relationship_id": "Has therapeutic ingredient",
                 "predicate_kind": "Association",
                 "predicate_subkind": "Therapeutic",
+                "direction": None,
+                "generalises": False,
             },
         )
     with vocab.begin() as connection:

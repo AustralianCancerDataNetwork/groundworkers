@@ -110,8 +110,8 @@ def test_grounding_service_builds_plan_with_explicit_parent_ids() -> None:
     assert request.query == "diabetes"
     assert request.limit == 5
     assert request.constraints.parent_ids == (4002649,)
-    assert request.constraints.search_constraint.domains == ("Condition",)
-    assert request.constraints.search_constraint.vocabularies == ("SNOMED",)
+    assert request.constraints.concept_filter.domains == ("Condition",)
+    assert request.constraints.concept_filter.vocabularies == ("SNOMED",)
     assert request.min_fulltext_overlap == 0.25
     assert [tuple(type(resolver).__name__ for resolver in tier) for tier in request.tiers] == [
         ("ExactLabelResolver", "ExactSynonymResolver"),
@@ -191,7 +191,7 @@ def test_grounding_service_works_through_real_graph_service_facade() -> None:
     # domain canonicalization was delegated through the façade to the adapter
     assert ("canonicalize_domain", "condition") in adapter.calls
     call = _run_ground_tier_call(adapter)
-    assert call["constraints"].search_constraint.domains == ("Condition",)
+    assert call["constraints"].concept_filter.domains == ("Condition",)
     # the embedding tier was selected via the delegated embedding_resolver_active property
     assert result["grounding_explanation"]["used_embedding"] is True
     assert result["results"][0]["concept_id"] == 201826

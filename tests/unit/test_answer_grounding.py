@@ -97,9 +97,23 @@ def _ids(result):
 def test_match_within_agrees_with_exact_resolvers(cdm, query, step, resolver, expected):
     with cdm.engine.begin() as conn:
         conn.exec_driver_sql(
-            """create table terms.relationship_mapping as select
-            'Maps to' as relationship_id, 'Identity' as predicate_kind,
-            'Maps to' as predicate_subkind"""
+            """create table terms.relationship_class (
+            predicate_kind text, predicate_subkind text, description text,
+            semantics text, inference text)"""
+        )
+        conn.exec_driver_sql(
+            """insert into terms.relationship_class values
+            ('Identity', 'Exact equivalence', 'Exact mapping',
+             'Interchangeable', 'Cross-vocabulary linking')"""
+        )
+        conn.exec_driver_sql(
+            """create table terms.relationship_mapping (
+            relationship_id text, predicate_kind text, predicate_subkind text,
+            direction text, generalises boolean)"""
+        )
+        conn.exec_driver_sql(
+            """insert into terms.relationship_mapping values
+            ('Maps to', 'Identity', 'Exact equivalence', NULL, false)"""
         )
         conn.exec_driver_sql(
             """insert into terms.concept values

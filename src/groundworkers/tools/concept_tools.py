@@ -202,9 +202,11 @@ def register_concept_tools(
             str, Field(description="The code as it appears in that vocabulary.")
         ],
     ) -> dict[str, Any]:
-        """Look up one concept by vocabulary_id and concept_code. Use it for codes that appear in
-        the source data or in tool results. Codes recalled from memory are often wrong; to find
-        a concept by its meaning, search with concept_candidate_bundle."""
+        """Look up concepts by vocabulary_id and concept_code. A shared code can match multiple
+        concepts; valid concepts are returned when any exist, otherwise all matching concepts are
+        returned. Use it for codes that appear in source data or tool results. Codes recalled from
+        memory are often wrong; to find a concept by its meaning, search with
+        concept_candidate_bundle."""
         if not vocabulary_id.strip():
             return {
                 "error": True,
@@ -366,13 +368,13 @@ def register_concept_tools(
         relationship_ids: Annotated[
             list[str] | None,
             Field(
-                description='Keep only these relationship IDs, for example "Maps to" or "Is a".'
+                description='Keep only these relationship IDs, for example "Maps to", "Is a", or "Has Module".'
             ),
         ] = None,
         predicate_kinds: Annotated[
             list[str] | None,
             Field(
-                description="Relationship kinds; an unknown kind is rejected with the valid values."
+                description="Relationship kinds, including METADATA; an unknown kind is rejected. METADATA is omitted by default."
             ),
         ] = None,
     ) -> dict[str, Any]:
@@ -381,7 +383,10 @@ def register_concept_tools(
         with `relationship_ids` or `predicate_kinds`. Rows sort mapping relationships first,
         then hierarchy, then other relationships; each group sorts by relationship and concept ID.
 
-        Cross-domain edges are included.
+        Cross-domain edges are included. The default omits METADATA relationships such as
+        module and status bookkeeping; pass `predicate_kinds=["METADATA"]` to include them, or
+        name a specific metadata relationship with `relationship_ids` (for example, "Has Module").
+        An empty `predicate_kinds` list selects no kinds.
         """
         if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:
             return {
@@ -414,8 +419,11 @@ def register_concept_tools(
         allow_hierarchical_traversal: bool = False,
         max_depth: Annotated[int, Field(ge=2, le=15)] = 8,
     ) -> dict[str, Any]:
-        """Shortest equivalence path between two concepts over identity edges (Maps to, same_as,
-        cross-vocabulary equivalence and replacement links). With
+        """Shortest equivalence path between two concepts over classified IDENTITY edges such as
+        Maps to, same_as, and replacement links. Identity excludes value mappings, brand names,
+        ATC lateral links, and cross-vocabulary rows that are not equivalences. The default
+        excludes METADATA and does not pass through deprecated concepts. `max_depth` bounds the
+        total number of edges in the path. With
         allow_hierarchical_traversal=true it may also step up or down the hierarchy, so the link
         found can be broader than an exact equivalence."""
         # Identity traversal always allows cross-domain edges and excludes attribute,
@@ -449,9 +457,11 @@ def register_concept_tools(
         max_depth: Annotated[int, Field(ge=2, le=15)] = 8,
         within_domain: bool = True,
     ) -> dict[str, Any]:
-        """Shortest path between two known concepts over any relationship type. within_domain=true
-        (default) keeps both ends of every edge in one domain; set it false to cross domains
-        through attribute edges such as finding site."""
+        """Shortest path between two known concepts over classified relationship types, excluding
+        METADATA by default. `max_depth` bounds the total number of edges in the path. Deprecated
+        concepts are not used as intermediate nodes by default. `within_domain=true` (default)
+        keeps both ends of every edge in one domain; set it false to cross domains through
+        attribute edges such as finding site."""
         if any(
             not 1 <= value <= MAX_OMOP_CONCEPT_ID for value in (source_id, target_id)
         ):
@@ -481,7 +491,7 @@ def register_concept_tools(
         predicate_kinds: Annotated[
             list[str] | None,
             Field(
-                description="Relationship kinds; an unknown kind is rejected with the valid values."
+                description="Relationship kinds, including METADATA; an unknown kind is rejected. METADATA is omitted by default."
             ),
         ] = None,
         max_nodes: Annotated[
@@ -497,9 +507,11 @@ def register_concept_tools(
         """Explore linked concepts across relationship types and domains, up to four hops. Use
         when the relation is unknown; use concept_path for a route or ancestors/descendants for
         hierarchy. `max_nodes` counts the start; neighbors may include `invalid_reason`.
+        METADATA relationships are omitted by default; request `predicate_kinds=["METADATA"]` to
+        include module, status, and other bookkeeping links. An empty kind list selects no edges.
         When a result is cut to fit, request fewer nodes or set include_edges=false."""
         # Follow outgoing edges across domains. predicate_kinds accepts HIERARCHY,
-        # IDENTITY, ATTRIBUTE, COMPOSITION and ASSOCIATION. terminated_early and
+        # IDENTITY, ATTRIBUTE, COMPOSITION, ASSOCIATION and METADATA. terminated_early and
         # terminated_reason disclose truncation.
         # include_edges retains discovered-subgraph edges and their predicate_kind.
         if not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID:

@@ -49,7 +49,7 @@ def _constraint_for(**kwargs) -> ConceptFilter | None:
     service = ConceptGroundingService(graph)
     call = {"limit": 5, "domain": None, "vocabulary_id": None, **kwargs}
     service.ground("diabetes", **call)
-    return graph.plans[0].constraints.search_constraint
+    return graph.plans[0].constraints.concept_filter
 
 
 def _tier_names(graph: RecordingGraph) -> list[tuple[str, ...]]:

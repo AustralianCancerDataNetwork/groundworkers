@@ -67,19 +67,31 @@ class Oracle:
     def __init__(self, config_path: str | None) -> None:
         self.config_path = config_path
         self._engine: Engine | None = None
+        self._primary_engine: Engine | None = None
         self._engines: tuple[Engine, ...] = ()
 
+    def _ensure_engines(self) -> None:
+        if self._primary_engine is not None and self._engine is not None:
+            return
+        from groundworkers._env import load_environment
+
+        load_environment()
+        from groundworkers.bootstrap import build_app_config
+
+        config = build_app_config(config_path=self.config_path)
+        self._primary_engine = config.cdm_engine
+        self._engine = config.cdm_vocab_engine
+        self._engines = tuple(dict.fromkeys((self._primary_engine, self._engine)))
+
     def _vocabulary_engine(self) -> Engine:
-        if self._engine is None:
-            from groundworkers._env import load_environment
-
-            load_environment()
-            from groundworkers.bootstrap import build_app_config
-
-            config = build_app_config(config_path=self.config_path)
-            self._engine = config.cdm_vocab_engine
-            self._engines = tuple(dict.fromkeys((config.cdm_engine, self._engine)))
+        self._ensure_engines()
+        assert self._engine is not None
         return self._engine
+
+    def _primary_role_engine(self) -> Engine:
+        self._ensure_engines()
+        assert self._primary_engine is not None
+        return self._primary_engine
 
     def close(self) -> None:
         for engine in self._engines:
@@ -97,6 +109,21 @@ class Oracle:
         )
         with self._vocabulary_engine().connect() as connection:
             return sorted(ids.difference(connection.scalars(stmt)))
+
+    def relationship_total(self, concept_id: int) -> dict[str, int]:
+        """Count classified non-METADATA relationship rows in both directions."""
+        from omop_alchemy.cdm.model.vocabulary import Concept_Relationship
+
+        relationship_ids = _non_metadata_relationship_ids(self._primary_role_engine())
+        engine = self._vocabulary_engine()
+        return {
+            "outbound": _relationship_row_count(
+                engine, Concept_Relationship.concept_id_1, concept_id, relationship_ids
+            ),
+            "inbound": _relationship_row_count(
+                engine, Concept_Relationship.concept_id_2, concept_id, relationship_ids
+            ),
+        }
 
 
 class Client:
@@ -136,6 +163,38 @@ def _row_field(row: Any, path: str) -> Any:
 
 
 _ABSENT = object()
+
+
+def _non_metadata_relationship_ids(engine: Engine) -> tuple[str, ...]:
+    from omop_graph.extensions.relationship_classification import (
+        PredicateKind,
+        RelationshipMapping,
+    )
+    from sqlalchemy import select
+
+    statement = select(RelationshipMapping.relationship_id).where(
+        RelationshipMapping.predicate_kind != PredicateKind.METADATA
+    )
+    with engine.connect() as connection:
+        return tuple(connection.scalars(statement))
+
+
+def _relationship_row_count(
+    engine: Engine, concept_column: Any, concept_id: int, relationship_ids: tuple[str, ...]
+) -> int:
+    from omop_alchemy.cdm.model.vocabulary import Concept_Relationship
+    from sqlalchemy import func, select
+
+    statement = (
+        select(func.count())
+        .select_from(Concept_Relationship)
+        .where(
+            concept_column == concept_id,
+            Concept_Relationship.relationship_id.in_(relationship_ids),
+        )
+    )
+    with engine.connect() as connection:
+        return int(connection.scalar(statement) or 0)
 
 
 def _same_value(actual: Any, expected: Any) -> bool:
@@ -210,6 +269,9 @@ def _check_ids(
 def _check_body(
     name: str, spec: dict[str, Any], body: Any, oracle: Oracle
 ) -> CheckResult:
+    if name == "matches_database":
+        return _check_matches_database(spec, body, oracle)
+
     path = spec["path"]
     try:
         value = resolve(body, path)
@@ -235,6 +297,36 @@ def _check_body(
     if name == "row":
         return _check_row(value, spec)
     return _check_ids(name, _response_ids(value, path), spec, oracle)
+
+
+def _check_matches_database(
+    spec: dict[str, Any], body: Any, oracle: Oracle
+) -> CheckResult:
+    if spec["count"] != "relationship_total":
+        raise ValueError(f"unknown database count {spec['count']!r}")
+    counts = oracle.relationship_total(spec["concept_id"])
+    database_counts = {**counts, "total": counts["outbound"] + counts["inbound"]}
+    fields = spec.get(
+        "fields",
+        {
+            "total": "total",
+            "outbound": "direction_totals.outbound",
+            "inbound": "direction_totals.inbound",
+        },
+    )
+    comparisons = []
+    matched = True
+    for field, path in fields.items():
+        if field not in database_counts:
+            raise ValueError(f"unknown relationship count field {field!r}")
+        try:
+            actual = resolve(body, path)
+        except Missing:
+            actual = _ABSENT
+        expected = database_counts[field]
+        matched = matched and _same_value(actual, expected)
+        comparisons.append(f"{path}={actual!r} (database {field}={expected})")
+    return (PASS if matched else FAIL), "; ".join(comparisons)
 
 
 def _check_any_of(
@@ -280,6 +372,7 @@ def check_call(
         "ids_include",
         "ids_exclude",
         "all_descend_from",
+        "matches_database",
     }:
         raise ValueError(f"unknown check {name!r}")
     if rejected:

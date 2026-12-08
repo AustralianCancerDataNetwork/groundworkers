@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9251,
+    "approx_model_visible_tokens": 9573,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 37005,
+    "model_visible_tool_chars": 38292,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
     "tools_exposing_model_name": 0,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 50634,
+    "total_tool_chars": 51940,
     "unbounded_numeric_params": 20
   },
   "tool_metrics": {
@@ -157,25 +157,25 @@
       ]
     },
     "concept_by_code": {
-      "chars": 850,
-      "description_chars": 238,
+      "chars": 975,
+      "description_chars": 361,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 351,
-      "model_visible_chars": 604,
+      "model_visible_chars": 727,
       "output_schema_chars": 81,
       "params": 2,
       "unbounded_numeric_params": []
     },
     "concept_candidate_bundle": {
-      "chars": 3236,
+      "chars": 3263,
       "description_chars": 487,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 2467,
-      "model_visible_chars": 2978,
+      "input_schema_chars": 2494,
+      "model_visible_chars": 3005,
       "output_schema_chars": 90,
       "params": 15,
       "unbounded_numeric_params": []
@@ -196,13 +196,13 @@
       ]
     },
     "concept_equivalency_path": {
-      "chars": 968,
-      "description_chars": 280,
+      "chars": 1213,
+      "description_chars": 522,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 408,
-      "model_visible_chars": 712,
+      "model_visible_chars": 954,
       "output_schema_chars": 90,
       "params": 4,
       "unbounded_numeric_params": [
@@ -239,13 +239,13 @@
       ]
     },
     "concept_ground": {
-      "chars": 2393,
-      "description_chars": 590,
+      "chars": 2534,
+      "description_chars": 669,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 1539,
-      "model_visible_chars": 2143,
+      "input_schema_chars": 1600,
+      "model_visible_chars": 2283,
       "output_schema_chars": 80,
       "params": 9,
       "unbounded_numeric_params": []
@@ -301,13 +301,13 @@
       "unbounded_numeric_params": []
     },
     "concept_nearest_standard_ancestor": {
-      "chars": 1707,
+      "chars": 1719,
       "description_chars": 195,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 1215,
-      "model_visible_chars": 1443,
+      "input_schema_chars": 1227,
+      "model_visible_chars": 1455,
       "output_schema_chars": 99,
       "params": 7,
       "unbounded_numeric_params": [
@@ -315,13 +315,13 @@
       ]
     },
     "concept_neighbors": {
-      "chars": 1278,
-      "description_chars": 329,
+      "chars": 1491,
+      "description_chars": 508,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 683,
-      "model_visible_chars": 1029,
+      "input_schema_chars": 713,
+      "model_visible_chars": 1238,
       "output_schema_chars": 83,
       "params": 5,
       "unbounded_numeric_params": [
@@ -329,13 +329,13 @@
       ]
     },
     "concept_path": {
-      "chars": 838,
-      "description_chars": 218,
+      "chars": 1006,
+      "description_chars": 384,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 365,
-      "model_visible_chars": 595,
+      "model_visible_chars": 761,
       "output_schema_chars": 78,
       "params": 4,
       "unbounded_numeric_params": [
@@ -344,13 +344,13 @@
       ]
     },
     "concept_relationships": {
-      "chars": 1396,
-      "description_chars": 373,
+      "chars": 1727,
+      "description_chars": 650,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 747,
-      "model_visible_chars": 1141,
+      "input_schema_chars": 794,
+      "model_visible_chars": 1465,
       "output_schema_chars": 87,
       "params": 4,
       "unbounded_numeric_params": [
@@ -396,13 +396,13 @@
       ]
     },
     "concept_search_normalized": {
-      "chars": 2130,
+      "chars": 2174,
       "description_chars": 196,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
-      "input_schema_chars": 1653,
-      "model_visible_chars": 1874,
+      "input_schema_chars": 1697,
+      "model_visible_chars": 1918,
       "output_schema_chars": 91,
       "params": 10,
       "unbounded_numeric_params": []
@@ -744,7 +744,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Look up one concept by vocabulary_id and concept_code. Use it for codes that appear in\nthe source data or in tool results. Codes recalled from memory are often wrong; to find\na concept by its meaning, search with concept_candidate_bundle.",
+      "description": "Look up concepts by vocabulary_id and concept_code. A shared code can match multiple\nconcepts; valid concepts are returned when any exist, otherwise all matching concepts are\nreturned. Use it for codes that appear in source data or tool results. Codes recalled from\nmemory are often wrong; to find a concept by its meaning, search with\nconcept_candidate_bundle.",
       "inputSchema": {
         "properties": {
           "concept_code": {
@@ -864,7 +864,7 @@
               }
             ],
             "default": null,
-            "description": "Keep only concepts under these concept_ids in every channel.",
+            "description": "Keep concepts below these IDs in stored ancestry; distinct zero-separation links count.",
             "title": "Parent Ids"
           },
           "per_channel_limit": {
@@ -991,7 +991,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Shortest equivalence path between two concepts over identity edges (Maps to, same_as,\ncross-vocabulary equivalence and replacement links). With\nallow_hierarchical_traversal=true it may also step up or down the hierarchy, so the link\nfound can be broader than an exact equivalence.",
+      "description": "Shortest equivalence path between two concepts over classified IDENTITY edges such as\nMaps to, same_as, and replacement links. Identity excludes value mappings, brand names,\nATC lateral links, and cross-vocabulary rows that are not equivalences. The default\nexcludes METADATA and does not pass through deprecated concepts. `max_depth` bounds the\ntotal number of edges in the path. With\nallow_hierarchical_traversal=true it may also step up or down the hierarchy, so the link\nfound can be broader than an exact equivalence.",
       "inputSchema": {
         "properties": {
           "allow_hierarchical_traversal": {
@@ -1126,7 +1126,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Quick resolver: ranked candidates from the first resolver tier that matches (exact, then\nfull-text, then embedding, then partial), so it can stop at a short or broad name. Use\nit for a fast lead; use concept_candidate_bundle for a broad candidate set. By default\nnon-standard matches are resolved to standard via Maps to (standardized_from shows the\nsource). classification_concept ('C') results are hierarchy nodes, not mapping targets.\n\nSupply question_concept_id to ground an answer within its question's list.\nCheck grounding_explanation.answer_status before using any answer candidate.",
+      "description": "Quick resolver: ranked candidates from the first resolver tier that matches (exact, then\nfull-text, then embedding, then partial), so it can stop at a short or broad name. Use\nit for a fast lead; use concept_candidate_bundle for a broad candidate set. By default\nnon-standard matches are resolved to standard via Maps to (standardized_from shows the\nsource). `parent_ids` checks stored ancestry, including distinct zero-separation links.\nclassification_concept ('C') results are hierarchy nodes, not mapping targets.\n\nSupply question_concept_id to ground an answer within its question's list.\nCheck grounding_explanation.answer_status before using any answer candidate.",
       "inputSchema": {
         "properties": {
           "active_only": {
@@ -1175,7 +1175,7 @@
               }
             ],
             "default": null,
-            "description": "Keep only descendants of these concept_ids.",
+            "description": "Keep only concepts below these concept_ids in stored ancestry; distinct zero-separation ancestry counts.",
             "title": "Parent Ids"
           },
           "query": {
@@ -1501,7 +1501,7 @@
               }
             ],
             "default": null,
-            "description": "Keep only grounded seeds in query mode that are descendants of these concept_ids.",
+            "description": "Keep grounded seeds below these IDs in stored ancestry; distinct zero-separation links count.",
             "title": "Parent Ids"
           },
           "query": {
@@ -1548,7 +1548,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Explore linked concepts across relationship types and domains, up to four hops. Use\nwhen the relation is unknown; use concept_path for a route or ancestors/descendants for\nhierarchy. `max_nodes` counts the start; neighbors may include `invalid_reason`.\nWhen a result is cut to fit, request fewer nodes or set include_edges=false.",
+      "description": "Explore linked concepts across relationship types and domains, up to four hops. Use\nwhen the relation is unknown; use concept_path for a route or ancestors/descendants for\nhierarchy. `max_nodes` counts the start; neighbors may include `invalid_reason`.\nMETADATA relationships are omitted by default; request `predicate_kinds=[\"METADATA\"]` to\ninclude module, status, and other bookkeeping links. An empty kind list selects no edges.\nWhen a result is cut to fit, request fewer nodes or set include_edges=false.",
       "inputSchema": {
         "properties": {
           "concept_id": {
@@ -1588,7 +1588,7 @@
               }
             ],
             "default": null,
-            "description": "Relationship kinds; an unknown kind is rejected with the valid values.",
+            "description": "Relationship kinds, including METADATA; an unknown kind is rejected. METADATA is omitted by default.",
             "title": "Predicate Kinds"
           }
         },
@@ -1612,7 +1612,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Shortest path between two known concepts over any relationship type. within_domain=true\n(default) keeps both ends of every edge in one domain; set it false to cross domains\nthrough attribute edges such as finding site.",
+      "description": "Shortest path between two known concepts over classified relationship types, excluding\nMETADATA by default. `max_depth` bounds the total number of edges in the path. Deprecated\nconcepts are not used as intermediate nodes by default. `within_domain=true` (default)\nkeeps both ends of every edge in one domain; set it false to cross domains through\nattribute edges such as finding site.",
       "inputSchema": {
         "properties": {
           "max_depth": {
@@ -1657,7 +1657,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Lists direct relationships by direction, up to 50 rows each (`limit` 1..500).\n`truncated` and `relationship_counts` show matching rows omitted by the limit. Filter\nwith `relationship_ids` or `predicate_kinds`. Rows sort mapping relationships first,\nthen hierarchy, then other relationships; each group sorts by relationship and concept ID.\n\nCross-domain edges are included.",
+      "description": "Lists direct relationships by direction, up to 50 rows each (`limit` 1..500).\n`truncated` and `relationship_counts` show matching rows omitted by the limit. Filter\nwith `relationship_ids` or `predicate_kinds`. Rows sort mapping relationships first,\nthen hierarchy, then other relationships; each group sorts by relationship and concept ID.\n\nCross-domain edges are included. The default omits METADATA relationships such as\nmodule and status bookkeeping; pass `predicate_kinds=[\"METADATA\"]` to include them, or\nname a specific metadata relationship with `relationship_ids` (for example, \"Has Module\").\nAn empty `predicate_kinds` list selects no kinds.",
       "inputSchema": {
         "properties": {
           "concept_id": {
@@ -1686,7 +1686,7 @@
               }
             ],
             "default": null,
-            "description": "Relationship kinds; an unknown kind is rejected with the valid values.",
+            "description": "Relationship kinds, including METADATA; an unknown kind is rejected. METADATA is omitted by default.",
             "title": "Predicate Kinds"
           },
           "relationship_ids": {
@@ -1702,7 +1702,7 @@
               }
             ],
             "default": null,
-            "description": "Keep only these relationship IDs, for example \"Maps to\" or \"Is a\".",
+            "description": "Keep only these relationship IDs, for example \"Maps to\", \"Is a\", or \"Has Module\".",
             "title": "Relationship Ids"
           }
         },
@@ -2002,7 +2002,7 @@
               }
             ],
             "default": null,
-            "description": "Keep only descendants of these concept_ids.",
+            "description": "Keep concepts below these IDs in stored ancestry; distinct zero-separation links count.",
             "title": "Parent Ids"
           },
           "query": {

@@ -765,6 +765,19 @@ def test_concept_by_code_always_returns_list_shape():
     assert result["concepts"][0]["concept_name"] == "Matched concept"
 
 
+def test_concept_by_code_returns_all_shared_code_matches():
+    adapter = StubGraphAdapter()
+    adapter.get_concept_by_code = Mock(
+        return_value=[_concept(123, name="First"), _concept(456, name="Second")]
+    )
+
+    result = build_server(adapter).call(
+        "concept_by_code", vocabulary_id="SNOMED", concept_code="shared"
+    )
+
+    assert [concept["concept_id"] for concept in result["concepts"]] == [123, 456]
+
+
 # ---------------------------------------------------------------------------
 # concept_ground — updated interface
 # ---------------------------------------------------------------------------

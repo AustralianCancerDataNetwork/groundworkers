@@ -66,40 +66,23 @@ Adapter methods raise `GroundworkersError` on failure. Services propagate those 
 
 The underlying `KnowledgeGraph` is built lazily on first use rather than at server startup. If the database or graph layer is unavailable, callers receive a clear `GroundworkersError` instead of an opaque lower-level exception.
 
-## Temporary stored-ancestry primitive and upstream migration
+## omop-graph behavior
 
-Groundworkers temporarily provides `q_ancestor_rows()` in
-`adapters/_omop_graph_ancestry.py` pending an omop-graph release. It depends only
-on SQLAlchemy and the OMOP model; it contains no Groundworkers selection policy.
-`OmopGraphAdapter.ancestor_rows()` is the stable execution boundary. It returns
-plain rows with descendant ID, ancestor ID and stored minimum/maximum separation.
-Distinct zero-separation ancestors are retained; `include_self` compares IDs.
-`max_separation=0` is supported and empty input returns no rows.
+Groundworkers uses `omop-graph` 5.x. After a major-version upgrade, reload its
+relationship classification with `omop-graph relationship-classification`;
+the classification tables have a versioned schema.
 
-The shared-ancestor service uses `GraphService.get_stored_ancestor_maps()` to batch
-ancestry and strict metadata lookup, adding self at depth zero. Ordinary parent
-and descendant walks retain their existing semantics. Eligible targets must be
-active standard concepts in the input domain. Optional `concept_class_ids` and
-`vocabulary_ids` constrain targets before nearest-common selection. Ranking uses
-the maximum stored minimum separation across inputs; distance ties abstain.
-`common_ancestors` exposes ranked alternatives on successful and tied results.
-Backend failures and missing ancestor metadata raise errors rather than becoming
-no-match results. Concept enrichment elsewhere retains its tolerant default.
+The adapter's `parents()` primitive delegates to `kg.parents()`, which reads
+`concept_ancestor` one level at a time by default. It includes distinct concepts
+stored at zero separation, such as a branded drug and its clinical drug. A
+non-standard concept has no table ancestry by default unless it is standardised.
+Unknown concept IDs become `NOT_FOUND` errors. Groundworkers' batched ancestry
+methods retain their stored minimum and maximum separation values, including
+distinct zero-distance rows.
 
-### Upstream path
-
-1. Move `q_ancestor_rows` and its raw-row contract to omop-graph, with tests for
-   non-self zero distances, self policy, batch input, bounds and empty input.
-2. Add an omop-graph runtime method that executes that query and returns the same
-   four fields. It must preserve stored distances rather than counting BFS hops.
-3. After releasing and pinning that dependency, replace the implementation of
-   `OmopGraphAdapter.ancestor_rows()` with delegation to the upstream method.
-   Remove the temporary module and import; no mapping-service or plugin API
-   change is required. Keep `tests/unit/test_stored_ancestry.py` as the consumer
-   contract and run it against the upstream implementation.
-4. Audit existing upstream `q_concept_potential_ancestor*` helpers separately:
-   their positive-distance filter also excludes non-self zero-separation rows.
-   Do not change those callers' behavior implicitly during migration.
+The graph's default edge filter omits METADATA relationships. An explicit kind
+filter can request them. Path depth bounds the whole path, and deprecated
+concepts are not used as intermediate nodes by default.
 
 Drug-specific ingredient/form/strength checks and broad-match acceptance remain
 in the PBS plugin. Groundworkers makes no global preference between Clinical Drug

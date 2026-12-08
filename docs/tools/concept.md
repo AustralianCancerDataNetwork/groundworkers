@@ -38,7 +38,9 @@ Returns `NOT_FOUND` if the concept ID does not exist.
 
 ## `concept_by_code`
 
-Returns concepts matching a vocabulary ID and concept code pair.
+Returns every concept matching a vocabulary ID and concept code pair. Shared codes can match
+multiple concepts: if at least one match is valid, only valid matches are returned; if none are
+valid, all matching concepts are returned.
 
 ```json
 {"vocabulary_id": "SNOMED", "concept_code": "363358000"}
@@ -69,7 +71,7 @@ Returns stored non-self ancestors up to minimum separation `max_depth` (default 
 
 ---
 
-Ancestry is read directly from the stored OMOP closure, with non-self zero-separation ancestors retained. `max_depth` accepts 0..20 and measures stored minimum separation; invalid values are rejected. The response preserves `ancestors` and reports `ancestry_source`, `distance_metric`, effective `max_depth` and `include_self=false`. `total` counts every ancestor within `max_depth` and `returned` counts the rows in the response. A response that would exceed 64 KB (65,536 bytes) drops the farthest ancestors first and sets `size_limited=true` and `selection_complete=false`; lower `max_depth` to see a complete set. A zero-distance link does not imply interchangeability. Parent/child primitives expose direct graph relationships. Descendant results use the stored `concept_ancestor` table.
+Ancestry is read directly from the stored OMOP closure, with non-self zero-separation ancestors retained. `max_depth` accepts 0..20 and measures stored minimum separation; invalid values are rejected. The response preserves `ancestors` and reports `ancestry_source`, `distance_metric`, effective `max_depth` and `include_self=false`. `total` counts every ancestor within `max_depth` and `returned` counts the rows in the response. A response that would exceed 64 KB (65,536 bytes) drops the farthest ancestors first and sets `size_limited=true` and `selection_complete=false`; lower `max_depth` to see a complete set. A zero-distance link does not imply interchangeability. `concept_ground` and parent-scoped candidate searches count stored zero-distance links when checking `parent_ids`, including a distinct concept that OHDSI stores at level 0. Parent/child primitives expose direct graph relationships. Descendant results use the stored `concept_ancestor` table.
 
 ## `concept_descendants`
 
@@ -105,7 +107,7 @@ Returns descendants from the stored `concept_ancestor` table (default depth 3, r
 
 ## `concept_relationships`
 
-Returns direct relationships (edges) for one concept, grouped by direction. The default limit is 50 rows per direction (`limit` accepts 1..500). `relationship_ids` and `predicate_kinds` filter rows before limiting. Rows sort mapping relationships first, then hierarchy, then other relationships; each group sorts by relationship and concept ID. Edges are not filtered by domain, so cross-domain attribute edges are included.
+Returns direct relationships (edges) for one concept, grouped by direction. The default limit is 50 rows per direction (`limit` accepts 1..500). `relationship_ids` and `predicate_kinds` filter rows before limiting. The default omits METADATA relationships such as module and status bookkeeping; include them by passing `predicate_kinds: ["METADATA"]` or naming a specific relationship with `relationship_ids` (for example, `"Has Module"`). An empty `predicate_kinds` list selects no kinds. Rows sort mapping relationships first, then hierarchy, then other relationships; each group sorts by relationship and concept ID. Edges are not filtered by domain, so cross-domain attribute edges are included.
 
 A response that would exceed 64 KB (65,536 bytes) keeps the same number of leading rows in each direction, so mapping relationships stay. It sets `size_limited=true`, and `returned` and `truncated` describe the rows sent; `direction_totals` and `relationship_counts` still count every matching row. Filter with `relationship_ids` or `predicate_kinds` to see the rest.
 
@@ -175,7 +177,7 @@ A response that would exceed 64 KB (65,536 bytes) keeps the same number of leadi
 
 `relationship_counts` counts matching rows after filters and before the limit. If `truncated` is true, use these counts to choose `relationship_ids` or `predicate_kinds` for a narrower call. A selected group that still exceeds `limit` cannot be paged within this tool.
 
-`predicate_kinds` inputs are case-insensitive; an unknown kind is rejected with the installed valid values.
+`predicate_kinds` inputs are case-insensitive; an unknown kind is rejected with the installed valid values. `METADATA` is accepted as an explicit kind.
 
 ---
 
@@ -194,7 +196,7 @@ Returns the shortest path between two concepts traversing only identity (and opt
 
 All parameters except `source_id` and `target_id` are optional.
 
-`allow_hierarchical_traversal=false` (default): only IDENTITY predicates, including `Maps to`, `Concept same_as`, cross-vocabulary equivalence and replacement links. `Concept poss_eq` is an ASSOCIATION predicate and is excluded.
+`allow_hierarchical_traversal=false` (default): only classified IDENTITY predicates, including `Maps to`, exact equivalence and replacement links. IDENTITY excludes value mappings, brand names, ATC lateral rows, and cross-vocabulary rows that are not equivalences. `Concept poss_eq` is an ASSOCIATION predicate and is excluded.
 
 `allow_hierarchical_traversal=true`: also allows HIERARCHY predicates (`Is a` / `Subsumes`). A path may then step up or down the ancestry chain; the connection may be at a broader level of abstraction.
 
@@ -222,13 +224,13 @@ All parameters except `source_id` and `target_id` are optional.
 }
 ```
 
-Returns `{"found": false, "paths": []}` when no path exists within `max_depth`.
+`max_depth` bounds the total number of edges in a path. Deprecated concepts are not used as intermediate nodes by default. Returns `{"found": false, "paths": []}` when no path exists within `max_depth`.
 
 ---
 
 ## `concept_path`
 
-Finds the shortest path between two concepts across **all** relationship types (HIERARCHY, IDENTITY, ATTRIBUTE, COMPOSITION, ASSOCIATION).
+Finds the shortest path between two concepts across classified relationship types (HIERARCHY, IDENTITY, ATTRIBUTE, COMPOSITION, ASSOCIATION). METADATA is excluded by default.
 
 ```json
 {
@@ -239,7 +241,7 @@ Finds the shortest path between two concepts across **all** relationship types (
 }
 ```
 
-`within_domain=true` (default) restricts traversal to edges where both endpoints share the same `domain_id`. Set `false` to allow cross-domain traversal via attribute relationships.
+`within_domain=true` (default) restricts traversal to edges where both endpoints share the same `domain_id`. Set `false` to allow cross-domain traversal via attribute relationships. `max_depth` bounds the total number of edges in a path, and deprecated concepts are not used as intermediate nodes by default. METADATA edges are omitted.
 
 **Response**:
 ```json
@@ -287,7 +289,7 @@ Returns a bounded multi-hop neighborhood around one concept.
 
 All parameters except `concept_id` are optional.
 
-- `predicate_kinds` restricts traversal to relationship kinds; names are case-insensitive, and an unknown kind is rejected with the installed valid values.
+- `predicate_kinds` restricts traversal to relationship kinds; names are case-insensitive, and an unknown kind is rejected with the installed valid values. METADATA is a valid explicit kind, but is omitted by default. An empty list selects no edges.
 - Edges are followed across domains (unlike `concept_path`'s `within_domain=true` default), so procedure attributes are reachable.
 - `max_depth` accepts `1..4`; `max_nodes` accepts `2..500`. Values outside those ranges are rejected.
 - `max_nodes` counts the starting concept. Each neighbor can include `invalid_reason` when present.
@@ -335,7 +337,7 @@ Use this when you want a local relationship subgraph without committing to a sin
 
 ## `concept_associations`
 
-Enumerates classified `ASSOCIATION` edges such as therapeutic links between a regimen and its component drugs, or relationships between a drug and an indication. Use it when you need to discover associated concepts from one seed, filtered by subkind and with standard flags; `concept_relationships` lists every edge kind unfiltered. SNOMED defining attributes (finding and procedure sites, method, device, substance) are `ATTRIBUTE`, not `ASSOCIATION`: use `concept_neighbors` with `predicate_kinds: ["ATTRIBUTE"]` for those.
+Enumerates classified `ASSOCIATION` edges such as therapeutic links between a regimen and its component drugs, or relationships between a drug and an indication. Use it when you need to discover associated concepts from one seed, filtered by subkind and with standard flags; `concept_relationships` lists all non-METADATA edge kinds by default, and can include METADATA when requested. SNOMED defining attributes (finding and procedure sites, method, device, substance) are `ATTRIBUTE`, not `ASSOCIATION`: use `concept_neighbors` with `predicate_kinds: ["ATTRIBUTE"]` for those.
 
 ```json
 {
@@ -395,7 +397,7 @@ Each row has the same nested full concept shape shown for `concept_associations`
 
 ## `concept_map_to_standard`
 
-Resolves a vocabulary/code pair into three lists: `standard_concepts` contains standard `Maps to` targets; `value_concepts` contains standard `Maps to value` and `Maps to unit` targets, each with its `relationship_id`; `other_links` contains other identity links, each with its `relationship_id` and target concept. Other links are not mappings. For concept IDs, use `concept_navigate_to_standard`; for the value part alone, use `concept_map_to_value`.
+Resolves a vocabulary/code pair into three lists: `standard_concepts` contains standard `Maps to` targets; `value_concepts` contains standard `Maps to value` and `Maps to unit` targets, each with its `relationship_id`; `other_links` contains other relationships still classified as IDENTITY, each with its `relationship_id` and target concept. Value mappings, brand names, ATC lateral rows, and cross-vocabulary rows that are not equivalences are classified outside IDENTITY. Other links are not mappings. For concept IDs, use `concept_navigate_to_standard`; for the value part alone, use `concept_map_to_value`.
 
 ```json
 {"vocabulary_id": "ICD10CM", "concept_code": "C34.1"}

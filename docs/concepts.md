@@ -29,7 +29,7 @@ Use the search tools when you want to choose the strategy yourself and inspect i
 
 ### Grounding
 
-Grounding is a ranked, policy-driven attempt to resolve free text to concepts. `concept_ground` runs its configured tiers in order and stops at the first tier that produces results. It reports the matched tier and whether embedding retrieval was used. Domain, vocabulary, ancestry, standardness, and activity constraints narrow the search.
+Grounding is a ranked, policy-driven attempt to resolve free text to concepts. `concept_ground` runs exact, full-text, embedding, then partial tiers and stops at the first tier that produces results. This Groundworkers order is explicit. It reports the matched tier and whether embedding retrieval was used. Domain, vocabulary, ancestry, standardness, and activity constraints narrow the search.
 
 ```mermaid
 flowchart TD

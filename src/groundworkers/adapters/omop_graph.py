@@ -12,13 +12,22 @@ from omop_alchemy.cdm.model.vocabulary import (
     Domain,
     Vocabulary,
 )
-from omop_graph.extensions.omop_alchemy import PredicateKind, RelationshipMapping
-from omop_graph.graph.kg import KnowledgeGraph, KnowledgeGraphEmbeddingConfiguration
-from omop_graph.graph.nodes import LabelMatchKind
-from omop_graph.graph.paths import find_shortest_paths_batch
+from omop_graph.extensions.relationship_classification import (
+    PredicateKind,
+    RelationshipMapping,
+)
+from omop_graph.graph.capabilities.concepts import UnknownConceptError
+from omop_graph.graph.capabilities.embeddings import (
+    KnowledgeGraphEmbeddingConfiguration,
+)
+from omop_graph.graph.kg import KnowledgeGraph
+from omop_graph.graph.model.edges import DEFAULT_EDGE_FILTER, EdgeFilter
+from omop_graph.graph.model.matches import LabelMatchKind
+from omop_graph.graph.paths import find_shortest_paths
 from omop_graph.graph.traverse import traverse
+from omop_graph.oaklib_interface.unsupported import OMOPUnsupportedError
 from omop_graph.reasoning.grounding import GroundingConstraints, ground_term
-from omop_graph.reasoning.resolvers import ResolverPipeline
+from omop_graph.reasoning.resolvers.resolver_pipeline import ResolverPipeline
 from omop_graph.reasoning.resolvers.resolvers import EmbeddingResolver
 from sqlalchemy import func, select
 from sqlalchemy.engine import Engine
@@ -191,13 +200,19 @@ class OmopGraphAdapter:
         self, vocabulary_id: str, code: str
     ) -> list[dict[str, Any]]:
         try:
-            concept_id = self._get_kg().concept_id_by_code(vocabulary_id, code)
-            concept_view = self._get_kg().concept_view(concept_id)
+            kg = self._get_kg()
+            matches = kg.concepts_by_code(vocabulary_id, code)
+            concept_ids = tuple(
+                concept_id
+                for concept_id, is_valid in matches.items()
+                if is_valid
+            ) or tuple(matches)
+            concept_views = kg.concept_views(concept_ids, sort=False)
         except Exception as exc:
             if self._is_not_found(exc):
                 return []
             raise self._wrap_graph_error(exc, default_code="QUERY_ERROR")
-        return [self._serialise_concept_view(concept_view)]
+        return [self._serialise_concept_view(view) for view in concept_views]
 
     def concept_views(
         self, concept_ids: Sequence[int], *, strict: bool = False
@@ -387,6 +402,7 @@ class OmopGraphAdapter:
         *,
         direction: Literal["in", "out"],
         predicate_kinds: frozenset[PredicateKind] | None = None,
+        relationship_ids: Sequence[str] | None = None,
         active_only: bool,
     ) -> list[dict[str, Any]]:
         """Return normalized edges for one concept (no concept-name enrichment).
@@ -395,13 +411,22 @@ class OmopGraphAdapter:
         Edges are not filtered by domain: attribute and mapping edges usually
         cross domains (Procedure -> Spec Anatomic Site, Condition -> Observation).
         """
+        selected_kinds = predicate_kinds
+        if selected_kinds is None and relationship_ids is None:
+            selected_kinds = DEFAULT_EDGE_FILTER.predicate_kinds
+        edge_filter = EdgeFilter(
+            predicate_kinds=selected_kinds,
+            predicate_ids=frozenset(relationship_ids)
+            if relationship_ids is not None
+            else None,
+            active_only=active_only,
+            within_domain=False,
+        )
         try:
             raw = self._get_kg().edges(
                 concept_id,
                 direction=direction,
-                predicate_kinds=predicate_kinds,
-                active_only=active_only,
-                within_domain=False,
+                edge_filter=edge_filter,
             )
         except Exception as exc:
             raise self._wrap_graph_error(exc, default_code="QUERY_ERROR")
@@ -437,13 +462,19 @@ class OmopGraphAdapter:
         """
         kg = self._get_kg()
         try:
-            paths = find_shortest_paths_batch(
+            paths, _trace = find_shortest_paths(
                 kg,
                 source_id,
                 target_id,
+                edge_filter=EdgeFilter(
+                    predicate_kinds=(
+                        predicate_kinds
+                        if predicate_kinds is not None
+                        else DEFAULT_EDGE_FILTER.predicate_kinds
+                    ),
+                    within_domain=within_domain,
+                ),
                 max_depth=max_depth,
-                predicate_kinds=predicate_kinds,
-                within_domain=within_domain,
             )
         except Exception as exc:
             raise self._wrap_graph_error(exc, default_code="QUERY_ERROR")
@@ -492,9 +523,10 @@ class OmopGraphAdapter:
             subgraph, graph_trace = traverse(
                 kg=self._get_kg(),
                 seeds=(concept_id,),
-                predicate_kinds=set(pk_set) if pk_set is not None else None,
+                edge_filter=EdgeFilter(predicate_kinds=pk_set)
+                if pk_set is not None
+                else DEFAULT_EDGE_FILTER,
                 max_depth=max_depth,
-                on=None,
                 max_nodes=max_nodes,
                 trace=True,  # always trace so we can report terminated_reason
             )
@@ -860,6 +892,7 @@ class OmopGraphAdapter:
     # so an upstream reordering cannot silently re-label a tier.
     _MATCH_KIND_NAMES: ClassVar[dict[LabelMatchKind, str]] = {
         LabelMatchKind.EXACT: "EXACT",
+        LabelMatchKind.STARTS_WITH: "STARTS_WITH",
         LabelMatchKind.FTS: "FULLTEXT",
         LabelMatchKind.PARTIAL: "PARTIAL",
         LabelMatchKind.EMBEDDING: "EMBEDDING_NEAREST",
@@ -873,10 +906,10 @@ class OmopGraphAdapter:
 
     @staticmethod
     def _is_not_found(exc: Exception) -> bool:
-        if isinstance(exc, NoResultFound):
+        if isinstance(exc, (NoResultFound, UnknownConceptError)):
             return True
         return any(
-            cls.__name__ in {"NotFoundError", "ConceptNotFoundError"}
+            cls.__name__ in {"NotFoundError", "ConceptNotFoundError", "UnknownConceptError"}
             for cls in type(exc).__mro__
         )
 
@@ -886,6 +919,10 @@ class OmopGraphAdapter:
             return query_timeout_error()
         if isinstance(exc, GroundworkersError):
             return exc
+        if isinstance(exc, UnknownConceptError):
+            return GroundworkersError("NOT_FOUND", str(exc))
+        if isinstance(exc, OMOPUnsupportedError):
+            return GroundworkersError("INVALID_INPUT", str(exc))
         current: BaseException | None = exc
         seen: set[int] = set()
         while current is not None and id(current) not in seen:
