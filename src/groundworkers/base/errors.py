@@ -9,6 +9,9 @@ from uuid import uuid4
 ErrorCode = Literal[
     "NOT_FOUND",
     "INVALID_INPUT",
+    "CONFLICT",
+    "FORBIDDEN",
+    "POLICY_DENIED",
     "BACKEND_UNAVAIL",
     "QUERY_ERROR",
     "QUERY_TIMEOUT",

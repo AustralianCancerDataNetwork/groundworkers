@@ -28,6 +28,7 @@ DataClass = Literal[
     "vocabulary", "vocabulary-derived", "clinical-aggregate", "clinical-record"
 ]
 Backend = Literal["omop_graph", "omop_emb", "llm"]
+EffectClass = Literal["read", "append"]
 
 
 TOOLSET_DESCRIPTIONS: Mapping[str, str] = MappingProxyType(
@@ -56,6 +57,9 @@ class ToolMeta:
     cost_class: CostClass | None = None
     data_class: DataClass | None = None
     record_level_input: bool = False
+    effect_class: EffectClass | None = None
+    writes_to: str | None = None
+    write_exclusion_reason: str | None = None
 
 
 def select_tools(

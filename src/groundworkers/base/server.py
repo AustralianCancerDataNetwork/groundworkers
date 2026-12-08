@@ -5,7 +5,7 @@ import inspect
 import json
 import logging
 from collections.abc import Awaitable, Callable, Collection, Generator, Mapping
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from contextvars import copy_context
 from dataclasses import dataclass
 from difflib import get_close_matches
@@ -17,8 +17,9 @@ from weakref import finalize
 
 from anyio import CapacityLimiter
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, validate_call
 
+from groundworkers.base.effects import AppendDestinationError, ToolEffectPolicy
 from groundworkers.base.errors import (
     ERROR_CODES,
     GroundworkersError,
@@ -36,7 +37,14 @@ from groundworkers.base.workers import (
     tool_worker_limiter,
 )
 from groundworkers.server_instructions import build_instructions
-from groundworkers.toolsets import Backend, CostClass, DataClass, ToolMeta, select_tools
+from groundworkers.toolsets import (
+    Backend,
+    CostClass,
+    DataClass,
+    EffectClass,
+    ToolMeta,
+    select_tools,
+)
 
 logger = logging.getLogger(__name__)
 _REPLY_STATUSES = frozenset(get_args(ReplyStatus))
@@ -48,13 +56,11 @@ _READ_ONLY_TOOL_ANNOTATIONS = ToolAnnotations(
     openWorldHint=False,
 )
 
-
-def _tool_annotations_or_default(
-    annotations: ToolAnnotations | None,
-) -> ToolAnnotations:
-    if annotations is not None:
-        return annotations
-    return _READ_ONLY_TOOL_ANNOTATIONS
+_EFFECT_ANNOTATIONS: dict[EffectClass | None, ToolAnnotations | None] = {
+    "read": _READ_ONLY_TOOL_ANNOTATIONS,
+    "append": _READ_ONLY_TOOL_ANNOTATIONS.model_copy(update={"readOnlyHint": False}),
+    None: None,
+}
 
 
 @dataclass(frozen=True)
@@ -72,10 +78,8 @@ class _MCPCallValidation:
         convert_result: bool = False,
     ) -> Any:
         tool = self.tool_manager.get_tool(name)
-        if self.server is not None and tool is not None:
-            health_error = await _health_call_error(name, self.server)
-            if health_error is not None:
-                return health_error
+        if error := await self._access_error(name, tool):
+            return error
         argument_error = _undeclared_argument_error(tool, arguments)
         if argument_error is not None:
             return _mcp_error_result(argument_error)
@@ -107,6 +111,14 @@ class _MCPCallValidation:
                     )
                 )
         return result
+
+
+    async def _access_error(self, name: str, tool: Any) -> Any:
+        if self.server is None:
+            return None
+        if error := self.server._tool_effect_error(name):
+            return _mcp_error_result(error.to_dict())
+        return await _health_call_error(name, self.server) if tool is not None else None
 
 
 def _install_mcp_argument_validation(
@@ -296,9 +308,10 @@ async def _await_result(result: Awaitable[Any]) -> Any:
 
 
 class GroundworkersMCPServer:
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, *, effect_policy: ToolEffectPolicy | None = None) -> None:
         self.name = name
         self._initialize_tool_registry()
+        self.effect_policy = effect_policy or ToolEffectPolicy()
         self._call_runner = asyncio.Runner(loop_factory=asyncio.new_event_loop)
         self._call_lock = Lock()
         finalize(self, _close_call_runner, self._call_runner)
@@ -310,7 +323,9 @@ class GroundworkersMCPServer:
         self._reply_contract_tools: set[str] = set()
         self._disabled_cost_classes: dict[str, str] = {}
         self._disabled_data_classes: dict[str, str] = {}
+        self._disabled_effect_classes: dict[str, str] = {}
         self._registration_toolsets: frozenset[str] = frozenset()
+        self._resolve_write_target: Callable[[str], str] | None = None
         self._prompts: dict[str, _RegisteredPrompt] = {}
         self._resources: dict[str, tuple[Callable[..., Any], str | None]] = {}
 
@@ -333,54 +348,39 @@ class GroundworkersMCPServer:
         cost_class: CostClass | None = None,
         data_class: DataClass | None = None,
         record_level_input: bool = False,
+        effect_class: EffectClass | None = None,
+        writes_to: str | None = None,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
             tool_name = name or _callable_name(func)
-            reply_contract = result_model is not None and issubclass(
-                result_model, ToolReply
+            effect = effect_class if self._registration_toolsets else effect_class or "read"
+            derived = _EFFECT_ANNOTATIONS[effect]
+            if annotations is not None and any(
+                value != getattr(derived or _READ_ONLY_TOOL_ANNOTATIONS, field)
+                for field, value in annotations.model_dump(exclude_none=True).items()
+            ):
+                raise ValueError(
+                    "Tool annotations contradict those derived by the host. "
+                    "Declare effect_class and let the host set the annotations."
+                )
+            target, exclusion = self._write_target(effect, writes_to, result_model)
+            guarded = _guard_tool(
+                func, tool_name, result_model, partial(self._tool_execution, tool_name), effect
             )
-
-            if inspect.iscoroutinefunction(func):
-
-                @wraps(func)
-                async def guarded(*args: Any, **kwargs: Any) -> Any:
-                    try:
-                        result = await func(*args, **kwargs)
-                    except Exception as exc:
-                        result = _tool_failure(exc, tool_name)
-                    return _normalise_tool_result(
-                        result,
-                        tool_name=tool_name,
-                        result_model=result_model,
-                    )
-            else:
-
-                @wraps(func)
-                def guarded(*args: Any, **kwargs: Any) -> Any:
-                    try:
-                        result = func(*args, **kwargs)
-                    except Exception as exc:
-                        result = _tool_failure(exc, tool_name)
-                    return _normalise_tool_result(
-                        result,
-                        tool_name=tool_name,
-                        result_model=result_model,
-                    )
-
-            _advertise_tool_signature(func, guarded, result_model)
             self._tools[tool_name] = guarded
-            self._tool_annotations[tool_name] = _tool_annotations_or_default(
-                annotations
-            )
+            self._tool_annotations[tool_name] = derived
             metadata = ToolMeta(
                 frozenset(toolsets),
                 frozenset(required_backends) if required_backends is not None else None,
                 cost_class,
                 data_class,
                 record_level_input,
+                effect,
+                target,
+                exclusion,
             )
             self._tool_metadata[tool_name] = self._tool_meta(metadata)
-            if reply_contract:
+            if result_model is not None and issubclass(result_model, ToolReply):
                 self._reply_contract_tools.add(tool_name)
             else:
                 self._reply_contract_tools.discard(tool_name)
@@ -396,12 +396,54 @@ class GroundworkersMCPServer:
             metadata.cost_class,
             metadata.data_class,
             metadata.record_level_input,
+            metadata.effect_class,
+            metadata.writes_to,
+            metadata.write_exclusion_reason,
         )
 
+    def _write_target(
+        self,
+        effect: EffectClass | None,
+        field: str | None,
+        result_model: type[BaseModel] | None,
+    ) -> tuple[str | None, str | None]:
+        if effect != "append":
+            if field is not None:
+                raise ValueError("writes_to requires effect_class='append'.")
+            return None, None
+        if not field or self._resolve_write_target is None:
+            raise ValueError("Append tools require a registered plugin database field.")
+        if result_model is None or not issubclass(result_model, ToolReply):
+            raise ValueError("Append tools require a structured append reply.")
+        if "receipt" not in result_model.model_fields and not any(
+            _is_append_item_list(field.annotation)
+            for field in result_model.model_fields.values()
+        ):
+            raise ValueError(
+                "Append replies require a receipt for each successful write."
+            )
+        try:
+            return self._resolve_write_target(field), None
+        except AppendDestinationError as exc:
+            return field, str(exc)
+
     @contextmanager
-    def plugin_registration(self, plugin_name: str) -> Generator[None, None, None]:
+    def _tool_execution(self, name: str) -> Generator[None, None, None]:
+        if error := self._tool_effect_error(name):
+            raise error
+        with self.effect_policy.attribution(self._tool_metadata[name].effect_class, name):
+            yield
+
+    @contextmanager
+    def plugin_registration(
+        self,
+        plugin_name: str,
+        *,
+        resolve_write_target: Callable[[str], str] | None = None,
+    ) -> Generator[None, None, None]:
         """Tag untagged tools and restore the registry if registration fails."""
         previous = self._registration_toolsets
+        previous_target = self._resolve_write_target
         registrations = (
             self._tools.copy(),
             self._tool_annotations.copy(),
@@ -411,6 +453,7 @@ class GroundworkersMCPServer:
             self._resources.copy(),
         )
         self._registration_toolsets = frozenset({f"plugin:{plugin_name}"})
+        self._resolve_write_target = resolve_write_target
         try:
             yield
         except BaseException:
@@ -425,6 +468,7 @@ class GroundworkersMCPServer:
             raise
         finally:
             self._registration_toolsets = previous
+            self._resolve_write_target = previous_target
 
     def prompt(
         self,
@@ -475,6 +519,8 @@ class GroundworkersMCPServer:
         )
 
     def _class_exclusion_reason(self, metadata: ToolMeta) -> str | None:
+        if reason := self._effect_exclusion_reason(metadata):
+            return reason
         for label, value, disabled in (
             ("cost_class", metadata.cost_class, self._disabled_cost_classes),
             ("data_class", metadata.data_class, self._disabled_data_classes),
@@ -486,6 +532,27 @@ class GroundworkersMCPServer:
                 return f"{label}={value or 'undeclared'}: {reason}"
         return None
 
+    def _effect_exclusion_reason(self, metadata: ToolMeta) -> str | None:
+        return metadata.write_exclusion_reason or self.effect_policy.exclusion(
+            metadata.effect_class, self._disabled_effect_classes
+        )
+
+    def _tool_effect_error(self, name: str) -> GroundworkersError | None:
+        metadata = self._tool_metadata.get(name)
+        if metadata is not None and (reason := self._effect_exclusion_reason(metadata)):
+            return GroundworkersError("POLICY_DENIED", reason, target=name)
+        return None
+
+    @property
+    def undeclared_effect_tools(self) -> tuple[str, ...]:
+        return tuple(
+            sorted(
+                name
+                for name, metadata in self._tool_metadata.items()
+                if metadata.effect_class is None
+            )
+        )
+
     @property
     def disabled_tool_classes(self) -> Mapping[str, Mapping[str, str]]:
         """Read-only reasons for cost and data classes excluded from discovery."""
@@ -493,6 +560,7 @@ class GroundworkersMCPServer:
             {
                 "cost_class": MappingProxyType(self._disabled_cost_classes),
                 "data_class": MappingProxyType(self._disabled_data_classes),
+                "effect_class": MappingProxyType(self._disabled_effect_classes),
             }
         )
 
@@ -512,11 +580,13 @@ class GroundworkersMCPServer:
         *,
         cost_classes: Collection[CostClass] = (),
         data_classes: Collection[DataClass] = (),
+        effect_classes: Collection[EffectClass] = (),
         reason: str,
     ) -> None:
         """Hide matching tools; tools with undeclared selected metadata fail closed."""
         self._disabled_cost_classes.update({item: reason for item in cost_classes})
         self._disabled_data_classes.update({item: reason for item in data_classes})
+        self._disabled_effect_classes.update({item: reason for item in effect_classes})
 
     def list_prompts(self) -> list[str]:
         return sorted(self._prompts.keys())
@@ -735,6 +805,48 @@ def _transport_tool(
     return invoke
 
 
+def _guard_tool(
+    func: Callable[..., Any],
+    tool_name: str,
+    result_model: type[BaseModel] | None,
+    execution: Callable[[], AbstractContextManager[None]],
+    effect: EffectClass | None,
+) -> Callable[..., Any]:
+    invoke = validate_call(func) if effect == "append" else func
+
+    if inspect.iscoroutinefunction(func):
+
+        @wraps(func)
+        async def guarded(*args: Any, **kwargs: Any) -> Any:
+            try:
+                with execution():
+                    result = await invoke(*args, **kwargs)
+            except Exception as exc:
+                result = _tool_failure(exc, tool_name)
+            return _normalise_tool_result(
+                result,
+                tool_name=tool_name,
+                result_model=result_model,
+            )
+    else:
+
+        @wraps(func)
+        def guarded(*args: Any, **kwargs: Any) -> Any:
+            try:
+                with execution():
+                    result = invoke(*args, **kwargs)
+            except Exception as exc:
+                result = _tool_failure(exc, tool_name)
+            return _normalise_tool_result(
+                result,
+                tool_name=tool_name,
+                result_model=result_model,
+            )
+
+    _advertise_tool_signature(func, guarded, result_model)
+    return guarded
+
+
 def _tool_failure(exc: Exception, tool_name: str) -> dict[str, str | bool]:
     if isinstance(exc, GroundworkersError):
         return exc.to_dict()
@@ -904,6 +1016,17 @@ def _is_item_list_annotation(annotation: Any) -> bool:
         for option in get_args(annotation)
         if option is not type(None)
     )
+
+
+def _is_append_item_list(annotation: Any) -> bool:
+    if get_origin(annotation) is list:
+        item = get_args(annotation)[0]
+        return (
+            isinstance(item, type)
+            and issubclass(item, BaseModel)
+            and "receipt" in item.model_fields
+        )
+    return any(_is_append_item_list(option) for option in get_args(annotation))
 
 
 def _advertise_tool_signature(

@@ -161,7 +161,7 @@ def test_instructions_are_selected_after_plugin_tool_registration():
 
     def register(server, state):
         for name in REQUIREMENTS["mapping"] - {"concept_descendants"}:
-            server.tool(name)(_stub_tool)
+            server.tool(name, effect_class="read")(_stub_tool)
 
     plugin = SimpleNamespace(name="late-tools", register=register)
     app = SimpleNamespace(

@@ -117,7 +117,7 @@ def _server(probe, *, refresh_timeout: float = 0.02) -> GroundworkersMCPServer:
 
     with server.plugin_registration("unscoped-plugin"):
 
-        @server.tool("plugin_probe")
+        @server.tool("plugin_probe", effect_class="read")
         def plugin_probe():
             return {"ok": True}
 
@@ -194,7 +194,7 @@ def test_unscoped_plugin_remains_listed_and_is_reported_by_system_status():
     server = GroundworkersMCPServer("plugin-health")
     with server.plugin_registration("unscoped-plugin"):
 
-        @server.tool("unscoped_plugin_tool")
+        @server.tool("unscoped_plugin_tool", effect_class="read")
         def plugin_tool():
             return {"ok": True}
 

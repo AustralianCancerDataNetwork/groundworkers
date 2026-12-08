@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from typing import TYPE_CHECKING, Any
 
-from oa_configurator import ConfigurationError, Resolver
+from oa_configurator import ConfigurationError, PackageConfigBase, Resolver
 
 from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.adapters.llm import LLMAdapter
@@ -91,6 +91,7 @@ class GroundworkersApp:
     plugin_definitions: tuple[GroundworkersPlugin, ...] = ()
     plugin_issues: dict[str, str] = field(default_factory=dict)
     plugin_build_seconds: dict[str, float] = field(default_factory=dict)
+    plugin_configs: dict[str, PackageConfigBase | None] = field(default_factory=dict)
 
     @property
     def plugin_tiers(self) -> dict[str, str]:
@@ -301,30 +302,24 @@ def _build_plugin_context(
     )
 
 
-def _build_plugins(
-    config: AppConfig,
-    adapters: Adapters,
-    services: Services,
-    plugin_definitions: tuple[GroundworkersPlugin, ...],
-) -> tuple[dict[str, object], dict[str, str], dict[str, float]]:
+def _build_plugins(app: GroundworkersApp) -> None:
     """Resolve each installed plugin's own config and build its state.
 
     A plugin with no `config_cls` gets `config=None`. Invalid configuration
     and failed plugin builds are recorded as startup issues.
     """
 
-    plugins: dict[str, object] = {}
-    issues: dict[str, str] = {}
-    build_seconds: dict[str, float] = {}
-    for plugin in plugin_definitions:
+    for plugin in app.plugin_definitions:
         started_at = perf_counter()
-        state, issue = _build_plugin(config, adapters, services, plugin)
-        build_seconds[plugin.name] = perf_counter() - started_at
+        state, issue, plugin_config = _build_plugin(
+            app.config, app.adapters, app.services, plugin
+        )
+        app.plugin_build_seconds[plugin.name] = perf_counter() - started_at
         if state is not None:
-            plugins[plugin.name] = state
+            app.plugins[plugin.name] = state
+            app.plugin_configs[plugin.name] = plugin_config
         else:
-            issues[plugin.name] = issue or "plugin prerequisites are unavailable"
-    return plugins, issues, build_seconds
+            app.plugin_issues[plugin.name] = issue or "plugin prerequisites are unavailable"
 
 
 def _build_plugin(
@@ -332,7 +327,7 @@ def _build_plugin(
     adapters: Adapters,
     services: Services,
     plugin: GroundworkersPlugin,
-) -> tuple[object | None, str | None]:
+) -> tuple[object | None, str | None, PackageConfigBase | None]:
     plugin_config = None
     if plugin.config_cls is not None:
         try:
@@ -343,20 +338,20 @@ def _build_plugin(
                 plugin.name,
                 exc,
             )
-            return None, f"invalid configuration ({type(exc).__name__})"
+            return None, f"invalid configuration ({type(exc).__name__})", None
     try:
         context = _build_plugin_context(config, adapters, services, plugin.name)
         state = plugin.build(context, plugin_config)
     except Exception as exc:
         logger.exception("Groundworkers plugin %s failed to build.", plugin.name)
         if isinstance(exc, PluginTrustRequired):
-            return None, f"needs trusted_plugins ({exc.field_name})"
+            return None, f"needs trusted_plugins ({exc.field_name})", None
         if isinstance(exc, PluginResourceOutOfScope):
-            return None, f"resource outside plugin config ({exc.resource_name})"
-        return None, f"plugin build failed ({_short_reason(exc)})"
+            return None, f"resource outside plugin config ({exc.resource_name})", None
+        return None, f"plugin build failed ({_short_reason(exc)})", None
     if state is None:
-        return None, "plugin prerequisites are unavailable"
-    return state, None
+        return None, "plugin prerequisites are unavailable", None
+    return state, None, plugin_config
 
 
 def _short_reason(exc: BaseException) -> str:
@@ -393,7 +388,7 @@ def verify_plugin_readiness(
     with ExitStack() as resources:
         adapters = build_adapters(config, resources=resources)
         services = build_services(config, adapters)
-        state, issue = _build_plugin(config, adapters, services, plugin)
+        state, issue, _ = _build_plugin(config, adapters, services, plugin)
         if state is None:
             return PluginReadinessResult(
                 state=PluginReadinessState.UNCONFIGURED,
@@ -451,22 +446,18 @@ def build_application(config: AppConfig) -> GroundworkersApp:
     adapters = build_adapters(config)
     services = build_services(config, adapters)
     discovered, discovery_issues = discover_plugins()
-    plugin_definitions = tuple(discovered)
-    plugins, plugin_issues, plugin_build_seconds = _build_plugins(
-        config, adapters, services, plugin_definitions
+    app = GroundworkersApp(
+        config=config,
+        adapters=adapters,
+        services=services,
+        plugin_definitions=tuple(discovered),
+        plugin_issues=dict(discovery_issues),
     )
+    _build_plugins(app)
     known_names = {plugin.name for plugin in discovered} | discovery_issues.keys()
     for name in sorted(set(config.groundworkers.trusted_plugins) - known_names):
         logger.warning(
             "Plugin %r is listed in trusted_plugins and is not installed.", name
         )
-        plugin_issues[name] = "listed in trusted_plugins but not installed"
-    return GroundworkersApp(
-        config=config,
-        adapters=adapters,
-        services=services,
-        plugins=plugins,
-        plugin_definitions=plugin_definitions,
-        plugin_issues={**discovery_issues, **plugin_issues},
-        plugin_build_seconds=plugin_build_seconds,
-    )
+        app.plugin_issues[name] = "listed in trusted_plugins but not installed"
+    return app

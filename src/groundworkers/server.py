@@ -10,6 +10,7 @@ import json
 import logging
 import os
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 from threading import Event, Thread
 from typing import Any, Literal, cast, get_args
@@ -25,14 +26,23 @@ from groundworkers._env import (
 # keeping ordinary ``import groundworkers`` side-effect free.
 load_environment()
 
-from oa_configurator import ConfigurationError, load_stack_config
+from oa_configurator import (
+    CDMDatabaseConfig,
+    ConfigurationError,
+    GenericDatabaseConfig,
+    PackageConfigBase,
+    RefTo,
+    load_stack_config,
+)
 
 from groundworkers.adapters.llm import LLMAdapter
 from groundworkers.app import GroundworkersApp, build_application
+from groundworkers.base.effects import ToolEffectPolicy
 from groundworkers.base.errors import scrub_error_message
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import DatabaseUnavailableError, build_app_config
 from groundworkers.config import AppConfig, GroundworkersConfig
+from groundworkers.plugins import resolve_append_database
 from groundworkers.services.knowledge import KnowledgeCatalogue
 from groundworkers.tools.backend_health import BackendHealth
 from groundworkers.tools.concept_tools import register_concept_tools
@@ -102,7 +112,16 @@ def create_server(
     config: AppConfig,
     application: GroundworkersApp | None = None,
 ) -> GroundworkersMCPServer:
-    server = GroundworkersMCPServer(config.groundworkers.app_name)
+    settings = config.groundworkers
+    server = GroundworkersMCPServer(
+        settings.app_name,
+        effect_policy=ToolEffectPolicy(
+            allowed=frozenset(settings.allow_effect_classes),
+            minimum_principal=settings.append_min_principal,
+            service_principal=settings.service_principal,
+            allow_undeclared=settings.allow_undeclared_plugin_tools,
+        ),
+    )
     app = application or build_application(config)
     if app.services.graph is not None:
         register_concept_tools(server, app.services.graph)
@@ -123,7 +142,9 @@ def create_server(
     if app.services.source_planning is not None:
         register_source_planning_tools(server, app.services.source_planning)
     register_source_planning_resources(server)
-    catalogue = app.services.knowledge or KnowledgeCatalogue.with_bundled(config.knowledge_roots)
+    catalogue = app.services.knowledge or KnowledgeCatalogue.with_bundled(
+        config.knowledge_roots
+    )
     register_knowledge_tools(server, catalogue)
     register_text_prompts(server)
     register_system_tools(
@@ -138,11 +159,19 @@ def create_server(
     )
     register_system_resources(server, config, app.adapters.omop_graph)
 
+    plugin_configs = getattr(app, "plugin_configs", {})
     for plugin in app.plugin_definitions:
         state = app.plugins.get(plugin.name)
         if state is not None:
             try:
-                with server.plugin_registration(plugin.name):
+                with server.plugin_registration(
+                    plugin.name,
+                    resolve_write_target=partial(
+                        _plugin_write_target,
+                        config,
+                        plugin_configs.get(plugin.name),
+                    ),
+                ):
                     plugin.register(server, state)
             except Exception:
                 logger.exception(
@@ -161,6 +190,28 @@ def _warn_if_llm_hidden(health: Mapping[str, BackendHealth]) -> None:
     llm_health = health.get("llm")
     if llm_health is not None and not llm_health.available:
         logger.warning("LLM is unavailable; hiding LLM tools: %s", llm_health.detail)
+
+
+def _plugin_write_target(
+    config: AppConfig, plugin_config: PackageConfigBase | None, field_name: str
+) -> str:
+    if plugin_config is None:
+        raise ValueError("An append tool requires a validated plugin configuration.")
+    field = type(plugin_config).model_fields.get(field_name)
+    if field is None or not any(
+        isinstance(marker, RefTo)
+        and issubclass(marker.target, (GenericDatabaseConfig, CDMDatabaseConfig))
+        for marker in field.metadata
+    ):
+        raise ValueError(
+            "writes_to must reference a plugin database configuration field."
+        )
+    name = getattr(plugin_config, field_name)
+    if not isinstance(name, str):
+        raise ValueError("The plugin write database must be configured.")
+    target = resolve_append_database(config, name)
+    schema = target.schema_for_role()
+    return f"{name}/{schema}" if schema else name
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

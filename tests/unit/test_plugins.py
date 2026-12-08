@@ -66,11 +66,11 @@ class FakePlugin:
         return {"greeting": config.greeting, "vector_store": context.vector_store}
 
     def register(self, server, state) -> None:
-        @server.tool("fake_plugin_greet")
+        @server.tool("fake_plugin_greet", effect_class="read")
         def fake_plugin_greet() -> dict:
             return {"greeting": state["greeting"]}
 
-        @server.tool("fake_plugin_fail")
+        @server.tool("fake_plugin_fail", effect_class="read")
         def fake_plugin_fail() -> dict:
             raise GroundworkersError("NOT_FOUND", "nothing here")
 
@@ -214,6 +214,10 @@ def test_server_skips_every_duplicate_plugin_and_reports_discovery_issues(
         "loaded": ["fake_plugin"],
         "issues": app.plugin_issues,
         "tiers": {"fake_plugin": "trusted"},
+        "append_tools": {},
+        "excluded_tools": {},
+        "undeclared_effects": {},
+        "read_only_policy": True,
         "build_seconds": {
             name: round(seconds, 2)
             for name, seconds in app.plugin_build_seconds.items()

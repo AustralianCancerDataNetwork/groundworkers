@@ -18,9 +18,16 @@ from oa_configurator import (  # type: ignore[import-untyped]
     VectorStoreConfig,
     safe_endpoint,
 )
-from pydantic import Field, field_validator
+from pydantic import Field, StringConstraints, field_validator
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
+
+from groundworkers.base.effects import PrincipalKind
+from groundworkers.toolsets import EffectClass
+
+
+def _default_effect_classes() -> list[EffectClass]:
+    return ["read"]
 
 
 class GroundworkersConfig(PackageConfigBase):
@@ -175,6 +182,25 @@ class GroundworkersConfig(PackageConfigBase):
     )
 
     # -- Plugins ------------------------------------------------------------
+
+    allow_effect_classes: list[EffectClass] = Field(
+        default_factory=_default_effect_classes,
+        description="Tool effects permitted by this deployment. Add append to allow writes.",
+    )
+    append_min_principal: PrincipalKind = Field(
+        default="unattested",
+        description="Minimum attestation required for calls to append tools.",
+    )
+    service_principal: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] | None
+    ) = Field(
+        default=None,
+        description="Service identity recorded when the transport supplies no verified subject.",
+    )
+    allow_undeclared_plugin_tools: bool = Field(
+        default=False,
+        description="Allow legacy plugin tools whose effects are unknown. Read-only operation cannot be guaranteed.",
+    )
 
     trusted_plugins: list[str] = Field(
         default_factory=list,
