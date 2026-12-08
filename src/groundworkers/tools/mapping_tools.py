@@ -85,7 +85,7 @@ def register_mapping_tools(
         ] = None,
         parent_ids: Annotated[
             list[int] | None,
-            Field(description="Keep only descendants of these concept_ids."),
+            Field(description="Keep concepts below these IDs in stored ancestry; distinct zero-separation links count."),
         ] = None,
         standard_only: Annotated[
             bool, Field(description="Only standard concepts.")
@@ -192,7 +192,7 @@ def register_mapping_tools(
         parent_ids: Annotated[
             list[int] | None,
             Field(
-                description="Keep only concepts under these concept_ids in every channel."
+                description="Keep concepts below these IDs in stored ancestry; distinct zero-separation links count."
             ),
         ] = None,
         per_channel_limit: Annotated[
@@ -333,7 +333,7 @@ def register_mapping_tools(
         parent_ids: Annotated[
             list[int] | None,
             Field(
-                description="Keep only grounded seeds in query mode that are descendants of these concept_ids."
+                description="Keep grounded seeds below these IDs in stored ancestry; distinct zero-separation links count."
             ),
         ] = None,
         max_depth: Annotated[

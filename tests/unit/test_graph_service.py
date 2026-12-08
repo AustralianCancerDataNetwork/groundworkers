@@ -113,15 +113,19 @@ def test_map_to_standard_separates_value_targets_from_other_identity_links():
             assert (vocabulary_id, code) == ("LOINC", "x")
             return [source]
 
-        def edges(self, concept_id, *, direction, predicate_kinds, active_only):
+        def edges(
+            self, concept_id, *, direction, active_only, predicate_kinds=None, relationship_ids=None
+        ):
             assert concept_id == 1
             assert direction == "out" and active_only is True
-            return [
-                {"predicate_id": "Maps to", "object_id": 2},
-                {"predicate_id": "Maps to value", "object_id": 3},
-                {"predicate_id": "Maps to unit", "object_id": 4},
-                {"predicate_id": "LOINC - SNOMED eq", "object_id": 5},
+            assert predicate_kinds is None and relationship_ids is None
+            rows = [
+                {"predicate_id": "Maps to", "predicate_kind": "IDENTITY", "object_id": 2},
+                {"predicate_id": "Maps to value", "predicate_kind": "ASSOCIATION", "object_id": 3},
+                {"predicate_id": "Maps to unit", "predicate_kind": "ASSOCIATION", "object_id": 4},
+                {"predicate_id": "LOINC - SNOMED eq", "predicate_kind": "ASSOCIATION", "object_id": 5},
             ]
+            return rows
 
         def concept_views(self, concept_ids):
             return {concept_id: concepts[concept_id] for concept_id in concept_ids}
@@ -133,9 +137,7 @@ def test_map_to_standard_separates_value_targets_from_other_identity_links():
         {"relationship_id": "Maps to value", "target_concept": concepts[3]},
         {"relationship_id": "Maps to unit", "target_concept": concepts[4]},
     ]
-    assert result["other_links"] == [
-        {"relationship_id": "LOINC - SNOMED eq", "target_concept": concepts[5]}
-    ]
+    assert result["other_links"] == []
 
 
 def test_get_edges_names_relationship_row_validity_explicitly():
@@ -143,7 +145,7 @@ def test_get_edges_names_relationship_row_validity_explicitly():
         def get_concept(self, concept_id):
             return {"concept_id": concept_id, "concept_name": "Seed"}
 
-        def edges(self, concept_id, *, direction, predicate_kinds=None, active_only):
+        def edges(self, concept_id, *, direction, predicate_kinds=None, relationship_ids=None, active_only):
             other_id = 2 if direction == "out" else 3
             return [
                 {
@@ -200,12 +202,39 @@ def test_get_edges_names_relationship_row_validity_explicitly():
     assert result["inbound"][0]["source_concept"]["concept_id"] == 3
 
 
+def test_get_edges_passes_named_relationship_filter_to_adapter():
+    calls = []
+
+    class MetadataAdapter:
+        def get_concept(self, concept_id):
+            return {"concept_id": concept_id}
+
+        def edges(
+            self, concept_id, *, direction, predicate_kinds=None,
+            relationship_ids=None, active_only,
+        ):
+            calls.append((direction, relationship_ids, predicate_kinds))
+            return []
+
+        def concept_views(self, concept_ids):
+            return {}
+
+    GraphService(MetadataAdapter()).get_edges(
+        1, limit=10, relationship_ids=["Has Module"]
+    )
+
+    assert calls == [
+        ("out", ["Has Module"], None),
+        ("in", ["Has Module"], None),
+    ]
+
+
 def test_get_edges_prioritizes_mapping_before_alphabetical_page_limit():
     class MappingFirstAdapter:
         def get_concept(self, concept_id):
             return {"concept_id": concept_id}
 
-        def edges(self, concept_id, *, direction, predicate_kinds=None, active_only):
+        def edges(self, concept_id, *, direction, predicate_kinds=None, relationship_ids=None, active_only):
             if direction == "in":
                 return []
             rows = [

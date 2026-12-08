@@ -8,7 +8,7 @@ JSON shape.
 Wire vocabulary
 ---------------
 ``standard_concept`` / ``classification_concept`` / ``is_active``, borrowed from
-``omop_graph.graph.nodes.ConceptView`` — which in turn matches the OMOP column
+``omop_graph.graph.model.nodes.ConceptView`` — which in turn matches the OMOP column
 name. Upstream types that use ``is_standard`` are translated here, at the
 boundary, rather than leaking a second vocabulary to callers.
 

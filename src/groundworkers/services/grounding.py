@@ -119,7 +119,7 @@ class ConceptGroundingService:
             limit=limit,
             constraints=GroundingConstraints(
                 parent_ids=parent_ids or None,
-                search_constraint=filters,
+                concept_filter=filters,
                 max_depth=self._max_depth,
             ),
             tiers=self._build_tier_plan(
@@ -136,7 +136,7 @@ class ConceptGroundingService:
         self, result: dict[str, Any], plan: GroundingPlan, include_embedding: bool
     ) -> dict[str, Any]:
         parent_ids = plan.constraints.parent_ids
-        filters = plan.constraints.search_constraint
+        filters = plan.constraints.concept_filter
         return {
             "results": result["results"],
             "grounding_explanation": {

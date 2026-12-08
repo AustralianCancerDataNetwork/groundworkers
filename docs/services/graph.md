@@ -38,19 +38,19 @@ Return a serialized OMOP concept from a known identifier.
 
 ### `get_ancestors(...)` and `get_descendants(...)`
 
-Read the stored `concept_ancestor` table with bounded minimum separation and serialized results. `get_descendants(...)` can also filter exact concept class IDs before paging; unpaged and paged results use the same stored rows.
+Read the stored `concept_ancestor` table with bounded minimum separation and serialized results. Non-self zero-separation rows are retained. `get_descendants(...)` can also filter exact concept class IDs before paging; unpaged and paged results use the same stored rows.
 
 ### `get_edges(...)` and `get_neighbors(...)`
 
-Expose direct relationships or a bounded multi-hop neighborhood for one concept. `get_edges(...)` filters, sorts and counts each direction, applying its limit when provided; it returns `target_concept` or `source_concept` as a full serialized concept. Mapping relationships sort first, then hierarchy, then other relationships; ties sort by relationship ID and the related concept ID. `get_neighbors(...)` returns full serialized neighbor concepts and a bounded edge list with termination metadata.
+Expose direct relationships or a bounded multi-hop neighborhood for one concept. `get_edges(...)` filters, sorts and counts each direction, applying its limit when provided; it returns `target_concept` or `source_concept` as a full serialized concept. METADATA relationships are excluded by default and can be requested by kind. An empty kind selection selects no edges. Mapping relationships sort first, then hierarchy, then other relationships; ties sort by relationship ID and the related concept ID. `get_neighbors(...)` returns full serialized neighbor concepts and a bounded edge list with termination metadata.
 
 ### `find_path(...)` and `find_equivalency_path(...)`
 
-Return shortest graph paths, either across all predicate kinds or restricted to identity-driven equivalence traversal.
+Return shortest graph paths, either across all classified kinds except METADATA by default or restricted to IDENTITY-driven equivalence traversal. `max_depth` bounds total path length. Deprecated concepts are not used as intermediate nodes by default. IDENTITY no longer includes value mappings, brand names, ATC lateral rows, or cross-vocabulary rows that are not equivalences.
 
 ### `map_to_standard(...)`
 
-Resolve a vocabulary code into `standard_concepts` (`Maps to`), `value_concepts` (`Maps to value` and `Maps to unit`) and `other_links` (other identity relationships, not mappings).
+Resolve a vocabulary code into `standard_concepts` (`Maps to`), `value_concepts` (`Maps to value` and `Maps to unit`) and `other_links` (other relationships still classified as IDENTITY, not mappings). Value mappings and non-equivalence cross-vocabulary rows are classified outside IDENTITY.
 
 ## Relationship to transports
 

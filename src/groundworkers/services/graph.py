@@ -9,7 +9,10 @@ from typing import Any, Literal, overload
 
 from omop_alchemy.cdm.model import normalised_flag
 from omop_alchemy.cdm.model.vocabulary import Concept, Concept_Relationship
-from omop_graph.extensions.omop_alchemy import PredicateKind, RelationshipMapping
+from omop_graph.extensions.relationship_classification import (
+    PredicateKind,
+    RelationshipMapping,
+)
 from omop_graph.reasoning.grounding import GroundingConstraints
 from omop_graph.reasoning.resolvers.resolvers import (
     FullTextResolver,
@@ -273,11 +276,10 @@ class GraphService:
                 concept_id,
                 direction=direction,
                 predicate_kinds=selected_kinds,
+                relationship_ids=relationship_ids,
                 active_only=False,
             )
-            if relationship_ids is None:
-                return edges
-            return [e for e in edges if e["predicate_id"] in relationship_ids]
+            return edges
 
         outbound, inbound = fetch("out"), fetch("in")
 
@@ -630,21 +632,24 @@ class GraphService:
         edges = self._adapter.edges(
             source["concept_id"],
             direction="out",
-            predicate_kinds=self._IDENTITY_KINDS,
             active_only=True,
         )
-        maps_to_edges = [e for e in edges if e["predicate_id"] in MAPS_TO_IDS]
+        mapping_edges = [e for e in edges if e["predicate_id"] in MAPPING_RELATIONSHIP_IDS]
+        identity_edges = [
+            e for e in edges if e["predicate_kind"] == PredicateKind.IDENTITY.name
+        ]
+        maps_to_edges = [e for e in mapping_edges if e["predicate_id"] in MAPS_TO_IDS]
         value_edges = [
             e
-            for e in edges
+            for e in mapping_edges
             if e["predicate_id"] in MAPS_TO_VALUE_IDS | MAPS_TO_UNIT_IDS
         ]
         other_edges = [
             e
-            for e in edges
+            for e in identity_edges
             if e["predicate_id"] not in MAPPING_RELATIONSHIP_IDS
         ]
-        target_ids = tuple(dict.fromkeys(e["object_id"] for e in edges))
+        target_ids = tuple(dict.fromkeys(e["object_id"] for e in (*mapping_edges, *identity_edges)))
         views = self._adapter.concept_views(target_ids)
         standard_concepts = [
             views[target_id]

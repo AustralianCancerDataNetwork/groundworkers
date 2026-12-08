@@ -58,9 +58,9 @@ probes:
       - all_descend_from: {path: "candidate_union[].concept_id", ancestor: 257907}
 
   - id: slow-traversal-keeps-server-responsive
-    description: concept_get responds promptly during a long concept_neighbors call.
+    description: concept_get responds promptly during a long concept_equivalency_path call.
     kind: concurrent
-    heavy: {tool: concept_neighbors, args: {concept_id: 1510202, max_depth: 4, max_nodes: 500}}
+    heavy: {tool: concept_equivalency_path, args: {source_id: 443392, target_id: 1503297, allow_hierarchical_traversal: true, max_depth: 15}}  # Malignant neoplastic disease to metformin
     fast: {tool: concept_get, args: {concept_id: 4116071}}
     checks:
       - fast_max_seconds: 2
@@ -94,7 +94,6 @@ probes:
 
   - id: equivalency-excludes-module-predicates
     description: Hierarchical equivalency paths exclude SNOMED module predicates and the SNOMED CT core module.
-    pending: omop-graph predicate classification fix
     tool: concept_equivalency_path
     args: {source_id: 2774098, target_id: 40482788, allow_hierarchical_traversal: true}
     checks:
@@ -102,16 +101,14 @@ probes:
       - ids_exclude: {path: "paths[].steps[].object_id", ids: [40642539]}
 
   - id: finding-neighbors-include-defining-attributes
-    description: ATTRIBUTE traversal reaches the causative agent and pathology of a SNOMED finding.
-    pending: omop-graph predicate classification fix
+    description: ASSOCIATION traversal reaches the causative agent and pathology of a SNOMED finding.
     tool: concept_neighbors
-    args: {concept_id: 4130193, max_depth: 1, predicate_kinds: [ATTRIBUTE], include_edges: false}
+    args: {concept_id: 4130193, max_depth: 1, predicate_kinds: [ASSOCIATION], include_edges: false}
     checks:
       - ids_include: {path: "neighbors[].concept_id", ids: [4288455, 4139804]}
 
   - id: equivalency-excludes-partial-ingredient-links
     description: An ATC combination class has no equivalency path to a single ingredient via a partial ingredient link.
-    pending: omop-graph predicate classification fix
     tool: concept_equivalency_path
     args: {source_id: 21600772, target_id: 1503297}  # Metformin and sitagliptin to metformin
     checks:
@@ -119,7 +116,6 @@ probes:
 
   - id: procedure-neighbors-exclude-metadata
     description: Procedure attribute traversal returns clinical attributes and excludes status and module metadata.
-    pending: omop-graph predicate classification fix
     tool: concept_neighbors
     args: {concept_id: 40482788, max_depth: 1, predicate_kinds: [ATTRIBUTE], include_edges: true}
     checks:
@@ -133,6 +129,20 @@ probes:
     args: {concept_id: 4047494, max_depth: 1, predicate_kinds: [ATTRIBUTE], include_edges: false}
     checks:
       - ids_include: {path: "neighbors[].concept_id", ids: [4298444, 4043842]}
+
+  - id: partial-search-accepts-percent
+    description: concept_ground accepts a literal percent sign in a query that reaches the partial tier.
+    tool: concept_ground
+    args: {query: "CD3%", domain: Measurement, include_embedding: false}
+    checks:
+      - rejected: false
+
+  - id: partial-search-matches-literal-percent
+    description: The partial tier matches a percent sign as itself.
+    tool: concept_ground
+    args: {query: "FEV 25%-75% meas", domain: Measurement, include_embedding: false}
+    checks:
+      - ids_include: {path: "results[].concept_id", ids: [3010896]}  # FEV 25%-75% measured/predicted
 
   - id: standard-mapping-uses-maps-to
     description: concept_map_to_standard returns the Maps to target for a SNOMED radiotherapy code.

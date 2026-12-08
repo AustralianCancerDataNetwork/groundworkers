@@ -21,7 +21,7 @@ from omop_alchemy.cdm.model.vocabulary import (  # noqa: F401
     Relationship,
     Vocabulary,
 )
-from omop_graph.extensions.omop_alchemy import (  # noqa: F401
+from omop_graph.extensions.relationship_classification import (  # noqa: F401
     RelationshipClass,
     RelationshipMapping,
 )
@@ -96,14 +96,13 @@ def seed() -> None:
         ("Maps to", "Maps to", "0", "0", "Maps to", 0),
     ]
     relationship_classes = [
-        ("Hierarchy", "Taxonomic - up", "Hierarchy up", "Inheritance", "Ancestor traversal"),
-        ("Hierarchy", "Taxonomic - down", "Hierarchy down", "Refinement", "Descendant traversal"),
+        ("Hierarchy", "Categorical", "Hierarchy", "Inheritance", "Ancestor traversal"),
         ("Identity", "Exact equivalence", "Exact mapping", "Interchangeable", "Cross-vocabulary linking"),
     ]
     relationship_mappings = [
-        ("Is a", "Hierarchy", "Taxonomic - up"),
-        ("Subsumes", "Hierarchy", "Taxonomic - down"),
-        ("Maps to", "Identity", "Exact equivalence"),
+        ("Is a", "Hierarchy", "Categorical", "up", True),
+        ("Subsumes", "Hierarchy", "Categorical", "down", True),
+        ("Maps to", "Identity", "Exact equivalence", None, False),
     ]
     concept_relationships = [
         (201826, 201827, "Is a"),
@@ -225,16 +224,18 @@ def seed() -> None:
             connection.execute(
                 text(
                     "INSERT INTO relationship_mapping "
-                    "(relationship_id, predicate_kind, predicate_subkind) "
-                    "VALUES (:relationship_id, :predicate_kind, :predicate_subkind)"
+                    "(relationship_id, predicate_kind, predicate_subkind, direction, generalises) "
+                    "VALUES (:relationship_id, :predicate_kind, :predicate_subkind, :direction, :generalises)"
                 ),
                 [
                     {
                         "relationship_id": relationship_id,
                         "predicate_kind": predicate_kind,
                         "predicate_subkind": predicate_subkind,
+                        "direction": direction,
+                        "generalises": generalises,
                     }
-                    for relationship_id, predicate_kind, predicate_subkind in relationship_mappings
+                    for relationship_id, predicate_kind, predicate_subkind, direction, generalises in relationship_mappings
                 ],
             )
             connection.execute(

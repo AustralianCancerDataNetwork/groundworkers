@@ -56,7 +56,7 @@ def register_resolver_tools(
         ] = None,
         parent_ids: Annotated[
             list[int] | None,
-            Field(description="Keep only descendants of these concept_ids."),
+            Field(description="Keep only concepts below these concept_ids in stored ancestry; distinct zero-separation ancestry counts."),
         ] = None,
         standard_only: Annotated[
             bool,
@@ -89,7 +89,8 @@ def register_resolver_tools(
         full-text, then embedding, then partial), so it can stop at a short or broad name. Use
         it for a fast lead; use concept_candidate_bundle for a broad candidate set. By default
         non-standard matches are resolved to standard via Maps to (standardized_from shows the
-        source). classification_concept ('C') results are hierarchy nodes, not mapping targets.
+        source). `parent_ids` checks stored ancestry, including distinct zero-separation links.
+        classification_concept ('C') results are hierarchy nodes, not mapping targets.
 
         Supply question_concept_id to ground an answer within its question's list.
         Check grounding_explanation.answer_status before using any answer candidate."""

@@ -138,7 +138,9 @@ def _seed_vocabulary(resolved):
                 [
                     {
                         "relationship_id": rid,
-                        "relationship_name": rid,
+                        "relationship_name": (
+                            "Prepackaged box of (OMOP)" if rid == "Box of" else rid
+                        ),
                         "is_hierarchical": "1",
                         "defines_ancestry": "1",
                         "reverse_relationship_id": reverse,
