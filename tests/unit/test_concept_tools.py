@@ -8,7 +8,7 @@ from mcp.types import TextContent
 
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
-from groundworkers.base.results import TOOL_RESPONSE_BUDGET_BYTES
+from groundworkers.base.results import TOOL_RESPONSE_BUDGET_BYTES, fits_tool_budget
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.tools.concept_tools import register_concept_tools
 from groundworkers.tools.resolver_tools import register_resolver_tools
@@ -423,6 +423,16 @@ def build_server(adapter, grounding_service=None) -> GroundworkersMCPServer:
     register_concept_tools(server, adapter)
     register_resolver_tools(server, grounding_service or StubGroundingService())
     return server
+
+
+def call_path_tool(tool_name, method_name, paths):
+    adapter = StubGraphAdapter()
+    setattr(
+        adapter,
+        method_name,
+        Mock(return_value={"found": True, "paths": paths}),
+    )
+    return build_server(adapter).call(tool_name, source_id=123, target_id=456)
 
 
 @pytest.fixture
@@ -1153,6 +1163,83 @@ def test_concept_path_no_path_found_returns_found_false():
 
     assert result["found"] is False
     assert result["paths"] == []
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "method_name"),
+    [
+        ("concept_path", "find_path"),
+        ("concept_equivalency_path", "find_equivalency_path"),
+    ],
+)
+def test_path_reply_drops_whole_paths_to_fit_budget(tool_name, method_name):
+    paths = [
+        {
+            "length": 1 + index // 7,
+            "steps": [
+                {
+                    "subject_id": index * 10 + step,
+                    "subject_name": f"path-{index}-" + "x" * 800,
+                    "predicate": "Is a",
+                    "predicate_kind": "HIERARCHY",
+                    "object_id": index * 10 + step + 1,
+                    "object_name": f"path-{index}-" + "y" * 800,
+                }
+                for step in range(1 + index // 7)
+            ],
+        }
+        for index in range(20)
+    ]
+    result = call_path_tool(tool_name, method_name, paths)
+
+    assert fits_tool_budget(result)
+    assert result["size_limited"] is True
+    assert result["returned"] < result["total"] == len(paths)
+    assert result["paths"] == paths[: result["returned"]]
+    assert [path["length"] for path in result["paths"]] == sorted(
+        path["length"] for path in result["paths"]
+    )
+    assert all(len(path["steps"]) == path["length"] for path in result["paths"])
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "method_name"),
+    [
+        ("concept_path", "find_path"),
+        ("concept_equivalency_path", "find_equivalency_path"),
+    ],
+)
+def test_path_reply_that_fits_keeps_all_paths(tool_name, method_name):
+    paths = [
+        {"length": 0, "steps": []},
+        {"length": 1, "steps": [{"subject_id": 123, "object_id": 456}]},
+    ]
+    result = call_path_tool(tool_name, method_name, paths)
+
+    assert result["paths"] == paths
+    assert result["size_limited"] is False
+    assert result["returned"] == result["total"] == len(paths)
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "method_name"),
+    [
+        ("concept_path", "find_path"),
+        ("concept_equivalency_path", "find_equivalency_path"),
+    ],
+)
+def test_path_reply_returns_bounded_error_when_no_path_fits(tool_name, method_name):
+    paths = [
+        {
+            "length": 1,
+            "steps": [{"subject_name": "x" * TOOL_RESPONSE_BUDGET_BYTES}],
+        }
+    ]
+    result = call_path_tool(tool_name, method_name, paths)
+
+    assert result["error"] is True
+    assert result["code"] == "QUERY_ERROR"
+    assert fits_tool_budget(result)
 
 
 def test_concept_map_to_standard_unknown_code_returns_not_found():

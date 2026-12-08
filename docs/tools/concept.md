@@ -206,6 +206,9 @@ All parameters except `source_id` and `target_id` are optional.
   "source_id": 45542442,
   "target_id": 4119419,
   "found": true,
+  "total": 1,
+  "returned": 1,
+  "size_limited": false,
   "paths": [
     {
       "length": 1,
@@ -225,6 +228,8 @@ All parameters except `source_id` and `target_id` are optional.
 ```
 
 `max_depth` bounds the total number of edges in a path. Deprecated concepts are not used as intermediate nodes by default. Returns `{"found": false, "paths": []}` when no path exists within `max_depth`.
+
+`total` counts all shortest paths found, and `returned` counts the paths in the reply. If a reply would exceed 64 KB (65,536 bytes), whole paths are removed from the end until it fits; the shortest paths stay first and `size_limited` is set to `true`. If no path fits, the tool returns a bounded error.
 
 ---
 
@@ -249,6 +254,9 @@ Finds the shortest path between two concepts across classified relationship type
   "source_id": 4119419,
   "target_id": 441484,
   "found": true,
+  "total": 1,
+  "returned": 1,
+  "size_limited": false,
   "paths": [
     {
       "length": 1,
@@ -268,6 +276,8 @@ Finds the shortest path between two concepts across classified relationship type
 ```
 
 Returns `{"found": false, "paths": []}` when no path exists within `max_depth`. When `source_id == target_id`, returns `{"found": true, "paths": [{"length": 0, "steps": []}]}`.
+
+`total` counts all shortest paths found, and `returned` counts the paths in the reply. If a reply would exceed 64 KB (65,536 bytes), whole paths are removed from the end until it fits; the shortest paths stay first and `size_limited` is set to `true`. If no path fits, the tool returns a bounded error.
 
 For cross-vocabulary equivalence queries, prefer `concept_equivalency_path` which restricts traversal to identity edges only.
 

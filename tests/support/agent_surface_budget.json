@@ -1,5 +1,5 @@
 {
-  "max_model_visible_tool_chars": 38400,
+  "max_model_visible_tool_chars": 38500,
   "max_instructions_chars": 1050,
   "history": [
     {
@@ -25,6 +25,14 @@
       "max_model_visible_tool_chars": 38400,
       "max_instructions_chars": 1050,
       "reason": "Describe that concept_by_code returns all matching concepts for shared codes and that named relationship IDs can select METADATA edges."
+    },
+    {
+      "date": "2026-12-08",
+      "model_visible_tool_chars": 38432,
+      "instructions_chars": 952,
+      "max_model_visible_tool_chars": 38500,
+      "max_instructions_chars": 1050,
+      "reason": "Document response size limiting on concept_path and concept_equivalency_path."
     }
   ]
 }
