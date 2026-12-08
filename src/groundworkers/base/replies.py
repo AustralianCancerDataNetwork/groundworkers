@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from groundworkers.base.effects import PrincipalKind
+
 ReplyStatus = Literal["ok", "ambiguous", "no_match", "partial"]
 
 
@@ -29,6 +31,18 @@ class ToolReply(BaseModel):
     warnings: list[str] | None = None
     truncation: Truncation | None = None
     effective_params: dict[str, Any] | None = None
+
+
+class AppendReceipt(BaseModel):
+    record_id: str
+    revision: int = Field(ge=1)
+    supersedes: str | None
+    duplicate: bool
+    principal_kind: PrincipalKind
+
+
+class AppendReply(ToolReply):
+    receipt: AppendReceipt
 
 
 @dataclass(frozen=True)

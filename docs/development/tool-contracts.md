@@ -77,6 +77,10 @@ The [concept tools](../tools/concept.md) and [mapping tools](../tools/mapping.md
 
 While a required backend is unavailable, the server leaves the tool out of the tool list, and a call to it returns a retryable `BACKEND_UNAVAIL` error. `system_status` lists these tools under each backend's `hidden_tools`, and names plugin tools that declare no backend requirements. Record-level input is recorded for host policy and diagnostics; it does not filter availability.
 
+`effect_class` is `read` or `append`. Core tools default to `read`. Plugin tools need an explicit declaration. Registration derives MCP annotations from the class. The host checks the deployment effect policy during discovery and again at invocation, including direct Python calls. `writes_to` binds an append tool to a resolved plugin database. See [Append tools](tool-design.md#append-tools) for the receipt contract.
+
+`POLICY_DENIED` indicates an effect blocked by deployment policy. `FORBIDDEN` indicates insufficient principal attestation. `CONFLICT` indicates a reused submission key or stale revision. These errors are non-retryable. A SQLite lock timeout returns retryable `QUERY_TIMEOUT`.
+
 ## Interface conventions
 
 Core MCP tools use these interface conventions. Current exceptions are listed in the lint allowlist.

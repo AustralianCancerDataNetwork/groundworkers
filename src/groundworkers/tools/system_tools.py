@@ -125,8 +125,7 @@ def register_system_tools(
                 "hidden_tools": sorted(
                     name
                     for name in hidden
-                    if backend
-                    in (server._tool_metadata[name].required_backends or ())
+                    if backend in (server._tool_metadata[name].required_backends or ())
                 ),
                 **dict(result.extra),
             }
@@ -193,6 +192,21 @@ def register_system_tools(
         components["plugins"] = {
             "loaded": sorted(plugins or {}),
             "issues": dict(sorted((plugin_issues or {}).items())),
+            "append_tools": {
+                name: metadata.writes_to
+                for name, metadata in sorted(server._tool_metadata.items())
+                if metadata.effect_class == "append"
+            },
+            "excluded_tools": dict(sorted(server.excluded_tool_class_reasons.items())),
+            "undeclared_effects": {
+                name: server.excluded_tool_class_reasons.get(
+                    name,
+                    "Enabled by allow_undeclared_plugin_tools; write effects are unknown.",
+                )
+                for name in server.undeclared_effect_tools
+            },
+            "read_only_policy": not server.effect_policy.allow_undeclared
+            and "append" not in server.effect_policy.allowed,
             "tiers": dict(sorted((plugin_tiers or {}).items())),
             "build_seconds": {
                 name: round(seconds, 2)

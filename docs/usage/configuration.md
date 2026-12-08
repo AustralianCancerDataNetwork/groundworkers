@@ -398,6 +398,23 @@ Use `groundworkers --describe` to check which plugins and tools were
 registered. Plugins that provide readiness checks can report missing
 configuration or dependencies in the console.
 
+### Append settings
+
+Set the tool policy in `[tools.groundworkers]`.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `allow_effect_classes` | `["read"]` | Add `"append"` to enable declared append tools. |
+| `append_min_principal` | `"unattested"` | Set the minimum attribution required for append calls. |
+| `allow_undeclared_plugin_tools` | `false` | Temporarily enable plugin tools whose effects the host cannot classify. |
+| `service_principal` | unset | Record this service identity when the transport supplies no authenticated principal. |
+
+With the built-in MCP transports, use `append_min_principal = "service"` with
+`service_principal` to record the deployment's identity. Use `"authenticated"`
+only with an integration that supplies a verified caller identity in the MCP
+request context. On the built-in transports, this setting returns `FORBIDDEN`
+for every append call.
+
 ## CLI selection rules
 
 MCP uses the configured `mcp_*` defaults unless you override them on the command line. REST is selected explicitly and uses the `rest_*` defaults. `--host` and `--port` override the bind address for the chosen HTTP transport.

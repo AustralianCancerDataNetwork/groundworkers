@@ -19,6 +19,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from importlib.metadata import entry_points
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, runtime_checkable
 
 from oa_configurator import (  # type: ignore[import-untyped]
@@ -27,9 +28,12 @@ from oa_configurator import (  # type: ignore[import-untyped]
     ResolvedModel,
     ResolvedVectorStore,
     Resolver,
+    Role,
 )
 from sqlalchemy.engine import Engine
 
+from groundworkers.base.database import same_database_file
+from groundworkers.base.effects import AppendDestinationError
 from groundworkers.base.errors import GroundworkersError as GroundworkersError
 from groundworkers.base.errors import embedding_store_error as embedding_store_error
 from groundworkers.base.server import PromptArgument as PromptArgument
@@ -50,10 +54,45 @@ if TYPE_CHECKING:
     from groundworkers.application.setup.maintenance_runs import (
         CommandStep as CommandStep,
     )
+    from groundworkers.config import AppConfig
     from groundworkers.services.grounding import ConceptGroundingService
     from groundworkers.services.mapping import MappingService
 
 logger = logging.getLogger(__name__)
+
+
+def resolve_append_database(config: AppConfig, name: str) -> ResolvedDatabase:
+    """Resolve a plugin write destination and reject overlap with host storage."""
+    target = Resolver(config.stack).resolve_database(name)
+    dialect = target.connection.dialect_name
+    if dialect not in {"postgresql", "sqlite"}:
+        raise AppendDestinationError("Append tool destinations must use PostgreSQL or SQLite.")
+    if (
+        dialect == "sqlite"
+        and config.stack.connections[target.connection.name].database_name == ":memory:"
+    ):
+        raise AppendDestinationError("Append tools require a persistent SQLite database file.")
+    schema = target.schema_for_role()
+    cdm = config.cdm_database
+    protected = [(cdm, Role.PRIMARY), (cdm, Role.VOCAB)]
+    if config.vector_store is not None:
+        protected.append((config.vector_store.database, Role.PRIMARY))
+    for database, role in protected:
+        connection = database.connection_for_role(role)
+        protected_schema = database.schema_for_role(role)
+        same_database = target.connection.addresses_same_database_as(connection)
+        if dialect == "sqlite" and connection.dialect_name in {"sqlite", "duckdb"}:
+            destination = config.stack.connections[target.connection.name].database_name
+            host_file = config.stack.connections[connection.name].database_name
+            if destination and host_file and ":memory:" not in (destination, host_file):
+                same_database = same_database_file(Path(destination), Path(host_file))
+        if same_database and (
+            schema is None or protected_schema is None or schema == protected_schema
+        ):
+            raise AppendDestinationError(
+                "The plugin write database overlaps a protected host destination."
+            )
+    return target
 
 
 def __getattr__(name: str) -> Any:

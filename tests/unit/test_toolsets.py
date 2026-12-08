@@ -75,6 +75,8 @@ def test_every_core_tool_has_reviewable_server_metadata():
         entry["required_backends"] is not None
         and entry["cost_class"] is not None
         and entry["data_class"] in {"vocabulary", "vocabulary-derived"}
+        and entry["effect_class"] == "read"
+        and entry["writes_to"] is None
         for entry in actual.values()
     )
     assert set(descriptions) == set(actual)
@@ -177,7 +179,7 @@ def test_registration_freezes_memberships_and_metadata():
     server.tool("tagged", toolsets=memberships)(_stub_tool)
     memberships.add("later")
     metadata = server._tool_metadata["tagged"]
-    assert metadata == ToolMeta(frozenset({"custom", "mapping"}))
+    assert metadata == ToolMeta(frozenset({"custom", "mapping"}), effect_class="read")
     with pytest.raises(FrozenInstanceError):
         metadata.toolsets = frozenset()
     assert server.describe_tools()["tagged"]["toolsets"] == ["custom", "mapping"]
@@ -251,7 +253,7 @@ def test_plugin_context_restores_nested_and_failed_registrations():
         with pytest.raises(RuntimeError), server.plugin_registration("inner"):
             server.tool("inner")(_stub_tool)
             raise RuntimeError("registration failed")
-        server.tool("outer")(_stub_tool)
+        server.tool("outer", effect_class="read")(_stub_tool)
     server.tool("outside")(_stub_tool)
     assert "inner" not in server.describe_tools()
     assert server.describe_tools()["outer"]["toolsets"] == ["plugin:outer"]
@@ -267,8 +269,8 @@ def test_create_server_applies_plugin_defaults_and_explicit_tags_after_failure()
         raise RuntimeError("registration failed")
 
     def register_custom(server, state):
-        server.tool("custom", toolsets={"custom:search", "search"})(_stub_tool)
-        server.tool("next_default", toolsets=[])(_stub_tool)
+        server.tool("custom", toolsets={"custom:search", "search"}, effect_class="read")(_stub_tool)
+        server.tool("next_default", toolsets=[], effect_class="read")(_stub_tool)
 
     plugins = (
         SimpleNamespace(name="failing", register=register_failing),
@@ -305,6 +307,10 @@ def test_create_server_applies_plugin_defaults_and_explicit_tags_after_failure()
     assert server.call("system_status")["components"]["plugins"] == {
         "loaded": ["custom"],
         "issues": {"failing": "plugin registration failed"},
+        "append_tools": {},
+        "excluded_tools": {},
+        "undeclared_effects": {},
+        "read_only_policy": True,
         "tiers": {"custom": "restricted", "failing": "restricted"},
         "build_seconds": {},
     }

@@ -164,6 +164,8 @@ def tool_metadata_document(server: Any) -> dict[str, Any]:
             "cost_class": meta.cost_class,
             "data_class": meta.data_class,
             "record_level_input": meta.record_level_input,
+            "effect_class": meta.effect_class,
+            "writes_to": meta.writes_to,
         }
         for name, meta in sorted(server._tool_metadata.items())
     }

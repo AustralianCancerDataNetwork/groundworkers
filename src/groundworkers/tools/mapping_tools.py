@@ -3,7 +3,6 @@ from __future__ import annotations
 from functools import partial
 from typing import Annotated, Any
 
-from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from groundworkers.base.ancestry import (
@@ -261,12 +260,7 @@ def register_mapping_tools(
         required_backends=("omop_graph",),
         cost_class="neighbourhood",
         data_class="vocabulary",
-        annotations=ToolAnnotations(
-            readOnlyHint=True,
-            destructiveHint=False,
-            idempotentHint=True,
-            openWorldHint=False,
-        ),
+        effect_class="read",
         result_model=SharedAncestorResponse,
     )
     def concept_shared_standard_ancestor(

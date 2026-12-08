@@ -485,7 +485,7 @@ def test_mcp_transport_rejects_undeclared_arguments_for_builtin_and_plugin_tools
 
     with server.plugin_registration("argument-check"):
 
-        @server.tool("plugin_lookup")
+        @server.tool("plugin_lookup", effect_class="read")
         def plugin_lookup(code: str) -> dict[str, str]:
             return {"code": code}
 

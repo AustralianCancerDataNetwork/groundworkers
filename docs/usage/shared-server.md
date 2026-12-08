@@ -41,6 +41,11 @@ Shared HTTP deployments should use a reverse proxy configured for:
 - Individually revocable client credentials, such as API keys or client certificates.
 - Per-user rate and request size limits where access from untrusted networks is permitted.
 
+For append tools, proxy credentials control access at the proxy. Behind a proxy,
+the built-in Groundworkers transports still use deployment-level attribution
+when `service_principal` is configured. See
+[Append settings](configuration.md#append-settings).
+
 ## Resource limits
 
 The following limits apply at the Groundworkers process level.
@@ -68,6 +73,11 @@ and other host backends. Groundworkers sets `default_transaction_read_only = on`
 on runtime PostgreSQL CDM and vocabulary connections for core tools and plugins
 that use those connections. Plugin-owned database connections follow the
 plugin's own connection policy.
+
+The default tool policy exposes only tools declared read-only. Enabling
+`allow_undeclared_plugin_tools` lets legacy plugin tools run with unknown effects,
+so the server can no longer assure read-only operation. `system_status` reports
+that policy. Append tools require a separate opt-in through `allow_effect_classes`.
 
 ### PostgreSQL
 
@@ -99,7 +109,7 @@ Each Groundworkers process maintains a small connection pool per database. Accou
 
 ## Tool availability
 
-Tools are registered according to the deployment configuration and each tool's declared backend requirements. A tool is omitted from `tools/list` while any required backend is unavailable. Health is checked at startup and refreshed when clients list tools, using a 30-second cache. Installed plugins may register additional tools; a plugin tool with no declared backend requirement remains listed.
+Tools are registered according to the deployment configuration and each tool's declared backend requirements. A tool is omitted from `tools/list` while any required backend is unavailable. Health is checked at startup and refreshed when clients list tools, using a 30-second cache. A plugin tool with no declared backend requirement remains available during backend outages when the deployment permits its effect.
 
 If a client calls a tool while a required backend is unavailable, the server returns a retryable `BACKEND_UNAVAIL` error naming the backend and probe detail. A shared HTTP server can advertise recovered tools on a later `tools/list` request without restarting. `groundworkers --describe` includes tools hidden by health checks and their reasons.
 

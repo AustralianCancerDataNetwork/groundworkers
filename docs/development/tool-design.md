@@ -26,7 +26,7 @@ See [Plugin development](plugins.md#start-from-the-use-case) for the capabilitie
 
 Tool implementations validate arguments, invoke services and construct replies. Domain logic belongs in the service layer, independently of the MCP interface, so that it is also accessible to Python and REST callers. See [Extending Groundworkers](extending.md) for the service and adapter architecture.
 
-Tools are read-only and stateless across calls. They must not modify the CDM.
+Tools are read-only and stateless by default. Plugins may declare an [append tool](#append-tools) for a bounded write to an operator-approved plugin store. The host CDM, vocabulary, and vector store are read-only to tools.
 
 Deterministic tools must not invoke language models. Model-backed tools belong to the `llm` toolset and declare the `llm` backend. They are registered only when a chat model is configured, and hidden while it is unavailable.
 
@@ -79,6 +79,20 @@ Where a server-side cap reduces a requested result limit:
 - Apply `clamp_limit()` before executing the query.
 - Report the effective limit in `effective_params`.
 - Include `truncation`, with `next_offset` where the tool pages its results.
+
+## Append tools
+
+Declare `effect_class="append"`, `writes_to` as a database reference field in the plugin's config, and a structured reply with a receipt for each successful item. Start the description with “Records” and name the destination. The host derives the MCP annotations and checks the resolved destination against the CDM, vocabulary, and vector store. The write backend must be PostgreSQL or SQLite.
+
+Bind each operation to a server-owned namespace. A caller can select a record and an allowed run. Resolve the record and its scope in the write transaction. PostgreSQL takes row locks at READ COMMITTED. SQLite takes the write lock before reading and waits up to five seconds for contention.
+
+Within the transaction, resolve the target in the current scope before looking up the submission key. For a run-based tool, the run must still be open on replay. While the target is in scope, an identical replay returns the saved receipt with a `duplicate` warning, including after the revision has advanced. A different payload using the same key returns `CONFLICT`. Validate against the stored record and the operation's contract, then compare `expected_revision` with the current revision (zero for a new history). A stale revision returns `CONFLICT`. The record and receipt commit together. Use a key unique to each submission and retain it when retrying.
+
+Return an `AppendReply` for a single write. Its receipt contains `record_id`, `revision`, `supersedes`, `duplicate`, and `principal_kind`. If a tool accepts a batch, use a schema-bounded list of at most 100 items. Each item has its own transaction and status, with a receipt for each successful item.
+
+Record server-attested provenance and keep any caller claim separate. An authenticated subject comes from the verified transport context. Without one, the host records the configured service principal or records the call as unattested. Groundstore stores decision time and the run's target release. Plugins record their tool name and version.
+
+Use setup for opening or closing a review run, database initialization, bulk processing, updates, deletes, and file writes. Plugin startup and readiness checks are read-only.
 
 ## Result handling
 

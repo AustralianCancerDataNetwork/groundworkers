@@ -137,6 +137,12 @@ primary-role access. Runtime PostgreSQL CDM and vocabulary sessions default to
 read-only. A database the plugin resolves and opens itself follows its own
 connection policy.
 
+Declare `effect_class="read"` on every lookup tool. Undeclared plugin tools are hidden by default. Deployments that temporarily need a legacy plugin can set `allow_undeclared_plugin_tools = true` in `[tools.groundworkers]`. `system_status` reports those tools and the active policy.
+
+For a bounded write, declare `effect_class="append"` and set `writes_to` to the plugin config field that references its database. The operator enables append tools with `allow_effect_classes = ["read", "append"]`. For PostgreSQL, use a separate schema or database and credentials with write permissions confined to the plugin's tables. Use separate setup credentials for schema creation. For SQLite, use a separate database file and restrict access to it. Host checks protect the resolved CDM, vocabulary, and vector-store destinations. Database grants and file permissions enforce the actual boundary for trusted, in-process plugin code.
+
+Use `append_min_principal` to require `service` or `authenticated` attribution. Set `service_principal` when the deployment should attest only to its own identity. See [Append tools](tool-design.md#append-tools) for validation, transaction, and reply requirements.
+
 Plugins may pass `toolsets=("my_toolset",)` to `server.tool()` to declare their
 own toolsets. When omitted or empty during plugin registration, the server uses
 `plugin:<name>`, where `<name>` is the plugin's registered name. Toolsets appear in
