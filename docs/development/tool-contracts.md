@@ -1,6 +1,6 @@
 # Tool contracts
 
-This page defines the common error format, structured reply fields, tool metadata and interface conventions used by Groundworkers.
+This page defines the common error format, structured reply fields, response size marking, tool metadata, interface conventions and surface checks used by Groundworkers. [Tool design](tool-design.md) covers how to apply them to a new tool.
 
 ## Errors
 
@@ -40,6 +40,26 @@ When a result is cut, `truncation` has this shape:
 
 `reason` is `limit` when a result limit cuts the list and `response_size` when the response budget cuts it. `total` and `next_offset` can be null when unknown. `clamp_limit()` chooses the bounded parameter value before a query. `describe_truncation()` records a cut when the total exceeds the returned count or a next offset is known. `response_size_truncation()` uses the response trimmer's flag to record cuts even when pagination details are unknown.
 
+## Response size
+
+A tool reply must fit in 64 KB (65,536 bytes, `TOOL_RESPONSE_BUDGET_BYTES` in `groundworkers.base.results`), measured as the indented JSON text the MCP client receives. `trim_response_list()` and `trim_response_lists()` remove whole items from the end of a list until the reply fits; with several lists, a later list is cut only after the earlier ones are empty. When the reply is still too large with every list empty, they return a `QUERY_ERROR` body asking for a narrower request.
+
+A tool with a `ToolReply` result model reports a size cut as `truncation` with `reason: response_size`.
+
+Most tools without a result model mark a size cut with a boolean `size_limited` field. It is `false` when nothing was cut and `true` when the reply was cut to fit. These tools set it:
+
+| Tool | What is cut | Other fields set by a cut |
+|---|---|---|
+| `concept_ancestors` | The farthest ancestors | `selection_complete: false` |
+| `concept_descendants` | The last rows of the page | `returned`, `truncated`, `next_offset` |
+| `concept_relationships` | The same number of trailing rows in each direction | `returned`, `truncated` |
+| `concept_mapping_context` | `neighbors`, then `embedding_neighbors`, then `descendants`, then `ancestors` | A warning naming each cut list; `truncated` in a cut ancestor or descendant scope |
+| `concept_path`, `concept_equivalency_path` | Whole paths from the end; the shortest paths stay first | `returned` (`total` still counts every path found) |
+
+`concept_neighbors` marks a size cut differently: `terminated_early` is `true` and `terminated_reason` is `"response_size"`. It keeps the closest neighbours by hop distance, and each returned edge joins retained concepts.
+
+The [concept tools](../tools/concept.md) and [mapping tools](../tools/mapping.md) pages describe each reply.
+
 ## Tool metadata
 
 `required_backends` lists a backend if every supported mode of the tool needs it. Use the names reported by `system_status` (`omop_graph`, `omop_emb` and `llm`). For example, `embedding_search` and `embedding_search_batch` require `omop_emb` and need `omop_graph` only for `standard_only=True`.
@@ -53,7 +73,9 @@ When a result is cut, `truncation` has this shape:
 
 `data_class` is `vocabulary-derived` when a reply is an artifact built from caller input or authored guidance: `source_plan`, `source_plan_assisted`, `mapping_evaluate_candidates`, `knowledge_catalogue` and `knowledge_pack`. Every other core tool is `vocabulary`. The `clinical-aggregate` and `clinical-record` classes are available for future tools that handle those data. `record_level_input=True` separately marks tools intended to accept whole source files that may contain data extracts; it is true for `source_plan` and `source_plan_assisted` only.
 
-`disable_tool_classes()` filters by cost and data class when building `available_tools()`. It fails closed for tools whose selected class is undeclared. Backend requirements and record-level input are recorded for host policy and diagnostics; they do not filter availability automatically. A caller can inspect the reasons for class-based exclusions through `excluded_tool_class_reasons`.
+`disable_tool_classes()` filters by cost and data class when building `available_tools()`. It fails closed for tools whose selected class is undeclared. A caller can inspect the reasons for class-based exclusions through `excluded_tool_class_reasons`.
+
+While a required backend is unavailable, the server leaves the tool out of the tool list, and a call to it returns a retryable `BACKEND_UNAVAIL` error. `system_status` lists these tools under each backend's `hidden_tools`, and names plugin tools that declare no backend requirements. Record-level input is recorded for host policy and diagnostics; it does not filter availability.
 
 ## Interface conventions
 
@@ -90,3 +112,32 @@ python -m tests.support.surface_lint
 | `model-name` | Absence of `model_name` in tool inputs |
 
 Existing violations are listed in `tests/support/surface_lint_allowlist.json`, and each entry needs a reason. The command exits non-zero when a new violation is not listed or a listed entry no longer occurs. The same check runs in the test suite, so CI rejects both.
+
+The linter does not check plugin tools.
+
+## Surface snapshot
+
+`tests/support/agent_surface.py` records the reference surface as an MCP client receives it. It serves the reference stack in memory and stores:
+
+- the server instructions;
+- each tool's name, description, input schema, output schema and annotations;
+- prompts, resources and resource templates;
+- each tool's server-side toolsets;
+- per-tool size metrics and a summary, including `model_visible_tool_chars`: the characters of tool names, descriptions and input schemas, which clients generally send to the model.
+
+The committed snapshot is `tests/support/agent_surface_reference.json`. Run these from the repository root:
+
+```bash
+python -m tests.support.agent_surface --write   # regenerate the snapshot and print what changed
+python -m tests.support.agent_surface --check   # compare with the snapshot and the budget
+```
+
+`--check` exits non-zero when the surface differs from the snapshot or exceeds the budget. The test suite runs the same comparison. Review the printed differences before committing a regenerated snapshot. `--live --output <file>` records the surface of the local configuration instead; it is not compared with anything.
+
+Server-side tool metadata is not part of the MCP surface. It is pinned in `tests/support/tool_metadata_reference.json` and `tests/support/toolsets.json`, which the toolset tests compare with the registered tools. Edit them by hand when a core tool is added or its metadata changes.
+
+### Budget
+
+`tests/support/agent_surface_budget.json` sets two ceilings: `max_model_visible_tool_chars` for the tool surface and `max_instructions_chars` for the server instructions. To raise a ceiling, change it and append a `history` entry with the date, the measured sizes, the new ceilings and the reason for the growth.
+
+Like the linter, the snapshot and budget cover core tools only.
