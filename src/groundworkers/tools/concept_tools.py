@@ -49,12 +49,20 @@ def _set_descendant_page_fields(
     )
 
 
-def _set_ancestor_fields(response: dict[str, Any], *, size_limited: bool) -> None:
+def _set_counted_fields(
+    response: dict[str, Any], *, list_key: str, size_limited: bool
+) -> None:
     response.update(
-        returned=len(response["ancestors"]),
+        returned=len(response[list_key]),
         size_limited=size_limited,
-        selection_complete=not size_limited,
     )
+
+
+def _set_ancestor_fields(response: dict[str, Any], *, size_limited: bool) -> None:
+    _set_counted_fields(
+        response, list_key="ancestors", size_limited=size_limited
+    )
+    response["selection_complete"] = not size_limited
 
 
 def _fit_counted_list(
@@ -68,6 +76,19 @@ def _fit_counted_list(
         response, list_key, update_trimmed=partial(set_fields, size_limited=True)
     )
     return result
+
+
+def _fit_paths(response: dict[str, Any]) -> dict[str, Any]:
+    fitted = _fit_counted_list(
+        response, "paths", partial(_set_counted_fields, list_key="paths")
+    )
+    if response["paths"] and not fitted.get("error") and not fitted["paths"]:
+        return {
+            "error": True,
+            "code": "QUERY_ERROR",
+            "message": "Response metadata exceeds the size budget. Try a narrower request.",
+        }
+    return fitted
 
 
 def _fit_relationships(response: dict[str, Any]) -> dict[str, Any]:
@@ -425,7 +446,8 @@ def register_concept_tools(
         excludes METADATA and does not pass through deprecated concepts. `max_depth` bounds the
         total number of edges in the path. With
         allow_hierarchical_traversal=true it may also step up or down the hierarchy, so the link
-        found can be broader than an exact equivalence."""
+        found can be broader than an exact equivalence. When a result is cut to fit, the reply is
+        marked `size_limited=true`."""
         # Identity traversal always allows cross-domain edges and excludes attribute,
         # composition and association edges. Hierarchy traversal is optional.
         if any(
@@ -440,7 +462,13 @@ def register_concept_tools(
             result = graph_service.find_equivalency_path(
                 source_id, target_id, max_depth, allow_hierarchical_traversal
             )
-            return {"source_id": source_id, "target_id": target_id, **result}
+            response = {
+                "source_id": source_id,
+                "target_id": target_id,
+                **result,
+                "total": len(result["paths"]),
+            }
+            return _fit_paths(response)
         except GroundworkersError as exc:
             return exc.to_dict()
 
@@ -461,7 +489,8 @@ def register_concept_tools(
         METADATA by default. `max_depth` bounds the total number of edges in the path. Deprecated
         concepts are not used as intermediate nodes by default. `within_domain=true` (default)
         keeps both ends of every edge in one domain; set it false to cross domains through
-        attribute edges such as finding site."""
+        attribute edges such as finding site. When a result is cut to fit, the reply is marked
+        `size_limited=true`."""
         if any(
             not 1 <= value <= MAX_OMOP_CONCEPT_ID for value in (source_id, target_id)
         ):
@@ -474,7 +503,13 @@ def register_concept_tools(
             result = graph_service.find_path(
                 source_id, target_id, max_depth, within_domain=within_domain
             )
-            return {"source_id": source_id, "target_id": target_id, **result}
+            response = {
+                "source_id": source_id,
+                "target_id": target_id,
+                **result,
+                "total": len(result["paths"]),
+            }
+            return _fit_paths(response)
         except GroundworkersError as exc:
             return exc.to_dict()
 

@@ -203,3 +203,11 @@ probes:
     checks:
       - equals: {path: components.omop_emb.available, value: true}
       - equals: {path: components.llm.available, value: true}
+
+  - id: equivalency-path-stays-within-budget
+    description: A long hierarchical equivalency search fits the response budget.
+    tool: concept_equivalency_path
+    args: {source_id: 4112853, target_id: 40482788, allow_hierarchical_traversal: true, max_depth: 15}  # Malignant neoplasm of breast to total replacement of right knee joint
+    checks:
+      - rejected: false
+      - max_bytes: 65536

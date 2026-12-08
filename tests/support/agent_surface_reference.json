@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9573,
+    "approx_model_visible_tokens": 9608,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 38292,
+    "model_visible_tool_chars": 38432,
     "prompts": 4,
     "resources": 7,
     "tools": 39,
     "tools_exposing_model_name": 0,
     "tools_with_annotations": 39,
     "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 51940,
+    "total_tool_chars": 52082,
     "unbounded_numeric_params": 20
   },
   "tool_metrics": {
@@ -196,13 +196,13 @@
       ]
     },
     "concept_equivalency_path": {
-      "chars": 1213,
-      "description_chars": 522,
+      "chars": 1284,
+      "description_chars": 592,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 408,
-      "model_visible_chars": 954,
+      "model_visible_chars": 1024,
       "output_schema_chars": 90,
       "params": 4,
       "unbounded_numeric_params": [
@@ -329,13 +329,13 @@
       ]
     },
     "concept_path": {
-      "chars": 1006,
-      "description_chars": 384,
+      "chars": 1077,
+      "description_chars": 454,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": false,
       "input_schema_chars": 365,
-      "model_visible_chars": 761,
+      "model_visible_chars": 831,
       "output_schema_chars": 78,
       "params": 4,
       "unbounded_numeric_params": [
@@ -991,7 +991,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Shortest equivalence path between two concepts over classified IDENTITY edges such as\nMaps to, same_as, and replacement links. Identity excludes value mappings, brand names,\nATC lateral links, and cross-vocabulary rows that are not equivalences. The default\nexcludes METADATA and does not pass through deprecated concepts. `max_depth` bounds the\ntotal number of edges in the path. With\nallow_hierarchical_traversal=true it may also step up or down the hierarchy, so the link\nfound can be broader than an exact equivalence.",
+      "description": "Shortest equivalence path between two concepts over classified IDENTITY edges such as\nMaps to, same_as, and replacement links. Identity excludes value mappings, brand names,\nATC lateral links, and cross-vocabulary rows that are not equivalences. The default\nexcludes METADATA and does not pass through deprecated concepts. `max_depth` bounds the\ntotal number of edges in the path. With\nallow_hierarchical_traversal=true it may also step up or down the hierarchy, so the link\nfound can be broader than an exact equivalence. When a result is cut to fit, the reply is\nmarked `size_limited=true`.",
       "inputSchema": {
         "properties": {
           "allow_hierarchical_traversal": {
@@ -1612,7 +1612,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Shortest path between two known concepts over classified relationship types, excluding\nMETADATA by default. `max_depth` bounds the total number of edges in the path. Deprecated\nconcepts are not used as intermediate nodes by default. `within_domain=true` (default)\nkeeps both ends of every edge in one domain; set it false to cross domains through\nattribute edges such as finding site.",
+      "description": "Shortest path between two known concepts over classified relationship types, excluding\nMETADATA by default. `max_depth` bounds the total number of edges in the path. Deprecated\nconcepts are not used as intermediate nodes by default. `within_domain=true` (default)\nkeeps both ends of every edge in one domain; set it false to cross domains through\nattribute edges such as finding site. When a result is cut to fit, the reply is marked\n`size_limited=true`.",
       "inputSchema": {
         "properties": {
           "max_depth": {
