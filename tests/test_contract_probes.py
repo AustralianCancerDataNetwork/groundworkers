@@ -71,6 +71,64 @@ def test_response_checks(name, passing, failing, oracle):
     assert probes.check_call({name: failing}, RESPONSE, oracle)[0] == probes.FAIL
 
 
+def test_matches_database_passes_when_total_and_directions_match(oracle):
+    body = {
+        "total": 494,
+        "direction_totals": {"outbound": 247, "inbound": 247},
+    }
+    response = {**RESPONSE, "body": body}
+    oracle.relationship_total.return_value = {"outbound": 247, "inbound": 247}
+    check = {
+        "matches_database": {
+            "count": "relationship_total",
+            "concept_id": 1503297,
+            "fields": {
+                "total": "total",
+                "outbound": "direction_totals.outbound",
+                "inbound": "direction_totals.inbound",
+            },
+        }
+    }
+
+    status, message = probes.check_call(check, response, oracle)
+
+    assert status == probes.PASS
+    assert "total=494 (database total=494)" in message
+    assert "direction_totals.outbound=247 (database outbound=247)" in message
+    assert "direction_totals.inbound=247 (database inbound=247)" in message
+    oracle.relationship_total.assert_called_once_with(1503297)
+
+
+def test_matches_database_names_total_mismatch(oracle):
+    body = {"total": 493, "direction_totals": {"outbound": 247, "inbound": 247}}
+    response = {**RESPONSE, "body": body}
+    oracle.relationship_total.return_value = {"outbound": 247, "inbound": 247}
+
+    status, message = probes.check_call(
+        {"matches_database": {"count": "relationship_total", "concept_id": 1503297}},
+        response,
+        oracle,
+    )
+
+    assert status == probes.FAIL
+    assert "total=493 (database total=494)" in message
+
+
+def test_matches_database_names_direction_mismatch(oracle):
+    body = {"total": 494, "direction_totals": {"outbound": 246, "inbound": 248}}
+    response = {**RESPONSE, "body": body}
+    oracle.relationship_total.return_value = {"outbound": 247, "inbound": 247}
+
+    status, message = probes.check_call(
+        {"matches_database": {"count": "relationship_total", "concept_id": 1503297}},
+        response,
+        oracle,
+    )
+
+    assert status == probes.FAIL
+    assert "direction_totals.outbound=246 (database outbound=247)" in message
+
+
 @pytest.mark.parametrize("error_body", [False, True], ids=["mcp-error", "body-error"])
 def test_rejection_and_error_message(error_body, oracle):
     response = {**RESPONSE, "is_error": not error_body, "body": {"error": error_body}}

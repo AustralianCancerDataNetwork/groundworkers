@@ -22,12 +22,19 @@ probes:
             - equals: {path: effective_params.max_depth, value: 10}
 
   - id: relationships-stay-within-budget
-    description: concept_relationships reports the total for a highly connected concept within the response budget.
+    description: concept_relationships reports the database total for a highly connected concept when the reply is cut to fit.
     tool: concept_relationships
     args: {concept_id: 1503297}  # Metformin
     checks:
       - max_bytes: 65536
-      - gte: {path: total, value: 800}
+      - equals: {path: truncated, value: true}
+      - matches_database:
+          count: relationship_total
+          concept_id: 1503297
+          fields:
+            total: total
+            outbound: direction_totals.outbound
+            inbound: direction_totals.inbound
 
   - id: bundle-respects-parent-ids
     description: Every candidate from concept_candidate_bundle is a descendant of the requested parent.
