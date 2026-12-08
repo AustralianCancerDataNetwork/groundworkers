@@ -92,6 +92,7 @@ Owned here
 | Mapping conventions | [Standard-concept guidance](src/groundworkers/knowledge/packs/core/standard-concept-preference/guidance.md), [drug guidance](src/groundworkers/knowledge/packs/core/drug-concept-granularity/guidance.md), [history-of guidance](src/groundworkers/knowledge/packs/core/history-of-event/guidance.md), [measurement guidance](src/groundworkers/knowledge/packs/core/measurement-concept-granularity/guidance.md) | Agents reading knowledge packs; guidance is advisory |
 | Knowledge pack discovery and structured slots | [Knowledge tools](docs/tools/knowledge.md) | Mapping agents and plugins |
 | Plugin interfaces | [plugins.py](src/groundworkers/plugins.py) | Registry and other Groundworkers plugins |
+| Tool replies, errors and metadata | [Tool contracts](docs/development/tool-contracts.md); [replies.py](src/groundworkers/base/replies.py), [errors.py](src/groundworkers/base/errors.py), [toolsets.py](src/groundworkers/toolsets.py) | Groundcrew's MCP client, plugin tools, and agents |
 
 Consumed from elsewhere
 

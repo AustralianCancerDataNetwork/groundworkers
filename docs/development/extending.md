@@ -59,16 +59,9 @@ Typical pattern:
 
 ## Adding an MCP tool
 
-Add an MCP tool when the capability should participate in tool discovery or be available to remote clients.
+Add an MCP tool when the capability should participate in tool discovery or be available to remote clients. [Tool design](tool-design.md) covers what the tool body does, its metadata, bounds, reply size and tests.
 
-Tool expectations:
-
-1. validate inputs; reject out-of-range values, with bounds defined in the schema
-2. call a service
-3. call an adapter directly only when the capability is intentionally adapter-shaped and there is no service abstraction
-4. translate exceptions into MCP-safe error dicts
-
-Do not put the main business logic in the tool wrapper itself.
+A tool calls an adapter directly only when the capability is intentionally adapter-shaped and there is no service abstraction.
 
 ## Adding a REST endpoint
 
