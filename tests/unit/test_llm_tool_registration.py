@@ -48,7 +48,9 @@ def test_llm_tools_register_when_health_check_succeeds():
 
 def test_llm_startup_check_releases_its_backend():
     llm = FakeLLMAdapter(True)
-    _server_with(llm)
+    server = _server_with(llm)
+    assert not llm.closed
+    server.call("system_status")
     assert llm.closed
 
 
@@ -119,11 +121,11 @@ def test_llm_startup_timeout_hides_tools_and_reports_reason(monkeypatch):
     config = build_app_config_from_stack(stack)
     app = build_application(config)
     app.adapters.llm = SlowLLM(False)  # type: ignore[assignment]
+    server = create_server(config, app)
     try:
-        server = create_server(config, app)
+        llm = server.call("system_status")["components"]["llm"]
     finally:
         release.set()
-    llm = server.call("system_status")["components"]["llm"]
     assert llm["available"] is False
     assert "text_normalize" in llm["hidden_tools"]
     assert "timed out" in llm["detail"]

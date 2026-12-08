@@ -9,6 +9,7 @@ import asyncio
 import json
 import logging
 import os
+from collections.abc import Mapping
 from pathlib import Path
 from threading import Event, Thread
 from typing import Any, Literal, cast, get_args
@@ -33,6 +34,7 @@ from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import DatabaseUnavailableError, build_app_config
 from groundworkers.config import AppConfig, GroundworkersConfig
 from groundworkers.services.knowledge import KnowledgeCatalogue
+from groundworkers.tools.backend_health import BackendHealth
 from groundworkers.tools.concept_tools import register_concept_tools
 from groundworkers.tools.domain_tools import register_domain_tools
 from groundworkers.tools.embedding_tools import (
@@ -150,12 +152,15 @@ def create_server(
                 app.plugin_issues[plugin.name] = "plugin registration failed"
                 app.plugins.pop(plugin.name, None)
 
-    asyncio.run(server.health_monitor.startup())
-    llm_health = server.health_monitor.cached("llm")
+    # The first tool list or call runs the startup checks on the serving loop.
+    server.health_monitor.on_started = _warn_if_llm_hidden
+    return server
+
+
+def _warn_if_llm_hidden(health: Mapping[str, BackendHealth]) -> None:
+    llm_health = health.get("llm")
     if llm_health is not None and not llm_health.available:
         logger.warning("LLM is unavailable; hiding LLM tools: %s", llm_health.detail)
-
-    return server
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -254,6 +259,9 @@ def main(argv: list[str] | None = None) -> None:
     application = build_application(config)
     server = create_server(config, application)
     if args.describe:
+        # --describe exits without serving, so its checks can use their own loop.
+        if server.health_monitor is not None:
+            asyncio.run(server.health_monitor.startup())
         print(
             json.dumps(
                 {
