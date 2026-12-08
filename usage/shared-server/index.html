@@ -2370,6 +2370,10 @@
 <li>Individually revocable client credentials, such as API keys or client certificates.</li>
 <li>Per-user rate and request size limits where access from untrusted networks is permitted.</li>
 </ul>
+<p>For append tools, proxy credentials control access at the proxy. Behind a proxy,
+the built-in Groundworkers transports still use deployment-level attribution
+when <code>service_principal</code> is configured. See
+<a href="../configuration/#append-settings">Append settings</a>.</p>
 <h2 id="resource-limits">Resource limits</h2>
 <p>The following limits apply at the Groundworkers process level.</p>
 <table>
@@ -2414,6 +2418,10 @@ and other host backends. Groundworkers sets <code>default_transaction_read_only 
 on runtime PostgreSQL CDM and vocabulary connections for core tools and plugins
 that use those connections. Plugin-owned database connections follow the
 plugin's own connection policy.</p>
+<p>The default tool policy exposes only tools declared read-only. Enabling
+<code>allow_undeclared_plugin_tools</code> lets legacy plugin tools run with unknown effects,
+so the server can no longer assure read-only operation. <code>system_status</code> reports
+that policy. Append tools require a separate opt-in through <code>allow_effect_classes</code>.</p>
 <h3 id="postgresql">PostgreSQL</h3>
 <p>The recommended database role configuration for shared deployments includes:</p>
 <ul>
@@ -2433,7 +2441,7 @@ plugin's own connection policy.</p>
 <p>For deployments in which users run their own Groundworkers instances, provision individual read-only database roles. This allows connection limits, timeouts and access revocation to be managed independently for each user.</p>
 <p>Each Groundworkers process maintains a small connection pool per database. Account for these pools and any other database clients when setting role-level connection limits.</p>
 <h2 id="tool-availability">Tool availability</h2>
-<p>Tools are registered according to the deployment configuration and each tool's declared backend requirements. A tool is omitted from <code>tools/list</code> while any required backend is unavailable. Health is checked at startup and refreshed when clients list tools, using a 30-second cache. Installed plugins may register additional tools; a plugin tool with no declared backend requirement remains listed.</p>
+<p>Tools are registered according to the deployment configuration and each tool's declared backend requirements. A tool is omitted from <code>tools/list</code> while any required backend is unavailable. Health is checked at startup and refreshed when clients list tools, using a 30-second cache. A plugin tool with no declared backend requirement remains available during backend outages when the deployment permits its effect.</p>
 <p>If a client calls a tool while a required backend is unavailable, the server returns a retryable <code>BACKEND_UNAVAIL</code> error naming the backend and probe detail. A shared HTTP server can advertise recovered tools on a later <code>tools/list</code> request without restarting. <code>groundworkers --describe</code> includes tools hidden by health checks and their reasons.</p>
 <p>Individual tools and toolsets cannot be disabled through configuration. To exclude a group of tools from a shared deployment, omit the corresponding backend or plugin.</p>
 <p>Inspect the tools registered under a given configuration using:</p>

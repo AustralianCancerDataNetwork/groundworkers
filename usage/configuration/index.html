@@ -940,6 +940,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Plugin configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#append-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Append settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2595,6 +2612,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Plugin configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#append-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Append settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3168,6 +3202,44 @@ Names missing from the installation produce a startup warning and an issue in
 <p>Use <code>groundworkers --describe</code> to check which plugins and tools were
 registered. Plugins that provide readiness checks can report missing
 configuration or dependencies in the console.</p>
+<h3 id="append-settings">Append settings</h3>
+<p>Set the tool policy in <code>[tools.groundworkers]</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>allow_effect_classes</code></td>
+<td><code>["read"]</code></td>
+<td>Add <code>"append"</code> to enable declared append tools.</td>
+</tr>
+<tr>
+<td><code>append_min_principal</code></td>
+<td><code>"unattested"</code></td>
+<td>Set the minimum attribution required for append calls.</td>
+</tr>
+<tr>
+<td><code>allow_undeclared_plugin_tools</code></td>
+<td><code>false</code></td>
+<td>Temporarily enable plugin tools whose effects the host cannot classify.</td>
+</tr>
+<tr>
+<td><code>service_principal</code></td>
+<td>unset</td>
+<td>Record this service identity when the transport supplies no authenticated principal.</td>
+</tr>
+</tbody>
+</table>
+<p>With the built-in MCP transports, use <code>append_min_principal = "service"</code> with
+<code>service_principal</code> to record the deployment's identity. Use <code>"authenticated"</code>
+only with an integration that supplies a verified caller identity in the MCP
+request context. On the built-in transports, this setting returns <code>FORBIDDEN</code>
+for every append call.</p>
 <h2 id="cli-selection-rules">CLI selection rules</h2>
 <p>MCP uses the configured <code>mcp_*</code> defaults unless you override them on the command line. REST is selected explicitly and uses the <code>rest_*</code> defaults. <code>--host</code> and <code>--port</code> override the bind address for the chosen HTTP transport.</p>
 <div class="highlight"><pre><span></span><code>groundworkers<span class="w"> </span>--config-path<span class="w"> </span>/path/to/config.toml<span class="w"> </span>--describe
