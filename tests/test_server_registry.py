@@ -945,6 +945,8 @@ def test_logging_reapplies_with_the_stack_once_loaded(
 
 
 class _DescribeStub:
+    health_monitor = None
+
     def describe_instructions(self):
         return {"present": False, "chars": 0, "sections": []}
 

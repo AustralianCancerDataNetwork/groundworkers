@@ -68,17 +68,33 @@ class BackendHealthMonitor:
     ) -> None:
         self.probes = dict(probes)
         self.limits = limits
+        self.on_started: Callable[[dict[str, BackendHealth]], None] | None = None
         self._results: dict[str, tuple[float, BackendHealth]] = {}
         self._locks = {name: asyncio.Lock() for name in probes}
+        self._startup_lock = asyncio.Lock()
+        self._started = False
 
     async def startup(self) -> dict[str, BackendHealth]:
-        """Probe all configured backends concurrently before serving requests."""
-        return dict(
+        """Probe all configured backends concurrently, with the startup time limit."""
+        results = dict(
             zip(self.probes, await asyncio.gather(*(self._probe(name, startup=True) for name in self.probes)))
         )
+        self._started = True
+        if self.on_started is not None:
+            self.on_started(results)
+        return results
+
+    async def ensure_started(self) -> None:
+        """Run startup() once, on the first caller's loop, which probe clients stay bound to."""
+        if self._started:
+            return
+        async with self._startup_lock:
+            if not self._started:
+                await self.startup()
 
     async def get(self, name: str) -> BackendHealth:
         """Return a recent result or refresh a stale backend probe."""
+        await self.ensure_started()
         return await self._probe(name, startup=False)
 
     async def get_all(self) -> dict[str, BackendHealth]:

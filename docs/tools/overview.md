@@ -75,7 +75,7 @@ the mapping section. Stdio, SSE and streamable HTTP use the same selection.
 sections. The section text and declared tool dependencies live in
 `src/groundworkers/server_instructions.py`.
 
-`system_status` is always registered so a client can inspect the deployment before assuming optional capabilities exist. A tool is hidden while any declared required backend is unavailable. Health is checked at startup and refreshed for stale results when tools are listed; a hidden tool call returns retryable `BACKEND_UNAVAIL`. Use `groundworkers --describe` to inspect active tools and health-hidden tools with their reasons.
+`system_status` is always registered so a client can inspect the deployment before assuming optional capabilities exist. Health checks run during tool discovery and when a call needs backend health information, including `system_status`. A first MCP call can trigger discovery internally. Tool discovery refreshes stale health results. A tool is hidden while a required backend is unavailable, and calling a hidden tool returns retryable `BACKEND_UNAVAIL`. Use `groundworkers --describe` to inspect active tools and health-hidden tools with their reasons.
 
 MCP tools return failures through `isError=true`; the JSON body also stays available to REST and Python callers:
 
