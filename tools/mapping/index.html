@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1735,6 +1763,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2396,7 +2480,7 @@ looks like <code>{"available": true, "requested": 5, "returned": 2}</code> when 
 <p>Channel counts apply before the merged-list limit. With <code>standard_only=true</code>, they reflect
 post-filtering, deduplication within each channel, and <code>per_channel_limit</code>. The direct Python
 service and REST endpoint also return each channel's result list.</p>
-<p><code>parent_ids</code> restricts every channel to descendants of any listed concept. A listed concept qualifies through its stored self-ancestry. Embedding search checks the nearest 100 neighbours against the hierarchy. With <code>standard_only=true</code>, the hierarchy check applies to the resulting standard concepts. If the embedding channel is short, try a lexical search or a broader parent.</p>
+<p><code>parent_ids</code> restricts every channel to concepts below any listed concept in stored ancestry. A listed concept qualifies through its stored self-ancestry, and distinct concept IDs with zero stored separation also qualify. Embedding search checks the nearest 100 neighbours against the hierarchy. With <code>standard_only=true</code>, the hierarchy check applies to the resulting standard concepts. If the embedding channel is short, try a lexical search or a broader parent.</p>
 <p>With <code>standard_only=true</code>, retrieval can find non-standard sources. Groundworkers replaces those hits with their standard OMOP <code>Maps to</code> targets in the requested domain and deduplicates the results. For each mapped candidate, <code>retrieved_by</code> includes the source retrieval channels and <code>maps_to</code>. Each <code>reached_via</code> entry identifies the source concept, its vocabulary and the channel that found it. Embedding entries also include similarity when available. When a mapping leads outside the requested domain, <code>warnings</code> names up to three such targets with their source names.</p>
 <p>When <code>include_standard_mappings=true</code>, <code>standardized_candidates</code> describes the standard mappings of non-standard sources from the candidate union before post-filtering.</p>
 <p>Hierarchy previews and relationship summaries enrich only the first five
@@ -2521,9 +2605,9 @@ merged candidates.</p>
 <p>Supply <code>concept_ids</code> (2..200 positive strict integers, at least two distinct), <code>max_depth</code> (0..20, default 5), optional <code>concept_class_ids</code> / <code>vocabulary_ids</code>, and display <code>limit</code> (1..50, default 10) / <code>offset</code> (default 0). Filters must use exact installed catalogue IDs; null is unrestricted, empty/blank/unknown filters are invalid. RxNorm alone does not include RxNorm Extension.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;concept_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">40166038</span><span class="p">,</span><span class="w"> </span><span class="mi">41038881</span><span class="p">],</span><span class="w"> </span><span class="nt">&quot;concept_class_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;Clinical Drug&quot;</span><span class="p">],</span><span class="w"> </span><span class="nt">&quot;vocabulary_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;RxNorm&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;RxNorm Extension&quot;</span><span class="p">],</span><span class="w"> </span><span class="nt">&quot;max_depth&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">}</span>
 </code></pre></div>
-<p>The response is <code>{error, code, message, data}</code>. On success <code>data.status</code> is <code>selected</code>, <code>ambiguous</code>, <code>no_match</code>, or <code>incompatible_inputs</code>. <code>found</code> indicates a unique selection, so it is false for an ancestry tie. Eligible targets must be active standard concepts in the same domain as every input. The response echoes constraints, complete-set counts and per-input distances for any selected target.</p>
+<p>The success response has a top-level <code>data</code> object. <code>data.status</code> is <code>selected</code>, <code>ambiguous</code>, <code>no_match</code>, or <code>incompatible_inputs</code>. <code>found</code> indicates a unique selection, so it is false for an ancestry tie. Eligible targets must be active standard concepts in the same domain as every input. The response echoes constraints, complete-set counts and per-input distances for any selected target.</p>
 <p>Distances are stored minimum separation from <code>CONCEPT_ANCESTOR</code>. Include each seed itself at zero; retain distinct zero-separation ancestors. Such a connection does not prove clinical interchangeability. Nearest means the lowest maximum distance across all inputs. Equal nearest distances abstain. Display pagination never changes that computation; <code>limit=1</code> cannot force a selection. A selected concept is returned independently of the candidate display page.</p>
-<p>Native MCP argument/schema errors set <code>isError=true</code>. Errors from the service use the typed envelope with <code>error=true</code> and <code>data=null</code>. Backend failure is never a no-match. Text and structured payloads are normalized to the same envelope.</p>
+<p>Argument validation and service failures use MCP <code>isError=true</code> with the shared error body (<code>error</code>, <code>code</code>, <code>message</code> and <code>retryable</code>, with <code>target</code> and <code>hint</code> when known). Backend failure is never a no-match.</p>
 <h3 id="ancestry-consistency-changes">Ancestry consistency changes</h3>
 <p><code>concept_nearest_standard_ancestor</code> and hierarchy previews now use the same stored ancestry as <code>concept_ancestors</code>. Nearest-standard ties abstain instead of selecting the first row. Query mode still starts from the first grounded candidate, which is disclosed as <code>seed_selection_policy</code>; source-concept ambiguity remains the agent's responsibility. Maps-to fallback is labelled <code>evidence_route=maps_to</code>, with multiple targets left ambiguous. Missing relationship paths do not invalidate stored ancestor evidence and are reported separately.</p>
 <p><code>concept_mapping_context</code> uses <code>ancestor_limit</code> only as a display count (1..50). <code>ancestor_max_depth</code> independently sets stored separation (0..20, default 5). <code>ancestor_scope</code> reports the full count and whether the display was truncated. Descendants use a fixed stored-ancestry depth of 3; <code>descendant_limit</code> defaults to 10 (1..10), and <code>descendant_scope</code> reports the full count and truncation. <code>neighbor_limit</code> defaults to 15 (1..100), and <code>embedding_neighbor_limit</code> defaults to 10 (1..20). All five limits are validated at service entry, even when their corresponding sections are excluded; an out-of-range value returns <code>INVALID_INPUT</code> naming the argument. For the runtime contract and bounded relationship-neighborhood behavior see <a href="../../adapters/ancestry/">stored ancestry and shared targets</a>.</p>

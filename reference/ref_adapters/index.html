@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1539,6 +1567,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2353,6 +2437,17 @@
     <span class="md-ellipsis">
       
         probe_live_query
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_emb.OmopEmbAdapter.probe_store" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        probe_store
       
     </span>
   </a>
@@ -3188,6 +3283,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_emb.OmopEmbAdapter.probe_store" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        probe_store
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.adapters.omop_emb.OmopEmbAdapter.resolve_model_name" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3955,7 +4061,7 @@ propagate instead; ancestry selection uses that mode to avoid false no-matches.<
 
 
 <h4 id="groundworkers.adapters.omop_graph.OmopGraphAdapter.edges" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">edges</span><span class="p">(</span><span class="n">concept_id</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">predicate_kinds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">active_only</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">edges</span><span class="p">(</span><span class="n">concept_id</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">predicate_kinds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">relationship_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">active_only</span><span class="p">)</span></code>
 
 </h4>
 
@@ -4522,6 +4628,24 @@ non-standard neighbours, at the cost of a full scan.</p>
 <p><code>index_status</code> intentionally checks only the vector store and model
 registry. This probe verifies the separate capability used by
 <code>embedding_search</code> and graph embedding resolution.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="groundworkers.adapters.omop_emb.OmopEmbAdapter.probe_store" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">probe_store</span><span class="p">()</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Check store and registry availability without scanning vector rows.</p>
 
 
     </div>

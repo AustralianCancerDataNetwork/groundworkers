@@ -16,7 +16,7 @@
         <link rel="prev" href="../setup_journey/">
       
       
-        <link rel="next" href="../integrations/">
+        <link rel="next" href="../shared-server/">
       
       
         
@@ -980,6 +980,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../integrations/" class="md-nav__link">
         
   
@@ -1871,6 +1899,62 @@
     
   
     Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
   
 
     
@@ -3050,7 +3134,7 @@ a higher-priority root can restore the pack.</p>
 </table>
 <p>To find and read the packs available to a job, see <a href="../../tools/knowledge/">Work with knowledge packs</a>.</p>
 <h2 id="what-becomes-available-at-runtime">What becomes available at runtime</h2>
-<p>Configuration determines which tools are eligible for registration. At startup, Groundworkers checks whether the configured chat model answers within 5 seconds; LLM-backed tools are hidden when it does not, and when no chat model is configured. The check is not repeated during the session. Registration does not establish that a database, model endpoint, or store will remain ready: check connections, model compatibility, and coverage separately in the console.</p>
+<p>Configuration determines which tools are registered. Each tool's <code>required_backends</code> metadata controls advertisement: a tool is hidden while any required backend is unavailable. Groundworkers checks every configured backend at startup with a 5-second limit and refreshes results older than 30 seconds when a client lists tools, with a 2-second limit. A tool call refreshes only the backends that tool requires. A hidden tool call returns a retryable <code>BACKEND_UNAVAIL</code> error naming the backend and probe detail. See <a href="../../tools/system/"><code>system_status</code></a> for per-backend health and hidden tool names.</p>
 <h3 id="with-cdm_db-alone">With <code>cdm_db</code> alone</h3>
 <p>Concept lookup, lexical search and grounding, graph and mapping tools, deterministic source planning, knowledge packs, and system tools are available. Some search and graph operations need prepared indexes or supporting objects. No separate <code>[tools.omop_graph]</code> section is needed by the core runtime.</p>
 <p>PostgreSQL full-text search requires its prepared search objects. It is unavailable
@@ -3073,7 +3157,17 @@ configuring an existing asset.</p>
 <p>Text preparation and domain classification tools are registered. Assisted source planning is also available when <code>source_planning_llm_assisted_enabled = true</code>. The embedding model is independent of this choice.</p>
 <h2 id="plugin-configuration">Plugin configuration</h2>
 <p>Installed plugins can have their own <code>[tools.&lt;plugin_name&gt;]</code> settings and references to shared resources. They may provide console configuration pages or additional setup steps. Install plugins in the Groundworkers environment, follow their configuration guide, and restart the host after installation or configuration changes.</p>
-<p>Use <code>groundworkers --describe</code> to check which plugins and tools were registered. Plugins that provide readiness checks can report missing configuration or dependencies in the console. Plugin settings belong to the plugin; they are not additional fields in <code>[tools.groundworkers]</code>.</p>
+<p>Set <code>trusted_plugins</code> in <code>[tools.groundworkers]</code> to the list of plugin names
+that may receive the full host context. The default is <code>[]</code>. Use the plugin's
+registered name, such as <code>cqi_workers</code>, rather than its distribution name.
+Names missing from the installation produce a startup warning and an issue in
+<code>system_status</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[tools.groundworkers]</span>
+<span class="n">trusted_plugins</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;cqi_workers&quot;</span><span class="p">]</span>
+</code></pre></div>
+<p>Use <code>groundworkers --describe</code> to check which plugins and tools were
+registered. Plugins that provide readiness checks can report missing
+configuration or dependencies in the console.</p>
 <h2 id="cli-selection-rules">CLI selection rules</h2>
 <p>MCP uses the configured <code>mcp_*</code> defaults unless you override them on the command line. REST is selected explicitly and uses the <code>rest_*</code> defaults. <code>--host</code> and <code>--port</code> override the bind address for the chosen HTTP transport.</p>
 <div class="highlight"><pre><span></span><code>groundworkers<span class="w"> </span>--config-path<span class="w"> </span>/path/to/config.toml<span class="w"> </span>--describe

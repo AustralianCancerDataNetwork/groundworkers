@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1539,6 +1567,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../cdm/" class="md-nav__link">
         
   
@@ -2075,9 +2159,10 @@ separate drug ingredients into a product or establish clinical equivalence.</p>
     <span class="n">vocabulary_ids</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;RxNorm&quot;</span><span class="p">,</span> <span class="s2">&quot;RxNorm Extension&quot;</span><span class="p">],</span>
 <span class="p">)</span>
 </code></pre></div>
-<p>The Python/plugin method returns the service payload. The MCP operation wraps
-that payload in its typed <code>data</code> field; errors have <code>error=true</code>, a code and a
-message, with no selected target.</p>
+<p>The Python/plugin method returns the service payload. MCP failures use
+<code>isError=true</code> and the shared error body (<code>error</code>, <code>code</code>, <code>message</code> and
+<code>retryable</code>, with <code>target</code> and <code>hint</code> when known). A failed request does not
+select an ancestor.</p>
 <p>The operation requires 2–200 supplied positive integer IDs and at least two
 distinct IDs. Boolean, string and fractional IDs are rejected. Class and
 vocabulary filters use exact catalogue identifiers; null means unrestricted,

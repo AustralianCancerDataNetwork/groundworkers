@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1658,6 +1686,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2166,14 +2250,14 @@
 <li><code>results</code>: ranked serialized concepts with grounding scores</li>
 <li><code>grounding_explanation</code>: matched tier, embedding usage, and the applied ancestry constraint</li>
 </ul>
-<p>Resolver tiers are tried in this order:</p>
+<p>Groundworkers tries resolver tiers in this order, independent of omop-graph's ranking within a resolver's matches:</p>
 <ol>
 <li>exact label and synonym matches</li>
 <li>full-text label and synonym matches</li>
 <li>embedding retrieval, when an embedding client is wired into <code>OmopGraphAdapter</code></li>
 <li>partial label and synonym matches, when the search space is already constrained enough to keep them practical</li>
 </ol>
-<p>Omit <code>parent_ids</code> or pass an empty sequence to ground without an ancestry constraint. Domain and vocabulary constraints still apply. With a non-empty <code>parent_ids</code>, results must be descendants of at least one listed concept.</p>
+<p>Omit <code>parent_ids</code> or pass an empty sequence to ground without an ancestry constraint. Domain and vocabulary constraints still apply. With a non-empty <code>parent_ids</code>, results must be descendants of at least one listed concept. Stored <code>concept_ancestor</code> rows with zero separation between distinct IDs count as ancestry for this check.</p>
 <h3 id="ground-a-coded-answer">Ground a coded answer</h3>
 <p>Pass <code>question_concept_id</code> to <code>ground()</code> or <code>async_ground()</code> with the answer as the query. The service checks the question's vocabulary answer list and returns the listed concepts with their own vocabulary flags. Use <code>grounding_explanation.answer_status</code> to distinguish a match from candidates returned for review. See <a href="../../tools/search/#ground-an-answer">Ground an answer</a> for the statuses and lookup rules.</p>
 <h2 id="relationship-to-transports">Relationship to transports</h2>

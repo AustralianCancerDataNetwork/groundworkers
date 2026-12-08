@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1597,6 +1625,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2030,7 +2114,7 @@
 <span class="p">}</span>
 </code></pre></div>
 <p>All parameters except <code>query</code> are optional. <code>limit</code> accepts <code>1..20</code>; values outside the range are rejected.</p>
-<p><code>parent_ids</code> is an optional ancestry constraint. When provided, returned concepts must be descendants of at least one listed concept. When omitted, the grounding search runs without an ancestry constraint.</p>
+<p><code>parent_ids</code> is an optional ancestry constraint. When provided, returned concepts must be descendants of at least one listed concept. Distinct concept IDs stored at zero separation count as ancestry. When omitted, the grounding search runs without an ancestry constraint.</p>
 <p>Set <code>include_embedding</code> to <code>false</code> to run only the deterministic exact/full-text tiers and avoid a live embedding request. This is useful when a caller is already scheduling a separate batched embedding search.</p>
 <p><strong>Response</strong>:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -2083,7 +2167,7 @@
 </tr>
 </tbody>
 </table>
-<p>The resolver short-circuits on the first tier that returns any result.</p>
+<p>Groundworkers tries exact, full-text, embedding, then partial tiers and stops at the first tier that returns results. This tier order is explicit and does not follow the internal ranking order of match kinds within omop-graph.</p>
 <p>Use <code>grounding_explanation</code> when you need to understand how constrained or strong the result is:</p>
 <ul>
 <li><code>matched_tier</code> tells you which resolver family produced the winning candidates</li>

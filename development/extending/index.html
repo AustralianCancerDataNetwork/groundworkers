@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1691,6 +1719,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2280,15 +2364,8 @@
 <li>expose it through MCP or REST only if the capability should be transported</li>
 </ol>
 <h2 id="adding-an-mcp-tool">Adding an MCP tool</h2>
-<p>Add an MCP tool when the capability should participate in tool discovery or be available to remote clients.</p>
-<p>Tool expectations:</p>
-<ol>
-<li>validate inputs; reject out-of-range values, with bounds defined in the schema</li>
-<li>call a service</li>
-<li>call an adapter directly only when the capability is intentionally adapter-shaped and there is no service abstraction</li>
-<li>translate exceptions into MCP-safe error dicts</li>
-</ol>
-<p>Do not put the main business logic in the tool wrapper itself.</p>
+<p>Add an MCP tool when the capability should participate in tool discovery or be available to remote clients. <a href="../tool-design/">Tool design</a> covers what the tool body does, its metadata, bounds, reply size and tests.</p>
+<p>A tool calls an adapter directly only when the capability is intentionally adapter-shaped and there is no service abstraction.</p>
 <h2 id="adding-a-rest-endpoint">Adding a REST endpoint</h2>
 <p>REST is curated. Do not mirror every MCP tool automatically.</p>
 <p>Add a REST route when:</p>

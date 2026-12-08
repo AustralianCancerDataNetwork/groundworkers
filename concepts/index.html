@@ -791,6 +791,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../usage/integrations/" class="md-nav__link">
         
   
@@ -1702,6 +1730,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../adapters/cdm/" class="md-nav__link">
         
   
@@ -2245,7 +2329,7 @@
 </ul>
 <p>Use the search tools when you want to choose the strategy yourself and inspect its signals. The search results can include non-standard concepts; that is often useful because source codes and synonyms may have better lexical coverage than their standard targets.</p>
 <h3 id="grounding">Grounding</h3>
-<p>Grounding is a ranked, policy-driven attempt to resolve free text to concepts. <code>concept_ground</code> runs its configured tiers in order and stops at the first tier that produces results. It reports the matched tier and whether embedding retrieval was used. Domain, vocabulary, ancestry, standardness, and activity constraints narrow the search.</p>
+<p>Grounding is a ranked, policy-driven attempt to resolve free text to concepts. <code>concept_ground</code> runs exact, full-text, embedding, then partial tiers and stops at the first tier that produces results. This Groundworkers order is explicit. It reports the matched tier and whether embedding retrieval was used. Domain, vocabulary, ancestry, standardness, and activity constraints narrow the search.</p>
 <div  class="mermaid">flowchart TD
     INPUT["Text and constraints"] --> SEARCH["Search the next configured tier"]
     SEARCH --> MATCH{"Any matches?"}

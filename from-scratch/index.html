@@ -796,6 +796,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../usage/integrations/" class="md-nav__link">
         
   
@@ -1707,6 +1735,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../adapters/cdm/" class="md-nav__link">
         
   
@@ -2275,6 +2359,10 @@ and use the supplied vocabulary and model metadata when configuring them.</p>
 <p>Preparation runs as a background maintenance task; follow it in <strong>Runs</strong>. The database account used for preparation needs permission to create the required indexes and supporting objects. Normal service queries remain read-only.</p>
 <p>You can use basic vocabulary operations before preparing every index. Prepare the search and graph support needed by the tools you intend to use, then rerun the checks.</p>
 <p>For DuckDB, <strong>Graph → Prepare graph</strong> can load relationship classification. Stop services and close other readers using the CDM file before starting it. PostgreSQL full-text, GIN/trigram indexes and CLUSTER maintenance do not apply to DuckDB and are disabled in this wizard.</p>
+<p>After upgrading to a new major version of <code>omop-graph</code>, reload the classification for the configured CDM before starting Groundworkers:</p>
+<div class="highlight"><pre><span></span><code>omop-graph<span class="w"> </span>relationship-classification
+</code></pre></div>
+<p>The classification tables change between major versions and cannot be reused across them.</p>
 <h2 id="5-add-embeddings-optional">5. Add embeddings (optional)</h2>
 <p>Embedding search needs a named embedding model, a named vector store, and vectors for the concepts you want to search. The query model must be compatible with the stored vectors.</p>
 <p>For DuckDB CDM and embedding connections, enter absolute file paths in <code>database_name</code>; relative paths and <code>~</code> aliases are rejected. For a prebuilt DuckDBVSS store, configure its separate file and matching model, then check registration and coverage. To prepare a new DuckDBVSS store, select a separate file in an existing directory and follow the steps below. Stop services and close other readers using the embedding file before initialization. Population also opens the CDM file, so close its readers too. Prepare <a href="../usage/installation/#prepare-an-offline-deployment">offline dependencies</a> before disconnecting from the network.</p>

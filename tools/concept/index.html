@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1707,6 +1735,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2261,7 +2345,9 @@
 <p>Returns <code>NOT_FOUND</code> if the concept ID does not exist.</p>
 <hr />
 <h2 id="concept_by_code"><code>concept_by_code</code></h2>
-<p>Returns concepts matching a vocabulary ID and concept code pair.</p>
+<p>Returns every concept matching a vocabulary ID and concept code pair. Shared codes can match
+multiple concepts: if at least one match is valid, only valid matches are returned; if none are
+valid, all matching concepts are returned.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;vocabulary_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;SNOMED&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;concept_code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;363358000&quot;</span><span class="p">}</span>
 </code></pre></div>
 <p><strong>Response</strong>: <code>{"concepts": [...]}</code> — array of concept dicts in the same shape as <code>concept_get</code>.</p>
@@ -2280,7 +2366,7 @@
 <span class="p">}</span>
 </code></pre></div></p>
 <hr />
-<p>Ancestry is read directly from the stored OMOP closure, with non-self zero-separation ancestors retained. <code>max_depth</code> accepts 0..20 and measures stored minimum separation; invalid values are rejected. The response preserves <code>ancestors</code> and reports <code>ancestry_source</code>, <code>distance_metric</code>, effective <code>max_depth</code> and <code>include_self=false</code>. <code>total</code> counts every ancestor within <code>max_depth</code> and <code>returned</code> counts the rows in the response. A response that would exceed 64 KB (65,536 bytes) drops the farthest ancestors first and sets <code>size_limited=true</code> and <code>selection_complete=false</code>; lower <code>max_depth</code> to see a complete set. A zero-distance link does not imply interchangeability. Parent/child primitives expose direct graph relationships. Descendant results use the stored <code>concept_ancestor</code> table.</p>
+<p>Ancestry is read directly from the stored OMOP closure, with non-self zero-separation ancestors retained. <code>max_depth</code> accepts 0..20 and measures stored minimum separation; invalid values are rejected. The response preserves <code>ancestors</code> and reports <code>ancestry_source</code>, <code>distance_metric</code>, effective <code>max_depth</code> and <code>include_self=false</code>. <code>total</code> counts every ancestor within <code>max_depth</code> and <code>returned</code> counts the rows in the response. A response that would exceed 64 KB (65,536 bytes) drops the farthest ancestors first and sets <code>size_limited=true</code> and <code>selection_complete=false</code>; lower <code>max_depth</code> to see a complete set. A zero-distance link does not imply interchangeability. <code>concept_ground</code> and parent-scoped candidate searches count stored zero-distance links when checking <code>parent_ids</code>, including a distinct concept that OHDSI stores at level 0. Parent/child primitives expose direct graph relationships. Descendant results use the stored <code>concept_ancestor</code> table.</p>
 <h2 id="concept_descendants"><code>concept_descendants</code></h2>
 <p>Returns descendants from the stored <code>concept_ancestor</code> table (default depth 3, range 1..10). <code>depth</code> is the stored minimum separation, not a count of graph relationship hops. Results are ordered by depth and then concept ID. Use <code>limit</code> (default 50, range 1..500) and <code>offset</code> (default 0, minimum 0) to page through the stored ancestry. <code>concept_class_ids</code> optionally filters by exact <code>concept_class_id</code> before paging; <code>total</code> counts only matching descendants. For drug concepts, filter by classes such as <code>["Clinical Drug"]</code> because greater depth does not mean greater drug specificity. Unknown class IDs are rejected.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1503297</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;max_depth&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;limit&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">50</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;offset&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;concept_class_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;Clinical Drug&quot;</span><span class="p">]}</span>
@@ -2305,7 +2391,7 @@
 <p><code>total</code> counts all matching descendants within <code>max_depth</code>. Large pages are cut to fit 64 KB (65,536 bytes), with the last rows removed first. <code>returned</code> counts the rows in the response and <code>size_limited</code> marks a page cut by size. When <code>truncated</code> is true, continue with <code>offset=next_offset</code> and the same filters. <code>next_offset</code> is null on the last page. If no row fits, narrow the request before retrying.</p>
 <hr />
 <h2 id="concept_relationships"><code>concept_relationships</code></h2>
-<p>Returns direct relationships (edges) for one concept, grouped by direction. The default limit is 50 rows per direction (<code>limit</code> accepts 1..500). <code>relationship_ids</code> and <code>predicate_kinds</code> filter rows before limiting. Rows sort mapping relationships first, then hierarchy, then other relationships; each group sorts by relationship and concept ID. Edges are not filtered by domain, so cross-domain attribute edges are included.</p>
+<p>Returns direct relationships (edges) for one concept, grouped by direction. The default limit is 50 rows per direction (<code>limit</code> accepts 1..500). <code>relationship_ids</code> and <code>predicate_kinds</code> filter rows before limiting. The default omits METADATA relationships such as module and status bookkeeping; include them by passing <code>predicate_kinds: ["METADATA"]</code> or naming a specific relationship with <code>relationship_ids</code> (for example, <code>"Has Module"</code>). An empty <code>predicate_kinds</code> list selects no kinds. Rows sort mapping relationships first, then hierarchy, then other relationships; each group sorts by relationship and concept ID. Edges are not filtered by domain, so cross-domain attribute edges are included.</p>
 <p>A response that would exceed 64 KB (65,536 bytes) keeps the same number of leading rows in each direction, so mapping relationships stay. It sets <code>size_limited=true</code>, and <code>returned</code> and <code>truncated</code> describe the rows sent; <code>direction_totals</code> and <code>relationship_counts</code> still count every matching row. Filter with <code>relationship_ids</code> or <code>predicate_kinds</code> to see the rest.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
@@ -2368,7 +2454,7 @@
 <span class="p">}</span>
 </code></pre></div></p>
 <p><code>relationship_counts</code> counts matching rows after filters and before the limit. If <code>truncated</code> is true, use these counts to choose <code>relationship_ids</code> or <code>predicate_kinds</code> for a narrower call. A selected group that still exceeds <code>limit</code> cannot be paged within this tool.</p>
-<p><code>predicate_kinds</code> inputs are case-insensitive; an unknown kind is rejected with the installed valid values.</p>
+<p><code>predicate_kinds</code> inputs are case-insensitive; an unknown kind is rejected with the installed valid values. <code>METADATA</code> is accepted as an explicit kind.</p>
 <hr />
 <h2 id="concept_equivalency_path"><code>concept_equivalency_path</code></h2>
 <p>Returns the shortest path between two concepts traversing only identity (and optionally hierarchy) relationships. Use this to find cross-vocabulary equivalences — for example, confirming that an ICD-10 code maps to the same SNOMED concept as a OMOP standard concept.</p>
@@ -2380,13 +2466,16 @@
 <span class="p">}</span>
 </code></pre></div>
 <p>All parameters except <code>source_id</code> and <code>target_id</code> are optional.</p>
-<p><code>allow_hierarchical_traversal=false</code> (default): only IDENTITY predicates, including <code>Maps to</code>, <code>Concept same_as</code>, cross-vocabulary equivalence and replacement links. <code>Concept poss_eq</code> is an ASSOCIATION predicate and is excluded.</p>
+<p><code>allow_hierarchical_traversal=false</code> (default): only classified IDENTITY predicates, including <code>Maps to</code>, exact equivalence and replacement links. IDENTITY excludes value mappings, brand names, ATC lateral rows, and cross-vocabulary rows that are not equivalences. <code>Concept poss_eq</code> is an ASSOCIATION predicate and is excluded.</p>
 <p><code>allow_hierarchical_traversal=true</code>: also allows HIERARCHY predicates (<code>Is a</code> / <code>Subsumes</code>). A path may then step up or down the ancestry chain; the connection may be at a broader level of abstraction.</p>
 <p><strong>Response</strong> (same shape as <code>concept_path</code>):
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;source_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">45542442</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;target_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4119419</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;found&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;total&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;returned&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;size_limited&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;paths&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">&quot;length&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
@@ -2404,10 +2493,11 @@
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div></p>
-<p>Returns <code>{"found": false, "paths": []}</code> when no path exists within <code>max_depth</code>.</p>
+<p><code>max_depth</code> bounds the total number of edges in a path. Deprecated concepts are not used as intermediate nodes by default. Returns <code>{"found": false, "paths": []}</code> when no path exists within <code>max_depth</code>.</p>
+<p><code>total</code> counts all shortest paths found, and <code>returned</code> counts the paths in the reply. If a reply would exceed 64 KB (65,536 bytes), whole paths are removed from the end until it fits; the shortest paths stay first and <code>size_limited</code> is set to <code>true</code>. If no path fits, the tool returns a bounded error.</p>
 <hr />
 <h2 id="concept_path"><code>concept_path</code></h2>
-<p>Finds the shortest path between two concepts across <strong>all</strong> relationship types (HIERARCHY, IDENTITY, ATTRIBUTE, COMPOSITION, ASSOCIATION).</p>
+<p>Finds the shortest path between two concepts across classified relationship types (HIERARCHY, IDENTITY, ATTRIBUTE, COMPOSITION, ASSOCIATION). METADATA is excluded by default.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;source_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4119419</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;target_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">441484</span><span class="p">,</span>
@@ -2415,12 +2505,15 @@
 <span class="w">  </span><span class="nt">&quot;within_domain&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <span class="p">}</span>
 </code></pre></div>
-<p><code>within_domain=true</code> (default) restricts traversal to edges where both endpoints share the same <code>domain_id</code>. Set <code>false</code> to allow cross-domain traversal via attribute relationships.</p>
+<p><code>within_domain=true</code> (default) restricts traversal to edges where both endpoints share the same <code>domain_id</code>. Set <code>false</code> to allow cross-domain traversal via attribute relationships. <code>max_depth</code> bounds the total number of edges in a path, and deprecated concepts are not used as intermediate nodes by default. METADATA edges are omitted.</p>
 <p><strong>Response</strong>:
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;source_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4119419</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;target_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">441484</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;found&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;total&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;returned&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;size_limited&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;paths&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">&quot;length&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
@@ -2439,6 +2532,7 @@
 <span class="p">}</span>
 </code></pre></div></p>
 <p>Returns <code>{"found": false, "paths": []}</code> when no path exists within <code>max_depth</code>. When <code>source_id == target_id</code>, returns <code>{"found": true, "paths": [{"length": 0, "steps": []}]}</code>.</p>
+<p><code>total</code> counts all shortest paths found, and <code>returned</code> counts the paths in the reply. If a reply would exceed 64 KB (65,536 bytes), whole paths are removed from the end until it fits; the shortest paths stay first and <code>size_limited</code> is set to <code>true</code>. If no path fits, the tool returns a bounded error.</p>
 <p>For cross-vocabulary equivalence queries, prefer <code>concept_equivalency_path</code> which restricts traversal to identity edges only.</p>
 <hr />
 <h2 id="concept_neighbors"><code>concept_neighbors</code></h2>
@@ -2453,7 +2547,7 @@
 </code></pre></div>
 <p>All parameters except <code>concept_id</code> are optional.</p>
 <ul>
-<li><code>predicate_kinds</code> restricts traversal to relationship kinds; names are case-insensitive, and an unknown kind is rejected with the installed valid values.</li>
+<li><code>predicate_kinds</code> restricts traversal to relationship kinds; names are case-insensitive, and an unknown kind is rejected with the installed valid values. METADATA is a valid explicit kind, but is omitted by default. An empty list selects no edges.</li>
 <li>Edges are followed across domains (unlike <code>concept_path</code>'s <code>within_domain=true</code> default), so procedure attributes are reachable.</li>
 <li><code>max_depth</code> accepts <code>1..4</code>; <code>max_nodes</code> accepts <code>2..500</code>. Values outside those ranges are rejected.</li>
 <li><code>max_nodes</code> counts the starting concept. Each neighbor can include <code>invalid_reason</code> when present.</li>
@@ -2496,7 +2590,7 @@
 <p>Use this when you want a local relationship subgraph without committing to a single path or hierarchy-only traversal.</p>
 <hr />
 <h2 id="concept_associations"><code>concept_associations</code></h2>
-<p>Enumerates classified <code>ASSOCIATION</code> edges such as therapeutic links between a regimen and its component drugs, or relationships between a drug and an indication. Use it when you need to discover associated concepts from one seed, filtered by subkind and with standard flags; <code>concept_relationships</code> lists every edge kind unfiltered. SNOMED defining attributes (finding and procedure sites, method, device, substance) are <code>ATTRIBUTE</code>, not <code>ASSOCIATION</code>: use <code>concept_neighbors</code> with <code>predicate_kinds: ["ATTRIBUTE"]</code> for those.</p>
+<p>Enumerates classified <code>ASSOCIATION</code> edges such as therapeutic links between a regimen and its component drugs, or relationships between a drug and an indication. Use it when you need to discover associated concepts from one seed, filtered by subkind and with standard flags; <code>concept_relationships</code> lists all non-METADATA edge kinds by default, and can include METADATA when requested. SNOMED defining attributes (finding and procedure sites, method, device, substance) are <code>ATTRIBUTE</code>, not <code>ASSOCIATION</code>: use <code>concept_neighbors</code> with <code>predicate_kinds: ["ATTRIBUTE"]</code> for those.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1118084</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;direction&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;out&quot;</span><span class="p">,</span>
@@ -2541,7 +2635,7 @@
 <p>Each row has the same nested full concept shape shown for <code>concept_associations</code>.</p>
 <hr />
 <h2 id="concept_map_to_standard"><code>concept_map_to_standard</code></h2>
-<p>Resolves a vocabulary/code pair into three lists: <code>standard_concepts</code> contains standard <code>Maps to</code> targets; <code>value_concepts</code> contains standard <code>Maps to value</code> and <code>Maps to unit</code> targets, each with its <code>relationship_id</code>; <code>other_links</code> contains other identity links, each with its <code>relationship_id</code> and target concept. Other links are not mappings. For concept IDs, use <code>concept_navigate_to_standard</code>; for the value part alone, use <code>concept_map_to_value</code>.</p>
+<p>Resolves a vocabulary/code pair into three lists: <code>standard_concepts</code> contains standard <code>Maps to</code> targets; <code>value_concepts</code> contains standard <code>Maps to value</code> and <code>Maps to unit</code> targets, each with its <code>relationship_id</code>; <code>other_links</code> contains other relationships still classified as IDENTITY, each with its <code>relationship_id</code> and target concept. Value mappings, brand names, ATC lateral rows, and cross-vocabulary rows that are not equivalences are classified outside IDENTITY. Other links are not mappings. For concept IDs, use <code>concept_navigate_to_standard</code>; for the value part alone, use <code>concept_map_to_value</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;vocabulary_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ICD10CM&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;concept_code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;C34.1&quot;</span><span class="p">}</span>
 </code></pre></div>
 <p><strong>Response</strong>:

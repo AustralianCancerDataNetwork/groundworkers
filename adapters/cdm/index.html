@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://AustralianCancerDataNetwork.github.io/groundworkers/adapters/cdm/">
       
       
-        <link rel="prev" href="../../development/agent-matrix/">
+        <link rel="prev" href="../../development/tool-design/">
       
       
         <link rel="next" href="../omop_graph/">
@@ -608,6 +608,34 @@
     
   
     Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
   
 
     
@@ -1536,6 +1564,62 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -2152,7 +2236,7 @@
 <div class="highlight"><pre><span></span><code><span class="n">app</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">vocab</span>  <span class="c1"># backed by app.adapters.cdm</span>
 </code></pre></div></p>
 <h2 id="lifecycle">Lifecycle</h2>
-<p><code>build_app_config()</code> creates role engines through <code>create_cdm_engines(..., register_claims=False)</code>. Startup fails fast when either database role is unreachable and prints the scrubbed reason with a database recovery hint. <code>CDMAdapter.is_available()</code> also performs a lightweight Core query (<code>SELECT 1</code>).</p>
+<p><code>build_app_config()</code> creates role engines through <code>create_cdm_engines(..., register_claims=False)</code>. If a PostgreSQL role refuses the connection or times out, startup continues with engines that connect on first use. Tools that need the database stay hidden until it answers. Other failures, such as rejected credentials or a missing schema, stop startup and print the scrubbed reason with a database recovery hint. <code>CDMAdapter.is_available()</code> also performs a lightweight Core query (<code>SELECT 1</code>).</p>
 <p><code>close()</code> disposes both role engines. Call it explicitly in teardown (for example in a test fixture <code>yield</code>/<code>finally</code> block) when you need to ensure connections are returned promptly. Process-level startup and shutdown wiring belongs in the application or transport layer, not in the adapter itself.</p>
 
 

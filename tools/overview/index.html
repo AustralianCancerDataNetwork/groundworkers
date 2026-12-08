@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1641,6 +1669,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2301,10 +2385,11 @@ the mapping section. Stdio, SSE and streamable HTTP use the same selection.
 <code>groundworkers --describe</code> reports their presence, character count and included
 sections. The section text and declared tool dependencies live in
 <code>src/groundworkers/server_instructions.py</code>.</p>
-<p><code>system_status</code> and <code>system_vocabulary_catalogue</code> are always registered so a client can inspect the deployment before assuming optional capabilities exist. Optional tool groups are omitted when their backing runtime is not configured, and LLM-backed tools are omitted when the configured chat model does not answer at startup. Use <code>groundworkers --describe</code> to inspect the exact active surface.</p>
-<p>MCP tools return a JSON-safe error object rather than raising across the transport boundary:</p>
-<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;error&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ERROR_CODE&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Human-readable description&quot;</span><span class="p">}</span>
+<p><code>system_status</code> is always registered so a client can inspect the deployment before assuming optional capabilities exist. Health checks run during tool discovery and when a call needs backend health information, including <code>system_status</code>. A first MCP call can trigger discovery internally. Tool discovery refreshes stale health results. A tool is hidden while a required backend is unavailable, and calling a hidden tool returns retryable <code>BACKEND_UNAVAIL</code>. Use <code>groundworkers --describe</code> to inspect active tools and health-hidden tools with their reasons.</p>
+<p>MCP tools return failures through <code>isError=true</code>; the JSON body also stays available to REST and Python callers:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;error&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ERROR_CODE&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Actionable description&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;retryable&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">}</span>
 </code></pre></div>
+<p><code>target</code> and <code>hint</code> appear when the failing input and a useful correction are known. <code>QUERY_TIMEOUT</code> and <code>BACKEND_UNAVAIL</code> set <code>retryable</code> to <code>true</code>.</p>
 <p>Common codes are <code>NOT_FOUND</code>, <code>INVALID_INPUT</code>, <code>BACKEND_UNAVAIL</code>, <code>QUERY_ERROR</code>, and <code>INTERNAL_ERROR</code>. Direct Python services raise <code>GroundworkersError</code> or <code>ValueError</code> instead; REST maps the same categories to HTTP responses.</p>
 <p>PostgreSQL cancels each runtime CDM statement that exceeds 60 seconds. The
 tool returns <code>QUERY_TIMEOUT</code>, which means the request should be narrowed and

@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1691,6 +1719,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adapters/cdm/" class="md-nav__link">
         
   
@@ -2230,13 +2314,13 @@
 <h3 id="get_concept-and-get_concept_by_code"><code>get_concept(...)</code> and <code>get_concept_by_code(...)</code></h3>
 <p>Return a serialized OMOP concept from a known identifier.</p>
 <h3 id="get_ancestors-and-get_descendants"><code>get_ancestors(...)</code> and <code>get_descendants(...)</code></h3>
-<p>Read the stored <code>concept_ancestor</code> table with bounded minimum separation and serialized results. <code>get_descendants(...)</code> can also filter exact concept class IDs before paging; unpaged and paged results use the same stored rows.</p>
+<p>Read the stored <code>concept_ancestor</code> table with bounded minimum separation and serialized results. Non-self zero-separation rows are retained. <code>get_descendants(...)</code> can also filter exact concept class IDs before paging; unpaged and paged results use the same stored rows.</p>
 <h3 id="get_edges-and-get_neighbors"><code>get_edges(...)</code> and <code>get_neighbors(...)</code></h3>
-<p>Expose direct relationships or a bounded multi-hop neighborhood for one concept. <code>get_edges(...)</code> filters, sorts and counts each direction, applying its limit when provided; it returns <code>target_concept</code> or <code>source_concept</code> as a full serialized concept. Mapping relationships sort first, then hierarchy, then other relationships; ties sort by relationship ID and the related concept ID. <code>get_neighbors(...)</code> returns full serialized neighbor concepts and a bounded edge list with termination metadata.</p>
+<p>Expose direct relationships or a bounded multi-hop neighborhood for one concept. <code>get_edges(...)</code> filters, sorts and counts each direction, applying its limit when provided; it returns <code>target_concept</code> or <code>source_concept</code> as a full serialized concept. METADATA relationships are excluded by default and can be requested by kind. An empty kind selection selects no edges. Mapping relationships sort first, then hierarchy, then other relationships; ties sort by relationship ID and the related concept ID. <code>get_neighbors(...)</code> returns full serialized neighbor concepts and a bounded edge list with termination metadata.</p>
 <h3 id="find_path-and-find_equivalency_path"><code>find_path(...)</code> and <code>find_equivalency_path(...)</code></h3>
-<p>Return shortest graph paths, either across all predicate kinds or restricted to identity-driven equivalence traversal.</p>
+<p>Return shortest graph paths, either across all classified kinds except METADATA by default or restricted to IDENTITY-driven equivalence traversal. <code>max_depth</code> bounds total path length. Deprecated concepts are not used as intermediate nodes by default. IDENTITY no longer includes value mappings, brand names, ATC lateral rows, or cross-vocabulary rows that are not equivalences.</p>
 <h3 id="map_to_standard"><code>map_to_standard(...)</code></h3>
-<p>Resolve a vocabulary code into <code>standard_concepts</code> (<code>Maps to</code>), <code>value_concepts</code> (<code>Maps to value</code> and <code>Maps to unit</code>) and <code>other_links</code> (other identity relationships, not mappings).</p>
+<p>Resolve a vocabulary code into <code>standard_concepts</code> (<code>Maps to</code>), <code>value_concepts</code> (<code>Maps to value</code> and <code>Maps to unit</code>) and <code>other_links</code> (other relationships still classified as IDENTITY, not mappings). Value mappings and non-equivalence cross-vocabulary rows are classified outside IDENTITY.</p>
 <h2 id="relationship-to-transports">Relationship to transports</h2>
 <p>The concept MCP tools delegate to this service. If you are already in Python, prefer <code>app.services.graph</code> over importing tool modules or calling adapter internals directly.</p>
 

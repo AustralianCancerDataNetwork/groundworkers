@@ -628,6 +628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../usage/integrations/" class="md-nav__link">
         
   
@@ -1498,6 +1526,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#context-tiers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context tiers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#start-from-the-use-case" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1510,10 +1549,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#assumptions-this-table-is-making" class="md-nav__link">
+  <a href="#mapping-and-vocabulary-access" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Assumptions this table is making
+        Mapping and vocabulary access
       
     </span>
   </a>
@@ -1727,6 +1766,62 @@
     
   
     Agent matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
   
 
     
@@ -2098,6 +2193,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#context-tiers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context tiers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#start-from-the-use-case" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2110,10 +2216,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#assumptions-this-table-is-making" class="md-nav__link">
+  <a href="#mapping-and-vocabulary-access" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Assumptions this table is making
+        Mapping and vocabulary access
       
     </span>
   </a>
@@ -2320,7 +2426,9 @@
 covers the implementation contract for plugin authors.</p>
 <h2 id="what-a-plugin-is">What a plugin is</h2>
 <p>Groundworkers plugins are independently installed packages that add an adapter, service, and MCP surface without adding plugin-specific imports to Groundworkers. They register one ready-to-use plugin object under the <code>groundworkers.plugins</code> entry-point group.</p>
-<p>Plugins run inside the Groundworkers process by design, so they can share connections, models, and configuration with the core. Groundworkers contains plugin failures, not plugin behaviour: an installed plugin is trusted code. Plugins must extend Groundworkers through <code>groundworkers.plugins</code> rather than replacing core functions.</p>
+<p>Plugins run inside the Groundworkers process and extend it through
+<code>groundworkers.plugins</code>. Context tiers control which handles the host supplies.
+Operators must trust the code in any plugin they install.</p>
 <div class="highlight"><pre><span></span><code><span class="k">[project.entry-points.</span><span class="s2">&quot;groundworkers.plugins&quot;</span><span class="k">]</span>
 <span class="n">my_plugin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package.plugin:plugin&quot;</span>
 </code></pre></div>
@@ -2334,7 +2442,7 @@ covers the implementation contract for plugin authors.</p>
     subgraph HOST["Groundworkers — the host application"]
         direction TB
         DISC["Discovery<br/><i>looks up installed plugins</i>"]
-        CTX["Shared connections<br/><i>database, embeddings — already<br/>set up by Groundworkers itself</i>"]
+        CTX["Plugin context<br/><i>restricted or trusted</i>"]
         SRV["Shared MCP tool server"]
     end
 
@@ -2357,11 +2465,47 @@ covers the implementation contract for plugin authors.</p>
 
 <span class="n">plugin</span> <span class="o">=</span> <span class="n">MyPlugin</span><span class="p">()</span>
 </code></pre></div>
+<h2 id="context-tiers">Context tiers</h2>
+<p>Every plugin starts in the <strong>restricted</strong> tier unless an operator lists its
+<code>name</code> in <code>trusted_plugins</code> under <code>[tools.groundworkers]</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Fields supplied by the host</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Restricted</td>
+<td><code>mapping_context</code>, <code>knowledge_packs</code>, and a scoped <code>resolver</code>.</td>
+</tr>
+<tr>
+<td>Trusted</td>
+<td><code>mapping_context</code>, <code>knowledge_packs</code>, the full <code>resolver</code>, <code>cdm_database</code>, <code>cdm_engine</code>, <code>cdm_session_factory</code>, <code>cdm_vocab_engine</code>, <code>vector_store</code>, <code>embedding_backend_factory</code>, <code>embedding_model_backend_factory</code>, and <code>chat_backend_factory</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>The scoped resolver accepts exact database, model, and vector store names
+written as top-level string values in that plugin's own <code>[tools.&lt;name&gt;]</code>
+section. A name supplied only by a package default, another section, or a
+list does not grant access. For example, <code>database = "catalogue_db"</code> grants
+<code>resolve_database("catalogue_db")</code> if <code>[databases.catalogue_db]</code> is configured.
+An out-of-scope call raises <code>GroundworkersError</code> with a message such as
+“Resource 'other_db' is outside the plugin's config. Name it in
+[tools.my_plugin] or add the plugin to trusted_plugins in
+[tools.groundworkers].” If the error propagates from <code>build()</code>, Groundworkers
+records an issue such as <code>resource outside plugin config (other_db)</code> in
+<code>system_status</code>.</p>
+<p>Accessing a trusted-only field from a restricted context raises
+<code>GroundworkersError</code>. For example, “Plugin 'my_plugin' cannot access
+'cdm_engine' in a restricted context. Add the plugin to trusted_plugins in
+[tools.groundworkers].” If the error propagates from <code>build()</code>, Groundworkers
+records an issue such as <code>needs trusted_plugins (cdm_engine)</code> in
+<code>system_status</code> and continues startup without that plugin. A trusted
+optional field can be <code>None</code> when its backend is unavailable.</p>
 <h2 id="start-from-the-use-case">Start from the use case</h2>
-<p>A plugin's configuration should follow from what it needs to be able to complete its task. </p>
-<p>Work through each requirement before writing the class.</p>
-<p>For example, a plugin recommending comparator cohorts might reason like this.</p>
-<p><strong>Reuse a resource Groundworkers already resolved.</strong> Nothing to declare — read it straight off <code>PluginContext</code> inside <code>build()</code>:</p>
+<p>Reuse a host capability when it fits what the plugin needs.</p>
 <table>
 <thead>
 <tr>
@@ -2372,19 +2516,24 @@ covers the implementation contract for plugin authors.</p>
 </thead>
 <tbody>
 <tr>
-<td>Look up existing OMOP concepts</td>
-<td>Read access through Groundworkers' routed vocabulary session</td>
-<td><code>context.cdm_session_factory</code> / <code>context.resolver</code></td>
+<td>Ground text or get candidate bundles</td>
+<td>The host's mapping and grounding services</td>
+<td><code>context.mapping_context</code></td>
+</tr>
+<tr>
+<td>Run role-routed OMOP queries</td>
+<td>The host's CDM session factory</td>
+<td><code>context.cdm_session_factory</code> (trusted)</td>
 </tr>
 <tr>
 <td>Rank or filter by similarity to concepts Groundworkers already embedded</td>
 <td>The concept embeddings Groundworkers already populated, via omop-emb</td>
-<td><code>context.vector_store</code> + <code>context.embedding_backend_factory</code></td>
+<td><code>context.vector_store</code> and <code>context.embedding_backend_factory</code> (trusted)</td>
 </tr>
 <tr>
 <td>Ask an LLM to help decide something</td>
 <td>The chat model Groundworkers already configured, via omop-llm</td>
-<td><code>context.chat_backend_factory</code></td>
+<td><code>context.chat_backend_factory</code> (trusted)</td>
 </tr>
 </tbody>
 </table>
@@ -2426,20 +2575,31 @@ covers the implementation contract for plugin authors.</p>
 </tbody>
 </table>
 <p>The concept-embedding row and the free-text-embedding row look similar but are not the same decision: the first reuses a vector store Groundworkers already populated with OMOP concepts; the second stands up an independent embedding model and vector store for data that was never a concept to begin with. Reusing <code>context.vector_store</code> for the second case would put unrelated vectors in Groundworkers' own concept index.</p>
-<h3 id="assumptions-this-table-is-making">Assumptions this table is making</h3>
-<ul>
-<li><strong>Vocabulary only, so far.</strong> Every example above reads OMOP vocabulary: concepts, concept relationships, concept embeddings, or the host's shared grounding cascade. <code>context.cdm_session_factory</code> routes vocabulary and primary roles, including on split-vocabulary deployments. Clinical/person-level queries need a database role explicitly configured for them.</li>
-<li><strong>Shared mapping access.</strong> <code>PluginContext.mapping_context</code> is an optional,read-only capability façade over the host's mapping and grounding policy. Use its operations when a plugin needs candidate bundles, text grounding, or concept context. <code>concept_shared_standard_ancestor(concept_ids, max_depth=5, concept_class_ids=None, vocabulary_ids=None, limit=10, offset=0)</code> selects from complete stored ancestry with active standard targets, optional exact catalogue constraints and explicit nearest-distance ties. Depth is stored minimum separation (0..20), including distinct zero-distance ancestors. Pagination affects display only. Empty constraints are invalid. The response retains <code>found</code>, <code>selected_ancestor</code> and <code>selection_reason</code> and adds status, evidence, constraints and complete-set counts. The same capability is exposed as an MCP tool with a typed envelope; plugin callers retain the transport-neutral dictionary. The underlying vocabulary, graph, and service objects are deliberately not exposed. Do not construct a second <code>omop-graph</code> or vocabulary adapter from <code>context.cdm_engine</code>. The field is <code>None</code> only when the host did not compose services for the plugin context.</li>
-</ul>
+<h3 id="mapping-and-vocabulary-access">Mapping and vocabulary access</h3>
+<p><code>PluginContext.mapping_context</code> is a read-only façade over the host's mapping
+and grounding policy. Use it for candidate bundles, text grounding, or concept
+context. <code>concept_shared_standard_ancestor(concept_ids, max_depth=5, concept_class_ids=None, vocabulary_ids=None, limit=10, offset=0)</code>
+selects from complete stored ancestry with active standard targets, optional
+exact catalogue constraints and explicit nearest-distance ties. Depth is
+stored minimum separation (0..20), including distinct zero-distance ancestors.
+Pagination affects display only. Empty constraints are invalid. Plugin callers
+receive a transport-neutral dictionary with the selection, status, evidence,
+constraints, and complete-set counts.</p>
 <h2 id="build-and-register-a-new-plugin">Build and register a new plugin</h2>
-<p><code>build()</code> receives <code>PluginContext</code>. The context provides the resolved CDM database and primary engine, routed <code>cdm_session_factory</code>, vocabulary engine, vector store, shared lazy model backend factories, the optional read-only <code>mapping_context</code>, and a deliberately narrow resolver for independent named OA resources. Return <code>None</code> when a prerequisite is unavailable. Groundworkers then keeps serving its core capabilities and reports why the plugin was not activated.</p>
+<p><code>build()</code> receives the plugin's <code>PluginContext</code> and validated configuration.
+Return <code>None</code> when a prerequisite is unavailable. Groundworkers keeps serving
+its core capabilities and reports the inactive plugin.</p>
 <p><code>build()</code> runs during start-up, before Groundworkers serves anything, and has no
 overall time limit. Keep it fast and bounded: defer slow work, and set timeouts
 on network and model calls. Postgres connection attempts are limited to 20
 seconds by default; set <code>PGCONNECT_TIMEOUT</code> or <code>connect_timeout</code> in the resource
 URL to change this. <code>system_status</code> shows how long each plugin took to build
 and, for a failed build, the type of error, such as <code>ConnectionTimeout</code>.</p>
-<p>Use <code>context.cdm_session_factory</code> for role-tagged OMOP queries. <code>context.cdm_engine</code> remains available for primary-role access. On split-vocabulary stacks, plugins must use the routed factory; an Engine-based OmopGraphAdapter or DomainNameResolver cannot route vocabulary queries and will fail with upgrade guidance.</p>
+<p>Trusted plugins use <code>context.cdm_session_factory</code> for role-tagged OMOP queries,
+including split-vocabulary deployments. <code>context.cdm_engine</code> provides
+primary-role access. Runtime PostgreSQL CDM and vocabulary sessions default to
+read-only. A database the plugin resolves and opens itself follows its own
+connection policy.</p>
 <p>Plugins may pass <code>toolsets=("my_toolset",)</code> to <code>server.tool()</code> to declare their
 own toolsets. When omitted or empty during plugin registration, the server uses
 <code>plugin:&lt;name&gt;</code>, where <code>&lt;name&gt;</code> is the plugin's registered name. Toolsets appear in
@@ -2473,7 +2633,7 @@ own toolsets. When omitted or empty during plugin registration, the server uses
     Note over GW,P: 2.
 
     GW->>P: Resolve its config class into validated settings
-    GW->>P: build(shared connections, those settings)
+    GW->>P: build(plugin context, those settings)
     P-->>GW: its own service object (or "not available")
 
     GW->>P: register(shared MCP server, that service object)
@@ -2561,7 +2721,9 @@ own toolsets. When omitted or empty during plugin registration, the server uses
 <p>The command prints a JSON report and exits with status 1 if any linter reports an error. Plugins without the optional hook appear under <code>skipped</code>; only plugins with the hook have their settings passed through their package schema and linter. It does not build the Groundworkers runtime or connect to OMOP services. This command covers plugin configuration only; prompt packs and Groundworkers knowledge packs should be validated by their owning subsystems.</p>
 <h2 id="lifecycle-and-diagnostics">Lifecycle and diagnostics</h2>
 <p>Groundworkers discovers plugins once per application build, validates their identities, resolves their configuration, and builds their state. If multiple plugins use the same name, Groundworkers skips all of them. If MCP registration fails, Groundworkers discards the tools, prompts, and resources added during that registration.</p>
-<p><code>system_status</code> and <code>groundworkers --describe</code> list active plugins and short reasons for skipped plugins. Use the host logs for details.</p>
+<p><code>system_status</code> and <code>groundworkers --describe</code> list active plugins and short
+reasons for skipped plugins. <code>system_status</code> also lists the assigned context
+tier for each discovered plugin. Use the host logs for details.</p>
 
 
 

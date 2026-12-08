@@ -758,6 +758,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../usage/shared-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../usage/integrations/" class="md-nav__link">
         
   
@@ -1669,6 +1697,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../development/tool-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/tool-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../adapters/cdm/" class="md-nav__link">
         
   
@@ -2156,7 +2240,11 @@
     BUILD --> MCP["Register tools, prompts and resources<br/>on the shared MCP server"]
 </div>
 <p>The plugin's service contains its own behaviour. Groundworkers provides discovery, shared runtime access, MCP registration, and common setup features. Registering MCP capabilities does not automatically create REST endpoints; REST exposes a separate set of workflows.</p>
-<p>Plugins run inside the Groundworkers process so they can share connections, models, and configuration with the core. Installed plugins are trusted code: Groundworkers contains plugin failures, and plugins extend the host through <code>groundworkers.plugins</code> rather than replacing core functions. <code>build()</code> runs during start-up before the host serves anything and has no overall time limit, so keep it fast and bound network and model calls. Postgres connection attempts default to 20 seconds; set <code>PGCONNECT_TIMEOUT</code> or <code>connect_timeout</code> in the resource URL to change this. <code>system_status</code> reports each plugin's build time.</p>
+<p>Plugins run inside the Groundworkers process. Install code you trust.
+<code>build()</code> runs during startup and has no overall time limit, so keep it fast
+and bound network and model calls. Postgres connection attempts default to
+20 seconds. Set <code>PGCONNECT_TIMEOUT</code> or <code>connect_timeout</code> in the resource URL
+to change this. <code>system_status</code> reports each plugin's build time and context tier.</p>
 <h2 id="the-interface-contract">The interface contract</h2>
 <p>Every runtime plugin implements four parts:</p>
 <table>
@@ -2185,7 +2273,11 @@
 </tr>
 </tbody>
 </table>
-<p>The supplied <code>PluginContext</code> gives a plugin access to resolved CDM resources, the routed CDM session factory, and optional embedding, chat, and mapping capabilities. A plugin can reuse the host's grounding and mapping through <code>mapping_context</code>. Routed CDM sessions support installations where vocabulary tables use a different connection from clinical tables.</p>
+<p>By default, a plugin can use the host's mapping services and knowledge packs, and
+resolve the named resources declared in its own configuration. An operator can
+grant a plugin the trusted tier for direct access to the host's CDM engines,
+routed sessions, shared backend factories, and full resolver through
+<code>trusted_plugins</code> in <code>[tools.groundworkers]</code>.</p>
 <p>Plugins can also declare references to independent databases, models, or vector stores. Their settings belong in <code>[tools.&lt;plugin_name&gt;]</code>; connection details and credentials stay in the shared resource entries they reference. See <a href="../usage/configuration/#plugin-configuration">Configuration</a> for how these settings fit into the stack.</p>
 <p>A plugin can optionally add:</p>
 <ul>
