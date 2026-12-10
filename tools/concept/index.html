@@ -855,6 +855,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#concept_list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        concept_list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#concept_ancestors" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2153,6 +2164,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#concept_list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        concept_list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#concept_ancestors" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2320,7 +2342,7 @@
 
 
 <h1 id="concept-tools">Concept Tools</h1>
-<p>These graph-backed tools provide read-only access to OMOP concepts, hierarchy, relationships, neighborhoods, paths, and standard mappings. They are backed by <code>GraphService</code> and require the omop-graph backend.</p>
+<p>These graph-backed tools provide read-only access to OMOP concepts, hierarchy, relationships, neighborhoods, paths, and standard mappings. They are backed by <code>GraphService</code> and require the omop-graph backend. <code>concept_list</code> reads the CDM <code>concept</code> table through <code>VocabService</code> and requires the same backend.</p>
 <p>For free-text grounding see <a href="../resolver/">Resolver Tools</a>. For direct lexical search with retrieval signals see <a href="../search/">Search Tools</a>.</p>
 <hr />
 <h2 id="concept_get"><code>concept_get</code></h2>
@@ -2351,6 +2373,87 @@ valid, all matching concepts are returned.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;vocabulary_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;SNOMED&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;concept_code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;363358000&quot;</span><span class="p">}</span>
 </code></pre></div>
 <p><strong>Response</strong>: <code>{"concepts": [...]}</code> — array of concept dicts in the same shape as <code>concept_get</code>.</p>
+<hr />
+<h2 id="concept_list"><code>concept_list</code></h2>
+<p>Lists concepts by exact column filters, without a search query. Use it to enumerate a vocabulary, domain or concept class, particularly a small local vocabulary. To find a concept by meaning or name, use a search tool.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vocabulary_ids</code></td>
+<td>null</td>
+<td>Exact <code>vocabulary_id</code> values, 1 to 20</td>
+</tr>
+<tr>
+<td><code>domain_ids</code></td>
+<td>null</td>
+<td><code>domain_id</code> values, 1 to 20</td>
+</tr>
+<tr>
+<td><code>concept_class_ids</code></td>
+<td>null</td>
+<td>Exact <code>concept_class_id</code> values, 1 to 20</td>
+</tr>
+<tr>
+<td><code>standard_concept</code></td>
+<td><code>"any"</code></td>
+<td><code>"S"</code>, <code>"C"</code>, <code>"non_standard"</code> (neither <code>S</code> nor <code>C</code>) or <code>"any"</code></td>
+</tr>
+<tr>
+<td><code>active_only</code></td>
+<td><code>true</code></td>
+<td>Only concepts whose <code>invalid_reason</code> is null</td>
+</tr>
+<tr>
+<td><code>limit</code></td>
+<td>100</td>
+<td>Rows per page, 1 to 500</td>
+</tr>
+<tr>
+<td><code>offset</code></td>
+<td>0</td>
+<td>Rows to skip</td>
+</tr>
+</tbody>
+</table>
+<p>At least one of <code>vocabulary_ids</code>, <code>domain_ids</code> or <code>concept_class_ids</code> is required; a call without any of them returns <code>INVALID_INPUT</code>. Several values in one list match any of them, and the filters combine with AND. Domains are matched like the search tools' <code>domain</code> filter: case and spacing are normalised against the CDM <code>domain</code> table, and an unknown domain returns <code>INVALID_INPUT</code>. An unknown vocabulary or class matches nothing and returns an empty page. <code>system_vocabulary_catalogue</code> lists the identifiers in the CDM.</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;vocabulary_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;CAP eCP&quot;</span><span class="p">],</span><span class="w"> </span><span class="nt">&quot;standard_concept&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;non_standard&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;limit&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="p">}</span>
+</code></pre></div>
+<p><strong>Response</strong>:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;concepts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2091600002</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;concept_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Specimen [CAP Lung Biomarker]&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;domain_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Observation&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;vocabulary_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;CAP eCP&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;concept_class_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;CAP Header&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;standard_concept&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;concept_code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Lung.Bmk:S:SPECIMEN&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;invalid_reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;total&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">238</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;returned&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;truncated&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;next_offset&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;size_limited&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;limit&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;offset&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;vocabulary_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;CAP eCP&quot;</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;domain_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;concept_class_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;standard_concept&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;non_standard&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;active_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Rows are ordered by <code>concept_id</code>. <code>standard_concept</code> and <code>invalid_reason</code> are the stored column values, with blank strings reported as null. <code>total</code> counts every concept that matches the filters, and <code>domain_ids</code> echoes the canonical domain names applied. Paging and the 64 KB (65,536 bytes) size cut work as in <code>concept_descendants</code>: when <code>truncated</code> is true, continue with <code>offset=next_offset</code> and the same filters.</p>
 <hr />
 <h2 id="concept_ancestors"><code>concept_ancestors</code></h2>
 <p>Returns stored non-self ancestors up to minimum separation <code>max_depth</code> (default 5, allowed 0..20).</p>

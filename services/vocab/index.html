@@ -1314,6 +1314,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#list_concepts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        list_concepts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#navigate_to_standard" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2288,6 +2299,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#list_concepts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        list_concepts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#navigate_to_standard" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2552,6 +2574,19 @@
 <p>PostgreSQL full-text search against the <code>concept_name_tsvector</code> GIN-indexed sidecar column, with <code>ts_rank</code> scores included on each result. Returns a <code>(results, fts_available)</code> tuple. When <code>fts_available=False</code> (the sidecar column is absent), <code>results</code> is always <code>[]</code> — fall through to embedding search or exact search instead.</p>
 <p>FTS sidecar detection is lazy and cached after the first call. No configuration is required: if the column is present it is used, and if it is absent <code>fts_available</code> is simply <code>False</code>.</p>
 <p>Synonym FTS is included when the <code>concept_synonym_name_tsvector</code> sidecar is also present. If the synonym sidecar is absent, synonym results are silently omitted — it is not an error.</p>
+<h3 id="list_concepts"><code>list_concepts</code></h3>
+<div class="highlight"><pre><span></span><code><span class="n">vocab</span><span class="o">.</span><span class="n">list_concepts</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">vocabulary_ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">domain_ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">concept_class_ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">standard_concept</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;S&quot;</span><span class="p">,</span> <span class="s2">&quot;C&quot;</span><span class="p">,</span> <span class="s2">&quot;non_standard&quot;</span><span class="p">,</span> <span class="s2">&quot;any&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;any&quot;</span><span class="p">,</span>
+    <span class="n">active_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+</code></pre></div>
+<p>Pages <code>concept</code> rows that match exact column filters, ordered by <code>concept_id</code>. Returns <code>concepts</code>, <code>total</code> (a <code>COUNT</code> under the same filters) and <code>domain_ids</code> (the canonical domains applied, or <code>None</code>). Vocabulary, domain, standardness and validity filters go through omop-alchemy's <code>ConceptFilter</code>; <code>"C"</code> and <code>"non_standard"</code> use the <code>Concept</code> flag expressions. Domains are canonicalised with <code>resolve_domain</code>, so an unknown domain raises <code>INVALID_INPUT</code>. Unknown vocabulary and class identifiers match nothing. With no filter at all the query reads the whole <code>concept</code> table; <code>concept_list</code> refuses that call.</p>
 <h3 id="navigate_to_standard"><code>navigate_to_standard</code></h3>
 <div class="highlight"><pre><span></span><code><span class="n">vocab</span><span class="o">.</span><span class="n">navigate_to_standard</span><span class="p">(</span>
     <span class="n">concept_ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>

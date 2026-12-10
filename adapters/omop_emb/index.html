@@ -2323,6 +2323,7 @@ models and stored vectors can be inspected without a live query encoder.</p>
 <li>optional embedding-tier support inside graph grounding when an embedding client
   is successfully wired into <code>OmopGraphAdapter</code></li>
 </ul>
+<p>Every search drops hits for concepts the CDM <code>concept</code> table lacks and searches again with a larger k, through <code>nearest_in_vocabulary</code> in <code>adapters/_vocabulary_search.py</code>. The grounding tier uses the same helper. See <a href="../../tools/embedding/#concepts-missing-from-the-cdm">Concepts missing from the CDM</a>.</p>
 
 
 

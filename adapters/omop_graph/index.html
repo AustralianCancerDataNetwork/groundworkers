@@ -2274,6 +2274,10 @@
 <td><code>ConceptGroundingService</code></td>
 </tr>
 <tr>
+<td><code>embedding_resolver()</code></td>
+<td><code>ConceptGroundingService</code> tier plan</td>
+</tr>
+<tr>
 <td><code>is_available()</code></td>
 <td><code>system_status</code></td>
 </tr>
@@ -2317,6 +2321,13 @@ non-standard concept has no table ancestry by default unless it is standardised.
 Unknown concept IDs become <code>NOT_FOUND</code> errors. Groundworkers' batched ancestry
 methods retain their stored minimum and maximum separation values, including
 distinct zero-distance rows.</p>
+<p>omop-graph's <code>EmbeddingResolver</code> takes the k nearest stored vectors and then
+keeps only the concepts its CDM holds. Vectors for concepts the CDM lacks, such
+as a delta vocabulary that this site does not install, use up k and can leave
+the embedding tier empty. Until omop-graph searches past them itself,
+<code>embedding_resolver()</code> returns a temporary subclass in
+<code>adapters/_omop_graph_embedding.py</code> that drops them and searches again, using
+the same helper as the embedding tools (<code>adapters/_vocabulary_search.py</code>).</p>
 <p>The graph's default edge filter omits METADATA relationships. An explicit kind
 filter can request them. Path depth bounds the whole path, and deprecated
 concepts are not used as intermediate nodes by default.</p>

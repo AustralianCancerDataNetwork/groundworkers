@@ -2157,6 +2157,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_graph.OmopGraphAdapter.embedding_resolver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        embedding_resolver
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.adapters.omop_graph.OmopGraphAdapter.has_ancestor" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2989,6 +3000,17 @@
     <span class="md-ellipsis">
       
         edges
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.adapters.omop_graph.OmopGraphAdapter.embedding_resolver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        embedding_resolver
       
     </span>
   </a>
@@ -4072,6 +4094,27 @@ propagate instead; ancestry selection uses that mode to avoid false no-matches.<
 <p>Each edge: <code>{subject_id, object_id, predicate_id, predicate_kind, valid}</code>.
 Edges are not filtered by domain: attribute and mapping edges usually
 cross domains (Procedure -&gt; Spec Anatomic Site, Condition -&gt; Observation).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="groundworkers.adapters.omop_graph.OmopGraphAdapter.embedding_resolver" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">embedding_resolver</span><span class="p">()</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The resolver for the embedding grounding tier.</p>
+<p>It skips stored vectors for concepts the CDM lacks and searches on
+until it has k concepts that exist, which omop-graph's own resolver
+does not do yet.</p>
 
 
     </div>

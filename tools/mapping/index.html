@@ -2476,7 +2476,7 @@
 <li><code>warnings</code></li>
 </ul>
 <p>In MCP, a lexical channel looks like <code>{"available": true, "count": 2}</code>. The embedding channel
-looks like <code>{"available": true, "requested": 5, "returned": 2}</code> when it finds two of five requested candidates. An available embedding channel adds a warning when it returns fewer candidates than requested. A short list can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. An unavailable channel reports zero returned candidates and a warning with the reason it could not run.</p>
+looks like <code>{"available": true, "requested": 5, "returned": 2, "dropped_not_in_vocabulary": 0}</code> when it finds two of five requested candidates. An available embedding channel adds a warning when it returns fewer candidates than requested. A short list can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. An unavailable channel reports zero returned candidates and a warning with the reason it could not run. <code>dropped_not_in_vocabulary</code> counts embedding hits removed because the CDM has no <code>concept</code> row for them; see <a href="../embedding/#concepts-missing-from-the-cdm">Concepts missing from the CDM</a>. With <code>standard_only=true</code> or <code>parent_ids</code>, the channel searches a wider neighbour window before filtering, and the count covers that window, so it can exceed <code>requested</code>.</p>
 <p>Channel counts apply before the merged-list limit. With <code>standard_only=true</code>, they reflect
 post-filtering, deduplication within each channel, and <code>per_channel_limit</code>. The direct Python
 service and REST endpoint also return each channel's result list.</p>

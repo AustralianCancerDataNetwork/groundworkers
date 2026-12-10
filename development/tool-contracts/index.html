@@ -2295,7 +2295,7 @@
 <h2 id="response-size">Response size</h2>
 <p>A tool reply must fit in 64 KB (65,536 bytes, <code>TOOL_RESPONSE_BUDGET_BYTES</code> in <code>groundworkers.base.results</code>), measured as the indented JSON text the MCP client receives. <code>trim_response_list()</code> and <code>trim_response_lists()</code> remove whole items from the end of a list until the reply fits; with several lists, a later list is cut only after the earlier ones are empty. When the reply is still too large with every list empty, they return a <code>QUERY_ERROR</code> body asking for a narrower request.</p>
 <p>A tool with a <code>ToolReply</code> result model reports a size cut as <code>truncation</code> with <code>reason: response_size</code>.</p>
-<p>Most tools without a result model mark a size cut with a boolean <code>size_limited</code> field. It is <code>false</code> when nothing was cut and <code>true</code> when the reply was cut to fit. These tools set it:</p>
+<p>Most tools without a <code>ToolReply</code> result model mark a size cut with a boolean <code>size_limited</code> field. It is <code>false</code> when nothing was cut and <code>true</code> when the reply was cut to fit. These tools set it:</p>
 <table>
 <thead>
 <tr>
@@ -2311,7 +2311,7 @@
 <td><code>selection_complete: false</code></td>
 </tr>
 <tr>
-<td><code>concept_descendants</code></td>
+<td><code>concept_descendants</code>, <code>concept_list</code></td>
 <td>The last rows of the page</td>
 <td><code>returned</code>, <code>truncated</code>, <code>next_offset</code></td>
 </tr>
