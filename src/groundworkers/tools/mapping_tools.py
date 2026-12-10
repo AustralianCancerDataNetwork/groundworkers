@@ -238,7 +238,9 @@ def register_mapping_tools(
                                 "available",
                                 "requested",
                                 "returned",
+                                "dropped_not_in_vocabulary",
                             )
+                            if key in channel
                         }
                         if name == "embedding"
                         else {

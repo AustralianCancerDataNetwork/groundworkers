@@ -42,6 +42,7 @@ from groundworkers.adapters._omop_graph_ancestry import (
     q_descendant_rows,
     q_has_ancestor,
 )
+from groundworkers.adapters._omop_graph_embedding import VocabularyEmbeddingResolver
 from groundworkers.base.concept_payload import serialise_concept_view
 from groundworkers.base.domain_names import DomainNameResolver
 from groundworkers.base.errors import (
@@ -162,6 +163,16 @@ class OmopGraphAdapter:
         """Safe detail when embedding setup fell back to a lexical-only graph."""
 
         return self._embedding_configuration_error
+
+    def embedding_resolver(self) -> EmbeddingResolver:
+        """The resolver for the embedding grounding tier.
+
+        It skips stored vectors for concepts the CDM lacks and searches on
+        until it has k concepts that exist, which omop-graph's own resolver
+        does not do yet.
+        """
+
+        return VocabularyEmbeddingResolver()
 
     def is_available(self) -> bool:
         try:

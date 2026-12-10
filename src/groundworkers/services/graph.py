@@ -143,6 +143,9 @@ class GraphService:
     def embedding_configuration_error(self) -> str | None:
         return getattr(self._adapter, "embedding_configuration_error", None)
 
+    def embedding_resolver(self) -> Any:
+        return self._adapter.embedding_resolver()
+
     # ------------------------------------------------------------------
     # Hierarchy traversal
     # ------------------------------------------------------------------

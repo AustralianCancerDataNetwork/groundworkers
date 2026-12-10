@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 9608,
+    "approx_model_visible_tokens": 10057,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 38432,
+    "model_visible_tool_chars": 40228,
     "prompts": 4,
     "resources": 7,
-    "tools": 39,
+    "tools": 40,
     "tools_exposing_model_name": 0,
-    "tools_with_annotations": 39,
-    "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 52082,
+    "tools_with_annotations": 40,
+    "tools_with_typed_output_schema": 2,
+    "total_tool_chars": 55980,
     "unbounded_numeric_params": 20
   },
   "tool_metrics": {
@@ -248,6 +248,18 @@
       "model_visible_chars": 2283,
       "output_schema_chars": 80,
       "params": 9,
+      "unbounded_numeric_params": []
+    },
+    "concept_list": {
+      "chars": 3898,
+      "description_chars": 418,
+      "exposes_model_name": false,
+      "has_annotations": true,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 1366,
+      "model_visible_chars": 1796,
+      "output_schema_chars": 1935,
+      "params": 7,
       "unbounded_numeric_params": []
     },
     "concept_map_to_standard": {
@@ -1228,6 +1240,296 @@
       "outputSchema": {
         "additionalProperties": true,
         "title": "concept_groundDictOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List concepts by vocabulary_ids, domain_ids and concept_class_ids, with no search\ntext. Use it to enumerate a vocabulary, domain or class, especially a small local one,\nfor example its non-standard concepts. At least one of the three filters is required.\nTo find a concept by meaning or name, use concept_candidate_bundle instead. Results are\nordered by concept_id; total counts every match. Continue with next_offset.",
+      "inputSchema": {
+        "properties": {
+          "active_only": {
+            "default": true,
+            "description": "Only concepts with no invalid_reason.",
+            "title": "Active Only",
+            "type": "boolean"
+          },
+          "concept_class_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact concept_class_id values, for example ['Clinical Finding'].",
+            "title": "Concept Class Ids"
+          },
+          "domain_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "OMOP domain_id values, for example ['Measurement'].",
+            "title": "Domain Ids"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum concepts to return.",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Number of concepts to skip.",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "standard_concept": {
+            "default": "any",
+            "description": "S standard, C classification, non_standard (neither) or any.",
+            "enum": [
+              "S",
+              "C",
+              "non_standard",
+              "any"
+            ],
+            "title": "Standard Concept",
+            "type": "string"
+          },
+          "vocabulary_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact vocabulary_id values, for example ['SNOMED'].",
+            "title": "Vocabulary Ids"
+          }
+        },
+        "title": "concept_listArguments",
+        "type": "object"
+      },
+      "name": "concept_list",
+      "outputSchema": {
+        "$defs": {
+          "ListedConcept": {
+            "properties": {
+              "concept_class_id": {
+                "title": "Concept Class Id",
+                "type": "string"
+              },
+              "concept_code": {
+                "title": "Concept Code",
+                "type": "string"
+              },
+              "concept_id": {
+                "title": "Concept Id",
+                "type": "integer"
+              },
+              "concept_name": {
+                "title": "Concept Name",
+                "type": "string"
+              },
+              "domain_id": {
+                "title": "Domain Id",
+                "type": "string"
+              },
+              "invalid_reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Invalid Reason"
+              },
+              "standard_concept": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Standard Concept"
+              },
+              "vocabulary_id": {
+                "title": "Vocabulary Id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "concept_id",
+              "concept_name",
+              "domain_id",
+              "vocabulary_id",
+              "concept_class_id",
+              "standard_concept",
+              "concept_code",
+              "invalid_reason"
+            ],
+            "title": "ListedConcept",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "active_only": {
+            "title": "Active Only",
+            "type": "boolean"
+          },
+          "concept_class_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Class Ids"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/$defs/ListedConcept"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "domain_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Ids"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "integer"
+          },
+          "size_limited": {
+            "title": "Size Limited",
+            "type": "boolean"
+          },
+          "standard_concept": {
+            "enum": [
+              "S",
+              "C",
+              "non_standard",
+              "any"
+            ],
+            "title": "Standard Concept",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "vocabulary_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vocabulary Ids"
+          }
+        },
+        "required": [
+          "concepts",
+          "total",
+          "returned",
+          "truncated",
+          "next_offset",
+          "size_limited",
+          "limit",
+          "offset",
+          "vocabulary_ids",
+          "domain_ids",
+          "concept_class_ids",
+          "standard_concept",
+          "active_only"
+        ],
+        "title": "ConceptListReply",
         "type": "object"
       }
     },
@@ -3321,6 +3623,9 @@
     ],
     "concept_ground": [
       "search"
+    ],
+    "concept_list": [
+      "lookup"
     ],
     "concept_map_to_standard": [
       "mapping_advanced"

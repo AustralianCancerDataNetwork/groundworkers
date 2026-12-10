@@ -78,3 +78,5 @@ Representative `index_status()` shape:
 - the embedding channel inside `MappingService.concept_candidate_bundle(...)`
 - optional embedding-tier support inside graph grounding when an embedding client
   is successfully wired into `OmopGraphAdapter`
+
+Every search drops hits for concepts the CDM `concept` table lacks and searches again with a larger k, through `nearest_in_vocabulary` in `adapters/_vocabulary_search.py`. The grounding tier uses the same helper. See [Concepts missing from the CDM](../tools/embedding.md#concepts-missing-from-the-cdm).

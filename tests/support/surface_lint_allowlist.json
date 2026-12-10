@@ -265,6 +265,12 @@
   },
   {
     "rule": "closed-set-enum",
+    "tool": "concept_list",
+    "parameter": "domain_ids",
+    "reason": "Array items do not list the accepted OMOP domain values."
+  },
+  {
+    "rule": "closed-set-enum",
     "tool": "concept_nearest_standard_ancestor",
     "parameter": "domain",
     "reason": "Input schema does not list the accepted OMOP domain values."

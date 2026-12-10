@@ -17,7 +17,7 @@ Returns health for `omop_graph`, `omop_emb` and `llm`, the names of loaded plugi
     "hidden_tools": [
       "concept_ancestors", "concept_associations", "concept_by_code",
       "concept_candidate_bundle", "concept_descendants", "concept_equivalency_path",
-      "concept_extended_inheritance", "concept_get", "concept_ground",
+      "concept_extended_inheritance", "concept_get", "concept_ground", "concept_list",
       "concept_map_to_standard", "concept_map_to_value", "concept_mapping_context",
       "concept_navigate_to_standard", "concept_nearest_standard_ancestor",
       "concept_neighbors", "concept_path", "concept_relationships",
