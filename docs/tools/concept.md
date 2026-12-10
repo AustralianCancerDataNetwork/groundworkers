@@ -1,6 +1,6 @@
 # Concept Tools
 
-These graph-backed tools provide read-only access to OMOP concepts, hierarchy, relationships, neighborhoods, paths, and standard mappings. They are backed by `GraphService` and require the omop-graph backend.
+These graph-backed tools provide read-only access to OMOP concepts, hierarchy, relationships, neighborhoods, paths, and standard mappings. They are backed by `GraphService` and require the omop-graph backend. `concept_list` reads the CDM `concept` table through `VocabService` and requires the same backend.
 
 For free-text grounding see [Resolver Tools](resolver.md). For direct lexical search with retrieval signals see [Search Tools](search.md).
 
@@ -47,6 +47,61 @@ valid, all matching concepts are returned.
 ```
 
 **Response**: `{"concepts": [...]}` — array of concept dicts in the same shape as `concept_get`.
+
+---
+
+## `concept_list`
+
+Lists concepts by exact column filters, without a search query. Use it to enumerate a vocabulary, domain or concept class, particularly a small local vocabulary. To find a concept by meaning or name, use a search tool.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `vocabulary_ids` | null | Exact `vocabulary_id` values, 1 to 20 |
+| `domain_ids` | null | `domain_id` values, 1 to 20 |
+| `concept_class_ids` | null | Exact `concept_class_id` values, 1 to 20 |
+| `standard_concept` | `"any"` | `"S"`, `"C"`, `"non_standard"` (neither `S` nor `C`) or `"any"` |
+| `active_only` | `true` | Only concepts whose `invalid_reason` is null |
+| `limit` | 100 | Rows per page, 1 to 500 |
+| `offset` | 0 | Rows to skip |
+
+At least one of `vocabulary_ids`, `domain_ids` or `concept_class_ids` is required; a call without any of them returns `INVALID_INPUT`. Several values in one list match any of them, and the filters combine with AND. Domains are matched like the search tools' `domain` filter: case and spacing are normalised against the CDM `domain` table, and an unknown domain returns `INVALID_INPUT`. An unknown vocabulary or class matches nothing and returns an empty page. `system_vocabulary_catalogue` lists the identifiers in the CDM.
+
+```json
+{"vocabulary_ids": ["CAP eCP"], "standard_concept": "non_standard", "limit": 100}
+```
+
+**Response**:
+
+```json
+{
+  "concepts": [
+    {
+      "concept_id": 2091600002,
+      "concept_name": "Specimen [CAP Lung Biomarker]",
+      "domain_id": "Observation",
+      "vocabulary_id": "CAP eCP",
+      "concept_class_id": "CAP Header",
+      "standard_concept": null,
+      "concept_code": "Lung.Bmk:S:SPECIMEN",
+      "invalid_reason": null
+    }
+  ],
+  "total": 238,
+  "returned": 100,
+  "truncated": true,
+  "next_offset": 100,
+  "size_limited": false,
+  "limit": 100,
+  "offset": 0,
+  "vocabulary_ids": ["CAP eCP"],
+  "domain_ids": null,
+  "concept_class_ids": null,
+  "standard_concept": "non_standard",
+  "active_only": true
+}
+```
+
+Rows are ordered by `concept_id`. `standard_concept` and `invalid_reason` are the stored column values, with blank strings reported as null. `total` counts every concept that matches the filters, and `domain_ids` echoes the canonical domain names applied. Paging and the 64 KB (65,536 bytes) size cut work as in `concept_descendants`: when `truncated` is true, continue with `offset=next_offset` and the same filters.
 
 ---
 

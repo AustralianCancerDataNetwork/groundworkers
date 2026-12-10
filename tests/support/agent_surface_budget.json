@@ -1,5 +1,5 @@
 {
-  "max_model_visible_tool_chars": 38500,
+  "max_model_visible_tool_chars": 40300,
   "max_instructions_chars": 1050,
   "history": [
     {
@@ -33,6 +33,14 @@
       "max_model_visible_tool_chars": 38500,
       "max_instructions_chars": 1050,
       "reason": "Document response size limiting on concept_path and concept_equivalency_path."
+    },
+    {
+      "date": "2026-12-10",
+      "model_visible_tool_chars": 40228,
+      "instructions_chars": 952,
+      "max_model_visible_tool_chars": 40300,
+      "max_instructions_chars": 1050,
+      "reason": "Add concept_list, which lists concepts by vocabulary, domain, class and standard flag without a search query."
     }
   ]
 }

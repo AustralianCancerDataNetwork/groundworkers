@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from groundworkers.adapters._omop_graph_embedding import VocabularyEmbeddingResolver
 from groundworkers.services.graph import GraphService
 from groundworkers.services.grounding import ConceptGroundingService
 
@@ -15,6 +16,9 @@ class StubOmopGraphAdapter:
     ) -> None:
         self._embedding_resolver_active = embedding_resolver_active
         self.calls: list[tuple[str, object]] = []
+
+    def embedding_resolver(self) -> VocabularyEmbeddingResolver:
+        return VocabularyEmbeddingResolver()
 
     def canonicalize_domain(self, domain: str | None) -> str | None:
         self.calls.append(("canonicalize_domain", domain))
@@ -63,6 +67,9 @@ class StubGraphAdapter:
     def __init__(self, *, embedding_resolver_active: bool = False) -> None:
         self.embedding_resolver_active = embedding_resolver_active
         self.calls: list[tuple[str, object]] = []
+
+    def embedding_resolver(self) -> VocabularyEmbeddingResolver:
+        return VocabularyEmbeddingResolver()
 
     def canonicalize_domain(self, domain: str | None) -> str | None:
         self.calls.append(("canonicalize_domain", domain))
@@ -146,7 +153,7 @@ def test_grounding_service_includes_embedding_tier_when_adapter_is_embedding_act
     assert [tuple(type(resolver).__name__ for resolver in tier) for tier in request.tiers] == [
         ("ExactLabelResolver", "ExactSynonymResolver"),
         ("FullTextResolver", "FullTextSynonymResolver"),
-        ("EmbeddingResolver",),
+        ("VocabularyEmbeddingResolver",),
         ("PartialLabelResolver", "PartialSynonymResolver"),
     ]
 

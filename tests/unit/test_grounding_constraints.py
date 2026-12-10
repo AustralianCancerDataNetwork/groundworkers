@@ -14,10 +14,12 @@ from omop_alchemy.cdm.model import normalised_flag
 from omop_alchemy.cdm.query import ConceptFilter
 from sqlalchemy import create_engine
 
+from groundworkers.adapters._omop_graph_embedding import VocabularyEmbeddingResolver
 from groundworkers.adapters.omop_graph import EmbeddingTierUnavailable, OmopGraphAdapter
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.services.graph import GraphService
 from groundworkers.services.grounding import ConceptGroundingService
+from tests.support.ghost_graph import QUERY_EMBEDDING, GhostGraph, ghosts
 
 # ---------------------------------------------------------------------------
 # Test doubles
@@ -30,6 +32,9 @@ class RecordingGraph:
     def __init__(self, *, embedding_resolver_active: bool = False) -> None:
         self.embedding_resolver_active = embedding_resolver_active
         self.plans: list[object] = []
+
+    def embedding_resolver(self) -> VocabularyEmbeddingResolver:
+        return VocabularyEmbeddingResolver()
 
     def canonicalize_domain(self, domain: str | None) -> str | None:
         if domain is None:
@@ -208,7 +213,7 @@ def test_tier_plan_adds_embedding_tier_before_partial_when_active() -> None:
     assert _tier_names(graph) == [
         ("ExactLabelResolver", "ExactSynonymResolver"),
         ("FullTextResolver", "FullTextSynonymResolver"),
-        ("EmbeddingResolver",),
+        ("VocabularyEmbeddingResolver",),
         ("PartialLabelResolver", "PartialSynonymResolver"),
     ]
 
@@ -275,6 +280,9 @@ class StubGroundAdapter:
         self._raw_flag = raw_flag
         self._is_active = is_active
         self.embedding_resolver_active = False
+
+    def embedding_resolver(self) -> VocabularyEmbeddingResolver:
+        return VocabularyEmbeddingResolver()
 
     def canonicalize_domain(self, domain: str | None) -> str | None:
         return domain
@@ -448,7 +456,7 @@ def test_first_grounding_call_plans_embedding_after_cold_graph_setup(monkeypatch
     service.ground("rare condition", limit=5, domain=None, vocabulary_id=None)
 
     assert setup_calls() == 1
-    assert ("EmbeddingResolver",) in tiers
+    assert ("VocabularyEmbeddingResolver",) in tiers
 
 
 def test_first_async_grounding_call_plans_embedding_after_cold_graph_setup(
@@ -463,7 +471,7 @@ def test_first_async_grounding_call_plans_embedding_after_cold_graph_setup(
     )
 
     assert setup_calls() == 1
-    assert ("EmbeddingResolver",) in tiers
+    assert ("VocabularyEmbeddingResolver",) in tiers
 
 
 def test_embedding_configuration_failure_is_reported_with_lexical_fallback(
@@ -476,7 +484,7 @@ def test_embedding_configuration_failure_is_reported_with_lexical_fallback(
 
     result = service.ground("rare condition", limit=5, domain=None, vocabulary_id=None)
 
-    assert all("EmbeddingResolver" not in tier for tier in tiers)
+    assert all("VocabularyEmbeddingResolver" not in tier for tier in tiers)
     assert result["grounding_explanation"]["embedding_tier_detail"] == detail
 
 
@@ -542,21 +550,40 @@ class TierSkippingAdapter(StubGroundAdapter):
     def run_ground_tier(self, tier, query, *, constraints, limit):
         names = "+".join(type(resolver).__name__ for resolver in tier)
         self.tiers_attempted.append(names)
-        if "EmbeddingResolver" in names:
+        if "VocabularyEmbeddingResolver" in names:
             raise EmbeddingTierUnavailable("encoder offline; lexical tiers remain available")
         if "PartialLabelResolver" in names:
             return super().run_ground_tier(tier, query, constraints=constraints, limit=limit)
         return []
 
 
-def test_unavailable_embedding_tier_falls_through_to_lexical_tiers() -> None:
-    adapter = TierSkippingAdapter()
+class GhostStoreAdapter(TierSkippingAdapter):
+    """Runs the embedding tier through the real resolver over a store whose
+    every vector belongs to a concept the CDM lacks."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.graph = GhostGraph(ghosts(25), set())
+
+    def run_ground_tier(self, tier, query, *, constraints, limit):
+        if not isinstance(tier[0], VocabularyEmbeddingResolver):
+            return super().run_ground_tier(tier, query, constraints=constraints, limit=limit)
+        self.tiers_attempted.append(type(tier[0]).__name__)
+        matches = tier[0].get_matches(self.graph, query, query_embedding=QUERY_EMBEDDING)
+        return [{"concept_id": m.matched_concept_id} for m in matches]
+
+
+@pytest.mark.parametrize("adapter_type", [TierSkippingAdapter, GhostStoreAdapter])
+def test_unavailable_or_empty_embedding_tier_falls_through_to_lexical_tiers(
+    adapter_type,
+) -> None:
+    adapter = adapter_type()
     service = ConceptGroundingService(GraphService(adapter))
 
     result = service.ground("demo", limit=5, domain="Condition", vocabulary_id=None)
 
-    # The embedding tier was attempted, skipped, and the partial tier still answered.
-    assert any("EmbeddingResolver" in name for name in adapter.tiers_attempted)
+    # The embedding tier was attempted, gave nothing, and the partial tier answered.
+    assert any("VocabularyEmbeddingResolver" in name for name in adapter.tiers_attempted)
     assert [hit["concept_id"] for hit in result["results"]] == [42]
     assert result["grounding_explanation"]["matched_tier"] == "EXACT"
 

@@ -8,9 +8,10 @@ import unicodedata
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from itertools import groupby
-from typing import Any
+from typing import Any, Literal
 
 from oa_configurator import Role, physical_schema_of
+from omop_alchemy.cdm.model.flags import normalised_flag_expr
 from omop_alchemy.cdm.model.vocabulary import (
     Concept,
     Concept_Ancestor,
@@ -47,6 +48,7 @@ from groundworkers.base.sql import (
 
 logger = logging.getLogger(__name__)
 NORMALIZED_SEARCH_TIMEOUT_MS = 15_000
+StandardConceptSelection = Literal["S", "C", "non_standard", "any"]
 
 
 def _descendants_of(parent_ids: Sequence[int]) -> Select[tuple[int]]:
@@ -1089,6 +1091,83 @@ class VocabService:
     ) -> list[ConceptMappingResult]:
         """Return "Maps to unit" related concepts for the given concept_ids."""
         return self._navigate_relationship(concept_ids, self.UNIT_RELATIONSHIP_IDS)
+
+    def list_concepts(
+        self,
+        *,
+        vocabulary_ids: Sequence[str] | None = None,
+        domain_ids: Sequence[str] | None = None,
+        concept_class_ids: Sequence[str] | None = None,
+        standard_concept: StandardConceptSelection = "any",
+        active_only: bool = True,
+        limit: int,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """Page concepts matching exact column filters, ordered by concept_id.
+
+        Returns the page as ``concepts``, ``total`` (every match under the same
+        filters) and ``domain_ids`` (the canonical domains applied). ``non_standard`` selects concepts that are neither
+        standard nor classification. Domains are canonicalised like the search
+        tools and an unknown one raises ``INVALID_INPUT``; unknown vocabulary or
+        class identifiers simply match nothing.
+        """
+        if limit < 1 or offset < 0:
+            raise ValueError("limit must be positive and offset must not be negative")
+        domains = (
+            tuple(dict.fromkeys(self.resolve_domain(d) or d for d in domain_ids))
+            if domain_ids
+            else None
+        )
+        concept_filter = ConceptFilter(
+            domains=domains,
+            vocabularies=tuple(vocabulary_ids) if vocabulary_ids else None,
+            require_standard=standard_concept == "S",
+            require_active=active_only,
+        )
+
+        def filtered(stmt: Select[Any]) -> Select[Any]:
+            stmt = concept_filter.apply(stmt)
+            if concept_class_ids:
+                stmt = stmt.where(Concept.concept_class_id.in_(tuple(concept_class_ids)))
+            if standard_concept == "C":
+                stmt = stmt.where(Concept.is_classification_expr())
+            elif standard_concept == "non_standard":
+                stmt = stmt.where(
+                    ~(Concept.is_standard_expr() | Concept.is_classification_expr())
+                )
+            return stmt
+
+        page = filtered(
+            select(
+                Concept.concept_id,
+                Concept.concept_name,
+                Concept.domain_id,
+                Concept.vocabulary_id,
+                Concept.concept_class_id,
+                normalised_flag_expr(Concept.standard_concept).label("standard_concept"),
+                Concept.concept_code,
+                normalised_flag_expr(Concept.invalid_reason).label("invalid_reason"),
+            )
+        )
+        try:
+            with self._cdm.session() as session:
+                total = session.execute(
+                    filtered(select(func.count()).select_from(Concept))
+                ).scalar_one()
+                rows = session.execute(
+                    page.order_by(Concept.concept_id).limit(limit).offset(offset)
+                ).all()
+        except Exception as exc:
+            if is_query_canceled(exc):
+                raise query_timeout_error() from exc
+            raise GroundworkersError(
+                "QUERY_ERROR", f"list_concepts failed with {type(exc).__name__}."
+            ) from exc
+        return {
+            "concepts": [dict(row._mapping) for row in rows],
+            "total": int(total),
+            "domain_ids": list(domains) if domains else None,
+        }
 
     def resolve_domain(self, domain: str | None) -> str | None:
         """Canonicalise a requested domain, rejecting one that cannot exist.

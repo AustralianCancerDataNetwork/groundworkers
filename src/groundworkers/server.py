@@ -45,7 +45,10 @@ from groundworkers.config import AppConfig, GroundworkersConfig
 from groundworkers.plugins import resolve_append_database
 from groundworkers.services.knowledge import KnowledgeCatalogue
 from groundworkers.tools.backend_health import BackendHealth
-from groundworkers.tools.concept_tools import register_concept_tools
+from groundworkers.tools.concept_tools import (
+    register_concept_list_tool,
+    register_concept_tools,
+)
 from groundworkers.tools.domain_tools import register_domain_tools
 from groundworkers.tools.embedding_tools import (
     register_embedding_resources,
@@ -127,6 +130,7 @@ def create_server(
         register_concept_tools(server, app.services.graph)
     if app.services.vocab is not None:
         register_search_tools(server, app.services.vocab)
+        register_concept_list_tool(server, app.services.vocab)
         if app.services.mapping is not None:
             register_mapping_tools(server, app.services.mapping)
     if app.services.grounding is not None:

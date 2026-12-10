@@ -18,6 +18,7 @@ from groundworkers.services.grounding import ConceptGroundingService
 from groundworkers.services.mapping import MappingService
 from groundworkers.services.vocab import VocabService
 from tests.support.embedding_contract_fixture import (
+    GHOST_MODEL_NAME,
     MODEL_NAME,
     seed_embedding_contract,
 )
@@ -78,6 +79,46 @@ def test_real_reader_returns_seeded_neighbours_and_keeps_batch_alignment(embeddi
         faiss_index_config=record.index_config,
     )
     assert [[match.concept_id for match in row] for row in batch] == [[201826], [201828]]
+
+
+class GhostStoreEncoder(FixedEncoder):
+    model = GHOST_MODEL_NAME
+
+
+@pytest.mark.required_integration
+def test_real_neighbours_skip_vectors_for_concepts_missing_from_the_cdm(embedding_contract):
+    _config, adapter = embedding_contract
+    neighbours = adapter.get_neighbours(201826, limit=1, model_name=GHOST_MODEL_NAME)
+
+    assert [item["concept_id"] for item in neighbours["results"]] == [201827]
+    assert neighbours["dropped_not_in_vocabulary"] == 2
+
+
+@pytest.mark.required_integration
+def test_real_text_search_backfills_past_vectors_missing_from_the_cdm(embedding_contract):
+    config, _adapter = embedding_contract
+    adapter = OmopEmbAdapter(
+        backend_factory=lambda: open_vector_store_reader(config.vector_store),
+        backend_type=config.vector_store.backend_type,
+        model_backend_factory=GhostStoreEncoder,
+        cdm_session_factory=config.cdm_session_factory,
+    )
+    try:
+        result = adapter.search(
+            "nearest to diabetes",
+            limit=2,
+            domain=None,
+            vocabulary=None,
+            standard_only=False,
+            active_only=True,
+            model_name=GHOST_MODEL_NAME,
+        )
+    finally:
+        adapter.close()
+
+    assert [item["concept_id"] for item in result["results"]] == [201826, 201827]
+    assert all(item["concept_name"] for item in result["results"])
+    assert result["dropped_not_in_vocabulary"] == 2
 
 
 @pytest.mark.required_integration

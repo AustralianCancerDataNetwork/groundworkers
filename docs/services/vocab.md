@@ -98,6 +98,23 @@ FTS sidecar detection is lazy and cached after the first call. No configuration 
 
 Synonym FTS is included when the `concept_synonym_name_tsvector` sidecar is also present. If the synonym sidecar is absent, synonym results are silently omitted — it is not an error.
 
+### `list_concepts`
+
+```python
+vocab.list_concepts(
+    *,
+    vocabulary_ids: Sequence[str] | None = None,
+    domain_ids: Sequence[str] | None = None,
+    concept_class_ids: Sequence[str] | None = None,
+    standard_concept: Literal["S", "C", "non_standard", "any"] = "any",
+    active_only: bool = True,
+    limit: int,
+    offset: int = 0,
+) -> dict[str, Any]
+```
+
+Pages `concept` rows that match exact column filters, ordered by `concept_id`. Returns `concepts`, `total` (a `COUNT` under the same filters) and `domain_ids` (the canonical domains applied, or `None`). Vocabulary, domain, standardness and validity filters go through omop-alchemy's `ConceptFilter`; `"C"` and `"non_standard"` use the `Concept` flag expressions. Domains are canonicalised with `resolve_domain`, so an unknown domain raises `INVALID_INPUT`. Unknown vocabulary and class identifiers match nothing. With no filter at all the query reads the whole `concept` table; `concept_list` refuses that call.
+
 ### `navigate_to_standard`
 
 ```python

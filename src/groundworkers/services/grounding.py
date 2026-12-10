@@ -5,7 +5,6 @@ from typing import Any
 from omop_alchemy.cdm.query import ConceptFilter
 from omop_graph.reasoning.grounding import GroundingConstraints
 from omop_graph.reasoning.resolvers.resolvers import (
-    EmbeddingResolver,
     ExactLabelResolver,
     ExactSynonymResolver,
     FullTextResolver,
@@ -248,7 +247,7 @@ class ConceptGroundingService:
             (FullTextResolver(), FullTextSynonymResolver()),
         ]
         if include_embedding and self._graph.embedding_resolver_active:
-            tiers.append((EmbeddingResolver(),))
+            tiers.append((self._graph.embedding_resolver(),))
 
         # Partial matching without a domain/vocabulary constraint runs ILIKE against
         # the full concept table. Only add this tier once the search space is narrowed
