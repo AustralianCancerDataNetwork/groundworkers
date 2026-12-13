@@ -98,6 +98,7 @@ def create_rest_app(
     @router.post(
         "/mapping/candidate-bundle",
         response_model=CandidateBundleResponse,
+        response_model_exclude_none=True,
         responses={
             400: {"model": ErrorResponse},
             404: {"model": ErrorResponse},
@@ -114,7 +115,7 @@ def create_rest_app(
             )
         payload = await application.services.mapping.async_concept_candidate_bundle(
             request.query,
-            domain=request.domain,
+            domain=request.domain_id,
             vocabulary_id=request.vocabulary_id,
             standard_only=request.standard_only,
             active_only=request.active_only,
@@ -130,6 +131,8 @@ def create_rest_app(
             overall_limit=request.overall_limit,
             model_name=request.model_name,
         )
+        if not payload.get("warnings"):
+            payload.pop("warnings", None)
         return CandidateBundleResponse.model_validate(payload)
 
     @router.post(

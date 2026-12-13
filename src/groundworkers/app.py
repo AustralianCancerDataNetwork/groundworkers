@@ -196,7 +196,9 @@ def build_adapters(
 
 
 def build_services(config: AppConfig, adapters: Adapters) -> Services:
-    services = Services(knowledge=KnowledgeCatalogue.with_bundled(config.knowledge_roots))
+    services = Services(
+        knowledge=KnowledgeCatalogue.with_bundled(config.knowledge_roots)
+    )
     assisted_classifier = None
     if (
         adapters.llm is not None
@@ -211,7 +213,9 @@ def build_services(config: AppConfig, adapters: Adapters) -> Services:
     if adapters.omop_graph is not None:
         # cdm is optional; only the classified-edge traversals
         # (concept_associations / concept_extended_inheritance) require it.
-        services.graph = GraphService(adapters.omop_graph, adapters.cdm)
+        services.graph = GraphService(
+            adapters.omop_graph, adapters.cdm, vocab=services.vocab
+        )
         services.grounding = ConceptGroundingService(
             services.graph,
             answers=(

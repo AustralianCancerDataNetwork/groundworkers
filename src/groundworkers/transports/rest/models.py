@@ -4,6 +4,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from groundworkers.base.ancestry import PositiveConceptId
+from groundworkers.base.replies import ToolReply
+
 
 class ErrorResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -20,7 +23,7 @@ class CandidateBundleRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str
-    domain: str | None = None
+    domain_id: str | None = None
     vocabulary_id: str | None = None
     standard_only: bool = False
     active_only: bool = True
@@ -31,7 +34,7 @@ class CandidateBundleRequest(BaseModel):
     include_standard_mappings: bool = True
     include_hierarchy_context: bool = False
     include_relationship_summary: bool = False
-    parent_ids: list[int] | None = None
+    parent_ids: list[PositiveConceptId] | None = None
     per_channel_limit: int = Field(default=10, ge=1, le=20)
     overall_limit: int = Field(default=30, ge=1, le=100)
     model_name: str | None = None
@@ -40,7 +43,7 @@ class CandidateBundleRequest(BaseModel):
 class CandidateBundleConstraints(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    domain: str | None = None
+    domain_id: str | None = None
     vocabulary_id: str | None = None
     standard_only: bool
     active_only: bool
@@ -65,7 +68,7 @@ class CandidateBundleNormalizedChannel(CandidateBundleChannel):
     plan: str
 
 
-class CandidateBundleResponse(BaseModel):
+class CandidateBundleResponse(ToolReply):
     model_config = ConfigDict(extra="forbid")
 
     query: str
@@ -78,7 +81,6 @@ class CandidateBundleResponse(BaseModel):
     ]
     standardized_candidates: list[dict[str, Any]] = Field(default_factory=list)
     candidate_union: list[dict[str, Any]] = Field(default_factory=list)
-    warnings: list[str] = Field(default_factory=list)
 
 
 class AssistedPlanRequest(BaseModel):

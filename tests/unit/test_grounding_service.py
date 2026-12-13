@@ -1,8 +1,103 @@
 from __future__ import annotations
 
+import asyncio
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from omop_alchemy.cdm.query import ConceptFilter
+from omop_graph.reasoning.grounding import GroundingConstraints
+from omop_graph.reasoning.resolvers.resolvers import (
+    ExactLabelResolver,
+    FullTextResolver,
+)
+
 from groundworkers.adapters._omop_graph_embedding import VocabularyEmbeddingResolver
-from groundworkers.services.graph import GraphService
+from groundworkers.services.graph import GraphService, GroundingPlan
 from groundworkers.services.grounding import ConceptGroundingService
+
+
+@pytest.mark.parametrize("fts_available", [True, False])
+@pytest.mark.parametrize("async_search", [True, False])
+def test_grounding_interleaves_ranked_channels_and_preserves_standard_targets(
+    fts_available, async_search, caplog
+):
+    def hit(concept_id, name, kind, score, embedding_score=None):
+        return {
+            "concept_id": concept_id,
+            "concept_name": name,
+            "match_kind": kind,
+            "total_score": score,
+            "matched_label": name,
+            "relevance": score,
+            "parsimony_penalty": 0.0,
+            "broadness_bonus": 0.0,
+            "embedding_score": embedding_score,
+            "separation": 0,
+            "standardized_from": None,
+        }
+
+    fulltext = hit(1, "Infectious bronchitis virus Conn-42 Ab", "FULLTEXT", 0.44)
+    embedding = hit(2, "Beta-amyloid 1-42", "EMBEDDING_NEAREST", 0.82, 0.82)
+    adapter = Mock()
+    tiers = [[], [fulltext], [embedding, fulltext]]
+    adapter.run_ground_tier.side_effect = tiers
+    adapter.async_run_ground_tier = AsyncMock(side_effect=tiers)
+    adapter.concept_views.side_effect = lambda ids: {
+        cid: {
+            "concept_id": cid,
+            "concept_name": row["concept_name"],
+            "domain_id": "Measurement",
+            "vocabulary_id": "LOINC",
+            "standard_concept": True,
+            "is_active": True,
+        }
+        for cid, row in [(1, fulltext), (2, embedding)]
+        if cid in ids
+    }
+    vocab = Mock(fts_available=fts_available)
+    vocab.navigate_to_standard.return_value = []
+    graph = GraphService(adapter, vocab=vocab)
+    plan = GroundingPlan(
+        "AB-42",
+        5,
+        GroundingConstraints(
+            parent_ids=None,
+            concept_filter=ConceptFilter(
+                vocabularies=("ICD10CM",), require_active=True
+            ),
+        ),
+        (
+            (ExactLabelResolver(),),
+            (FullTextResolver(),),
+            (VocabularyEmbeddingResolver(),),
+        ),
+    )
+
+    with caplog.at_level("INFO", logger="groundworkers.services.graph"):
+        result = (
+            asyncio.run(graph.async_ground_with_plan(plan))
+            if async_search
+            else graph.ground_with_plan(plan)
+        )
+
+    lexical = "fulltext" if fts_available else "normalized"
+    assert result["exhausted_tiers"] == ["exact", lexical, "embedding"]
+    assert result["short_circuited"] is False
+    assert [
+        (row["concept_id"], row["tier"], row["vocabulary_id"])
+        for row in result["results"]
+    ] == [
+        (1, lexical, "LOINC"),
+        (2, "embedding", "LOINC"),
+    ]
+    tier_logs = [
+        record
+        for record in caplog.records
+        if record.msg.startswith("concept_ground tier done")
+    ]
+    assert [record.args[1] for record in tier_logs] == ["exact", lexical, "embedding"]
+    assert [record.args[3:] for record in tier_logs] == [(0, 0), (1, 1), (2, 2)]
+    assert all(record.args[2] >= 0 for record in tier_logs)
 
 
 class StubOmopGraphAdapter:
@@ -29,7 +124,9 @@ class StubOmopGraphAdapter:
         return self._embedding_resolver_active
 
     def run_ground_tier(self, _tier, _query, *, constraints, limit):
-        self.calls.append(("run_ground_tier", {"constraints": constraints, "limit": limit}))
+        self.calls.append(
+            ("run_ground_tier", {"constraints": constraints, "limit": limit})
+        )
         return [
             {
                 "concept_id": 201826,
@@ -120,7 +217,9 @@ def test_grounding_service_builds_plan_with_explicit_parent_ids() -> None:
     assert request.constraints.concept_filter.domains == ("Condition",)
     assert request.constraints.concept_filter.vocabularies == ("SNOMED",)
     assert request.min_fulltext_overlap == 0.25
-    assert [tuple(type(resolver).__name__ for resolver in tier) for tier in request.tiers] == [
+    assert [
+        tuple(type(resolver).__name__ for resolver in tier) for tier in request.tiers
+    ] == [
         ("ExactLabelResolver", "ExactSynonymResolver"),
         ("FullTextResolver", "FullTextSynonymResolver"),
         ("PartialLabelResolver", "PartialSynonymResolver"),
@@ -136,7 +235,9 @@ def test_grounding_service_builds_plan_with_explicit_parent_ids() -> None:
     }
 
 
-def test_grounding_service_includes_embedding_tier_when_adapter_is_embedding_active() -> None:
+def test_grounding_service_includes_embedding_tier_when_adapter_is_embedding_active() -> (
+    None
+):
     adapter = StubGraphAdapter(embedding_resolver_active=True)
     service = ConceptGroundingService(adapter)
 
@@ -150,7 +251,9 @@ def test_grounding_service_includes_embedding_tier_when_adapter_is_embedding_act
 
     request = _request_from_calls(adapter)
 
-    assert [tuple(type(resolver).__name__ for resolver in tier) for tier in request.tiers] == [
+    assert [
+        tuple(type(resolver).__name__ for resolver in tier) for tier in request.tiers
+    ] == [
         ("ExactLabelResolver", "ExactSynonymResolver"),
         ("FullTextResolver", "FullTextSynonymResolver"),
         ("VocabularyEmbeddingResolver",),

@@ -1,5 +1,5 @@
 {
-  "instructions": "Groundworkers gives deterministic access to an OMOP vocabulary: search, grounding, the concept graph and convention packs. system_status shows what is available.\n\nBefore mapping, load conventions once per job: knowledge_catalogue with the domains involved, then knowledge_pack for each pack that applies. Pack rules override habit.\n\nTo map a source term:\n1. Note every qualifier it states (specimen, site, laterality, route, form, unit, method).\n2. Gather candidates with concept_candidate_bundle; keep standard concepts in the right domain.\n3. Check the hierarchy before deciding (concept_mapping_context, concept_descendants): pick the most detailed standard concept the source supports. A child that keeps a stated qualifier beats its parent; never add detail the source lacks.\n4. Vocabulary is not a preference by itself; packs decide between equally precise concepts.\n5. No fit: concept_nearest_standard_ancestor, or say no standard concept fits.\n",
+  "instructions": "Groundworkers gives deterministic access to an OMOP vocabulary: search, grounding, the concept graph and convention packs. system_status shows what is available.\n\nBefore mapping, load conventions once per job: knowledge_catalogue with the domains involved, then knowledge_pack for each pack that applies. Pack rules override habit.\n\nTo map a source term:\n1. Note every qualifier it states (specimen, site, laterality, route, form, unit, method).\n2. Gather candidates with concept_candidate_bundle. Pass domain_id if known and verify standard targets.\n3. Check the hierarchy before deciding (concept_mapping_context, concept_descendants): pick the most detailed standard concept the source supports. A child that keeps a stated qualifier beats its parent; never add detail the source lacks.\n4. Vocabulary is not a preference by itself; packs decide between equally precise concepts.\n5. No fit: concept_nearest_standard_ancestor, or say no standard concept fits.\n",
   "prompts": [
     {
       "arguments": [
@@ -117,17 +117,17 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 8672,
-    "instructions_chars": 952,
-    "model_visible_tool_chars": 34688,
+    "approx_model_visible_tokens": 8683,
+    "instructions_chars": 961,
+    "model_visible_tool_chars": 34732,
     "prompts": 4,
     "resources": 7,
     "tools": 40,
     "tools_exposing_model_name": 0,
     "tools_with_annotations": 40,
-    "tools_with_typed_output_schema": 2,
-    "total_tool_chars": 50440,
-    "unbounded_numeric_params": 20
+    "tools_with_typed_output_schema": 9,
+    "total_tool_chars": 61256,
+    "unbounded_numeric_params": 18
   },
   "tool_metrics": {
     "concept_ancestors": {
@@ -169,14 +169,14 @@
       "unbounded_numeric_params": []
     },
     "concept_candidate_bundle": {
-      "chars": 2821,
-      "description_chars": 487,
+      "chars": 4142,
+      "description_chars": 423,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 2052,
-      "model_visible_chars": 2563,
-      "output_schema_chars": 90,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 1858,
+      "model_visible_chars": 2305,
+      "output_schema_chars": 1669,
       "params": 15,
       "unbounded_numeric_params": []
     },
@@ -239,14 +239,14 @@
       ]
     },
     "concept_ground": {
-      "chars": 2302,
-      "description_chars": 669,
+      "chars": 3508,
+      "description_chars": 463,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 1368,
-      "model_visible_chars": 2051,
-      "output_schema_chars": 80,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 1133,
+      "model_visible_chars": 1610,
+      "output_schema_chars": 1729,
       "params": 9,
       "unbounded_numeric_params": []
     },
@@ -382,41 +382,39 @@
       "unbounded_numeric_params": []
     },
     "concept_search_exact": {
-      "chars": 1135,
-      "description_chars": 228,
+      "chars": 2486,
+      "description_chars": 288,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 636,
-      "model_visible_chars": 884,
-      "output_schema_chars": 86,
-      "params": 6,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 751,
+      "model_visible_chars": 1059,
+      "output_schema_chars": 1260,
+      "params": 7,
       "unbounded_numeric_params": []
     },
     "concept_search_fulltext": {
-      "chars": 1273,
-      "description_chars": 277,
+      "chars": 2573,
+      "description_chars": 190,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 718,
-      "model_visible_chars": 1018,
-      "output_schema_chars": 89,
-      "params": 7,
-      "unbounded_numeric_params": [
-        "min_rank"
-      ]
+      "has_typed_output_schema": true,
+      "input_schema_chars": 841,
+      "model_visible_chars": 1054,
+      "output_schema_chars": 1353,
+      "params": 8,
+      "unbounded_numeric_params": []
     },
     "concept_search_normalized": {
-      "chars": 1892,
-      "description_chars": 196,
+      "chars": 3763,
+      "description_chars": 248,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 1415,
-      "model_visible_chars": 1636,
-      "output_schema_chars": 91,
-      "params": 10,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 1522,
+      "model_visible_chars": 1795,
+      "output_schema_chars": 1801,
+      "params": 11,
       "unbounded_numeric_params": []
     },
     "concept_shared_standard_ancestor": {
@@ -484,30 +482,28 @@
       ]
     },
     "embedding_search": {
-      "chars": 1204,
-      "description_chars": 308,
+      "chars": 2735,
+      "description_chars": 317,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 632,
-      "model_visible_chars": 956,
-      "output_schema_chars": 82,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 657,
+      "model_visible_chars": 990,
+      "output_schema_chars": 1578,
       "params": 6,
       "unbounded_numeric_params": []
     },
     "embedding_search_batch": {
-      "chars": 1067,
-      "description_chars": 286,
+      "chars": 3303,
+      "description_chars": 334,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 504,
-      "model_visible_chars": 812,
-      "output_schema_chars": 88,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 795,
+      "model_visible_chars": 1151,
+      "output_schema_chars": 1985,
       "params": 7,
-      "unbounded_numeric_params": [
-        "batch_size"
-      ]
+      "unbounded_numeric_params": []
     },
     "knowledge_catalogue": {
       "chars": 1393,
@@ -779,7 +775,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Default first search for a source term. Runs exact, normalized, full-text and embedding\nsearch together and returns one deduplicated candidate list; retrieved_by shows which\nchannels found each candidate. Pass domain when known. Candidates are leads: check\nstandard_concept and domain_id, then the hierarchy (concept_mapping_context,\nconcept_descendants) before choosing.\nCompare the embedding channel's returned with requested before treating a short list as evidence that nothing fits.",
+      "description": "Gather broader candidates than concept_ground by combining all search channels.\n\nretrieved_by identifies the source channels. Verify candidates and ancestry before\nchoosing. Up to 20 per channel and 100 merged. If cut to fit, see truncation.\nCompare the embedding channel's returned with requested before treating a short list as evidence that nothing fits.\nWith standard_only, vocabulary_id filters sources before mapping.",
       "inputSchema": {
         "properties": {
           "active_only": {
@@ -787,7 +783,7 @@
             "description": "Exclude retired (invalid) concepts. Default true.",
             "type": "boolean"
           },
-          "domain": {
+          "domain_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -797,7 +793,7 @@
               }
             ],
             "default": null,
-            "description": "OMOP domain_id to restrict to, for example Measurement, Drug or Condition. Use it when known."
+            "description": "Filter by domain ID."
           },
           "include_embedding": {
             "default": true,
@@ -845,6 +841,8 @@
             "anyOf": [
               {
                 "items": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 2147483647,
                   "type": "integer"
                 },
                 "type": "array"
@@ -854,12 +852,12 @@
               }
             ],
             "default": null,
-            "description": "Keep concepts below these IDs in stored ancestry; distinct zero-separation links count."
+            "description": "Restrict to descendants of these IDs."
           },
           "per_channel_limit": {
             "default": 10,
-            "description": "Maximum results per channel.",
-            "maximum": 50,
+            "description": "Maximum per channel.",
+            "maximum": 20,
             "minimum": 1,
             "type": "integer"
           },
@@ -869,7 +867,7 @@
           },
           "standard_only": {
             "default": false,
-            "description": "true returns only standard concepts. The default false also returns non-standard hits (with their standard mapping when include_standard_mappings is true).",
+            "description": "Replace non-standard hits with Maps to targets.",
             "type": "boolean"
           },
           "vocabulary_id": {
@@ -892,8 +890,158 @@
       },
       "name": "concept_candidate_bundle",
       "outputSchema": {
+        "$defs": {
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_candidate_bundleDictOutput",
+        "properties": {
+          "candidate_union": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Candidate Union",
+            "type": "array"
+          },
+          "channels": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Channels",
+            "type": "object"
+          },
+          "constraints": {
+            "additionalProperties": true,
+            "title": "Constraints",
+            "type": "object"
+          },
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "standardized_candidates": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Standardized Candidates",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "query",
+          "constraints",
+          "channels",
+          "standardized_candidates",
+          "candidate_union"
+        ],
+        "title": "CandidateBundleReply",
         "type": "object"
       }
     },
@@ -1091,15 +1239,15 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Quick resolver: ranked candidates from the first resolver tier that matches (exact, then\nfull-text, then embedding, then partial), so it can stop at a short or broad name. Use\nit for a fast lead; use concept_candidate_bundle for a broad candidate set. By default\nnon-standard matches are resolved to standard via Maps to (standardized_from shows the\nsource). `parent_ids` checks stored ancestry, including distinct zero-separation links.\nclassification_concept ('C') results are hierarchy nodes, not mapping targets.\n\nSupply question_concept_id to ground an answer within its question's list.\nCheck grounding_explanation.answer_status before using any answer candidate.",
+      "description": "Ground a term to a ranked shortlist when you need less context than concept_candidate_bundle.\n\nExact hits take priority. Otherwise lexical and embedding hits are interleaved.\nseparation is graph distance from a non-standard match to its standard target.\nEmpty results under parent_ids are evidence of absence. Look up unit symbols by\nconcept_code first. Up to 50 results. If cut to fit, see truncation.\nFor free text, vocabulary_id filters sources before mapping.",
       "inputSchema": {
         "properties": {
           "active_only": {
-            "default": false,
-            "description": "Exclude deprecated or upgraded concepts from candidate resolution.",
+            "default": true,
+            "description": "Exclude retired concepts.",
             "type": "boolean"
           },
-          "domain": {
+          "domain_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -1109,17 +1257,17 @@
               }
             ],
             "default": null,
-            "description": "OMOP domain_id to restrict to, when known."
+            "description": "Filter by domain ID."
           },
           "include_embedding": {
             "default": true,
-            "description": "Use embeddings for search or to order answer candidates.",
+            "description": "Use embeddings.",
             "type": "boolean"
           },
           "limit": {
-            "default": 5,
+            "default": 25,
             "description": "Maximum results.",
-            "maximum": 20,
+            "maximum": 50,
             "minimum": 1,
             "type": "integer"
           },
@@ -1127,6 +1275,8 @@
             "anyOf": [
               {
                 "items": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 2147483647,
                   "type": "integer"
                 },
                 "type": "array"
@@ -1136,17 +1286,17 @@
               }
             ],
             "default": null,
-            "description": "Keep only concepts below these concept_ids in stored ancestry; distinct zero-separation ancestry counts."
+            "description": "Restrict to descendants of these IDs."
           },
           "query": {
-            "description": "Source term, answer text, or answer code.",
+            "description": "Source term or answer text or code.",
             "type": "string"
           },
           "question_concept_id": {
             "anyOf": [
               {
+                "exclusiveMinimum": 0,
                 "maximum": 2147483647,
-                "minimum": 1,
                 "type": "integer"
               },
               {
@@ -1154,11 +1304,11 @@
               }
             ],
             "default": null,
-            "description": "Restrict answers to this question's active Has Answer list."
+            "description": "Restrict to this question's Has Answer list."
           },
           "standard_only": {
             "default": false,
-            "description": "Restrict candidate resolution to concepts flagged 'S' or 'C'. The default false resolves non-standard matches to standard via Maps to.",
+            "description": "Limit question-scoped answers to S or C concepts.",
             "type": "boolean"
           },
           "vocabulary_id": {
@@ -1171,7 +1321,7 @@
               }
             ],
             "default": null,
-            "description": "Restrict to one exact vocabulary_id."
+            "description": "Filter by vocabulary ID."
           }
         },
         "required": [
@@ -1181,8 +1331,169 @@
       },
       "name": "concept_ground",
       "outputSchema": {
+        "$defs": {
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_groundDictOutput",
+        "properties": {
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "exhausted_tiers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Exhausted Tiers",
+            "type": "array"
+          },
+          "grounding_explanation": {
+            "additionalProperties": true,
+            "title": "Grounding Explanation",
+            "type": "object"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "review_candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Review Candidates"
+          },
+          "short_circuited": {
+            "title": "Short Circuited",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "query",
+          "results",
+          "grounding_explanation",
+          "exhausted_tiers",
+          "short_circuited"
+        ],
+        "title": "GroundReply",
         "type": "object"
       }
     },
@@ -1967,10 +2278,15 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Exact, case-insensitive match on concept name or synonym. concept_candidate_bundle\nalready runs this channel; call it directly only to confirm that an exact name exists.\nReturns non-standard concepts too; check standard_concept.",
+      "description": "Confirm an exact name or synonym.\n\nAn exact hit shows the label exists. Check the candidate bundle for competing meanings of short terms and abbreviations.\nCase-insensitive. Up to 50 results. If cut to fit, see truncation.\nWith standard_only, vocabulary_id filters sources before mapping.",
       "inputSchema": {
         "properties": {
-          "domain": {
+          "active_only": {
+            "default": true,
+            "description": "Exclude retired concepts.",
+            "type": "boolean"
+          },
+          "domain_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -1980,7 +2296,7 @@
               }
             ],
             "default": null,
-            "description": "OMOP domain_id filter."
+            "description": "Filter by domain ID."
           },
           "include_synonyms": {
             "default": true,
@@ -1988,7 +2304,7 @@
             "type": "boolean"
           },
           "limit": {
-            "default": 20,
+            "default": 25,
             "description": "Maximum results.",
             "maximum": 50,
             "minimum": 1,
@@ -2000,7 +2316,7 @@
           },
           "standard_only": {
             "default": false,
-            "description": "Only standard concepts.",
+            "description": "Replace non-standard hits with Maps to targets.",
             "type": "boolean"
           },
           "vocabulary_id": {
@@ -2023,8 +2339,134 @@
       },
       "name": "concept_search_exact",
       "outputSchema": {
+        "$defs": {
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_search_exactDictOutput",
+        "properties": {
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "query",
+          "results"
+        ],
+        "title": "ExactSearchReply",
         "type": "object"
       }
     },
@@ -2035,10 +2477,15 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Ranked word-based search on concept names (PostgreSQL full text).\nconcept_candidate_bundle already runs this channel; call it directly to see more\nfull-text results or to set min_rank. Returns non-standard concepts too. If\ntsvector_available is false, results are always empty.",
+      "description": "Find ranked word matches when exact search is too narrow.\n\nPostgreSQL only. Up to 30 results. If cut to fit, see truncation.\nWith standard_only, vocabulary_id filters sources before mapping.",
       "inputSchema": {
         "properties": {
-          "domain": {
+          "active_only": {
+            "default": true,
+            "description": "Exclude retired concepts.",
+            "type": "boolean"
+          },
+          "domain_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2048,7 +2495,7 @@
               }
             ],
             "default": null,
-            "description": "OMOP domain_id filter."
+            "description": "Filter by domain ID."
           },
           "include_synonyms": {
             "default": true,
@@ -2056,7 +2503,7 @@
             "type": "boolean"
           },
           "limit": {
-            "default": 20,
+            "default": 25,
             "description": "Maximum results.",
             "maximum": 30,
             "minimum": 1,
@@ -2064,7 +2511,9 @@
           },
           "min_rank": {
             "default": 0.0,
-            "description": "Drop results below this ts_rank.",
+            "description": "Minimum ts_rank.",
+            "maximum": 1,
+            "minimum": 0,
             "type": "number"
           },
           "query": {
@@ -2073,7 +2522,7 @@
           },
           "standard_only": {
             "default": false,
-            "description": "Only standard concepts.",
+            "description": "Replace non-standard hits with Maps to targets.",
             "type": "boolean"
           },
           "vocabulary_id": {
@@ -2096,8 +2545,139 @@
       },
       "name": "concept_search_fulltext",
       "outputSchema": {
+        "$defs": {
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_search_fulltextDictOutput",
+        "properties": {
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "tsvector_available": {
+            "title": "Tsvector Available",
+            "type": "boolean"
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "query",
+          "results",
+          "tsvector_available"
+        ],
+        "title": "FullTextSearchReply",
         "type": "object"
       }
     },
@@ -2108,7 +2688,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Near-verbatim search after normalizing punctuation and whitespace; deterministic,\nunranked. concept_candidate_bundle already runs this channel; call it directly only for\na strict near-exact check.",
+      "description": "Confirm a near-exact label when literal exact search misses punctuation or spacing.\n\nUse a scope if no normalized index is available. Up to 50 results.\nIf cut to fit, see truncation.\nWith standard_only, vocabulary_id filters sources before mapping.",
       "inputSchema": {
         "$defs": {
           "NormalizationProfile": {
@@ -2122,12 +2702,17 @@
           }
         },
         "properties": {
+          "active_only": {
+            "default": true,
+            "description": "Exclude retired concepts.",
+            "type": "boolean"
+          },
           "allow_unindexed_scan": {
             "default": false,
             "description": "Allow a slow unscoped scan when no normalized index exists.",
             "type": "boolean"
           },
-          "domain": {
+          "domain_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2137,7 +2722,7 @@
               }
             ],
             "default": null,
-            "description": "OMOP domain_id filter."
+            "description": "Filter by domain ID."
           },
           "include_synonyms": {
             "default": false,
@@ -2145,7 +2730,7 @@
             "type": "boolean"
           },
           "limit": {
-            "default": 20,
+            "default": 25,
             "description": "Maximum results.",
             "maximum": 50,
             "minimum": 1,
@@ -2160,6 +2745,8 @@
             "anyOf": [
               {
                 "items": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 2147483647,
                   "type": "integer"
                 },
                 "type": "array"
@@ -2169,7 +2756,7 @@
               }
             ],
             "default": null,
-            "description": "Keep concepts below these IDs in stored ancestry; distinct zero-separation links count."
+            "description": "Restrict to descendants of these IDs."
           },
           "query": {
             "description": "Text to match after normalization.",
@@ -2182,7 +2769,7 @@
           },
           "standard_only": {
             "default": false,
-            "description": "Only standard concepts.",
+            "description": "Replace non-standard hits with Maps to targets.",
             "type": "boolean"
           },
           "vocabulary_id": {
@@ -2205,8 +2792,166 @@
       },
       "name": "concept_search_normalized",
       "outputSchema": {
+        "$defs": {
+          "NormalizationProfile": {
+            "description": "Supported normalization contracts shared by Python and SQL callers.",
+            "enum": [
+              "verbatim",
+              "aggressive",
+              "drug_name"
+            ],
+            "title": "NormalizationProfile",
+            "type": "string"
+          },
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_search_normalizedDictOutput",
+        "properties": {
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "normalization_profile": {
+            "$ref": "#/$defs/NormalizationProfile"
+          },
+          "normalization_steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Normalization Steps",
+            "type": "array"
+          },
+          "normalized_query": {
+            "title": "Normalized Query",
+            "type": "string"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "query",
+          "normalized_query",
+          "normalization_profile",
+          "normalization_steps",
+          "plan",
+          "results"
+        ],
+        "title": "NormalizedSearchReply",
         "type": "object"
       }
     },
@@ -2713,7 +3458,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Semantic search by meaning. Use it for abbreviations, paraphrases, misspellings or\nnon-English terms that word-based search misses. Similar meaning is not equivalence:\nconfirm hits with concept_get and the hierarchy.\nCompare returned with requested before treating a short list as evidence that nothing fits.",
+      "description": "Search by meaning when lexical search misses a paraphrase or misspelling.\n\nVerify candidates with concept_get. Up to 50 results. If cut to fit, see truncation.\nCompare returned with requested before treating a short list as evidence that nothing fits.\nWith standard_only, vocabulary_id filters sources before mapping.",
       "inputSchema": {
         "properties": {
           "active_only": {
@@ -2721,7 +3466,7 @@
             "description": "Exclude retired concepts.",
             "type": "boolean"
           },
-          "domain": {
+          "domain_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2731,10 +3476,10 @@
               }
             ],
             "default": null,
-            "description": "OMOP domain_id filter."
+            "description": "Filter by domain ID."
           },
           "limit": {
-            "default": 10,
+            "default": 25,
             "description": "Maximum results.",
             "maximum": 50,
             "minimum": 1,
@@ -2746,10 +3491,10 @@
           },
           "standard_only": {
             "default": false,
-            "description": "Only standard concepts.",
+            "description": "Replace non-standard hits with Maps to targets.",
             "type": "boolean"
           },
-          "vocabulary": {
+          "vocabulary_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2759,7 +3504,7 @@
               }
             ],
             "default": null,
-            "description": "Exact vocabulary_id filter."
+            "description": "Filter by vocabulary ID."
           }
         },
         "required": [
@@ -2769,8 +3514,154 @@
       },
       "name": "embedding_search",
       "outputSchema": {
+        "$defs": {
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "embedding_searchDictOutput",
+        "properties": {
+          "dropped_not_in_vocabulary": {
+            "title": "Dropped Not In Vocabulary",
+            "type": "integer"
+          },
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "query_text": {
+            "title": "Query Text",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "query_text",
+          "model_name",
+          "results",
+          "requested",
+          "returned",
+          "dropped_not_in_vocabulary"
+        ],
+        "title": "EmbeddingSearchReply",
         "type": "object"
       }
     },
@@ -2781,18 +3672,22 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Search the embedding index for multiple queries in one batch.\n\nAll queries share the same search filters. Use separate calls when\ndomain, vocabulary, or model constraints differ.\nFor each query, compare returned with requested before treating a short list as evidence that nothing fits.",
+      "description": "Use one semantic search call for multiple texts with shared filters.\n\nUp to 256 queries and 50 hits each. Each item has a status. If cut to fit, see truncation.\nFor each query, compare returned with requested before treating a short list as evidence that nothing fits.\nWith standard_only, vocabulary_id filters sources before mapping.",
       "inputSchema": {
         "properties": {
           "active_only": {
             "default": true,
+            "description": "Exclude retired concepts.",
             "type": "boolean"
           },
           "batch_size": {
             "default": 32,
+            "description": "Provider batch size.",
+            "maximum": 128,
+            "minimum": 1,
             "type": "integer"
           },
-          "domain": {
+          "domain_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2801,26 +3696,31 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Filter by domain ID."
           },
           "limit": {
-            "default": 10,
-            "description": "Maximum results per query.",
+            "default": 25,
+            "description": "Maximum results.",
             "maximum": 50,
             "minimum": 1,
             "type": "integer"
           },
           "queries": {
+            "description": "Texts to search.",
             "items": {
               "type": "string"
             },
+            "maxItems": 256,
+            "minItems": 1,
             "type": "array"
           },
           "standard_only": {
             "default": false,
+            "description": "Replace hits with Maps to targets.",
             "type": "boolean"
           },
-          "vocabulary": {
+          "vocabulary_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2829,7 +3729,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Filter by vocabulary ID."
           }
         },
         "required": [
@@ -2839,8 +3740,196 @@
       },
       "name": "embedding_search_batch",
       "outputSchema": {
+        "$defs": {
+          "EmbeddingBatchItem": {
+            "properties": {
+              "dropped_not_in_vocabulary": {
+                "default": 0,
+                "title": "Dropped Not In Vocabulary",
+                "type": "integer"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "requested": {
+                "title": "Requested",
+                "type": "integer"
+              },
+              "results": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Results",
+                "type": "array"
+              },
+              "returned": {
+                "title": "Returned",
+                "type": "integer"
+              },
+              "status": {
+                "enum": [
+                  "ok",
+                  "no_match",
+                  "error"
+                ],
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "results",
+              "requested",
+              "returned"
+            ],
+            "title": "EmbeddingBatchItem",
+            "type": "object"
+          },
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "embedding_search_batchDictOutput",
+        "properties": {
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "query_texts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Query Texts",
+            "type": "array"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/$defs/EmbeddingBatchItem"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "query_texts",
+          "model_name",
+          "results"
+        ],
+        "title": "EmbeddingBatchReply",
         "type": "object"
       }
     },

@@ -140,14 +140,14 @@ probes:
   - id: partial-search-accepts-percent
     description: concept_ground accepts a literal percent sign in a query that reaches the partial tier.
     tool: concept_ground
-    args: {query: "CD3%", domain: Measurement, include_embedding: false}
+    args: {query: "CD3%", domain_id: Measurement, include_embedding: false}
     checks:
       - rejected: false
 
   - id: partial-search-matches-literal-percent
     description: The partial tier matches a percent sign as itself.
     tool: concept_ground
-    args: {query: "FEV 25%-75% meas", domain: Measurement, include_embedding: false}
+    args: {query: "FEV 25%-75% meas", domain_id: Measurement, include_embedding: false}
     checks:
       - ids_include: {path: "results[].concept_id", ids: [3010896]}  # FEV 25%-75% measured/predicted
 
@@ -157,6 +157,35 @@ probes:
     args: {vocabulary_id: SNOMED, concept_code: "108290001"}
     checks:
       - ids_equal: {path: "standard_concepts[].concept_id", ids: [1242725]}
+
+  - id: grounding-interleaves-fulltext-and-embeddings
+    description: A query with no exact hit exposes results from full-text and embedding retrieval.
+    tool: concept_ground
+    args: {query: "AB-42", limit: 5}
+    checks:
+      - rejected: false
+      - equals: {path: exhausted_tiers, value: [exact, fulltext, embedding]}
+      - equals: {path: short_circuited, value: false}
+      - row: {path: results, where: {tier: fulltext}, any_of_fields: {tier: [fulltext]}}
+      - row: {path: results, where: {tier: embedding}, any_of_fields: {tier: [embedding]}}
+
+  - id: grounding-generic-only-text
+    description: Generic words alone do not identify a concept.
+    tool: concept_ground
+    args: {query: "unknown test result"}
+    checks:
+      - rejected: false
+      - equals: {path: status, value: no_match}
+      - equals: {path: results, value: []}
+
+  - id: exact-search-standard-targets
+    description: Standard-only exact search returns standard concepts.
+    tool: concept_search_exact
+    args: {query: "diabetes mellitus", domain_id: Condition, standard_only: true, limit: 1}
+    checks:
+      - rejected: false
+      - equals: {path: status, value: ok}
+      - equals: {path: "results[].standard_concept", value: [true]}
 
   - id: relationships-expose-target-validity
     description: Outbound relationship rows expose invalidity of their target concepts.

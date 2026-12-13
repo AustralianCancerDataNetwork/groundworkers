@@ -8,6 +8,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from groundworkers.base.effects import PrincipalKind
+from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.results import trim_response_lists
 
 ReplyStatus = Literal["ok", "ambiguous", "no_match", "partial"]
 
@@ -93,3 +95,30 @@ def response_size_truncation(
         total=response.get("total"),
         next_offset=response.get("next_offset"),
     )
+
+
+def fit_search_reply(reply: dict[str, Any], *list_keys: str) -> dict[str, Any]:
+    """Fit ranked lists within the tool budget and report how many items remain."""
+    total = sum(len(reply.get(key, [])) for key in list_keys)
+
+    def mark(candidate: dict[str, Any]) -> None:
+        if "returned" in reply and "results" in list_keys:
+            candidate["returned"] = len(candidate["results"])
+        counts = {
+            "returned": sum(len(candidate.get(key, [])) for key in list_keys),
+            "total": total,
+        }
+        truncation = response_size_truncation((counts, True), list_key=list_keys[-1])
+        assert truncation is not None
+        candidate["truncation"] = truncation.model_dump(exclude_none=True)
+
+    fitted, trimmed = trim_response_lists(reply, list_keys, update_trimmed=mark)
+    if fitted.get("error") or (
+        trimmed and total and not any(fitted.get(key) for key in list_keys)
+    ):
+        raise GroundworkersError(
+            "QUERY_ERROR",
+            "The search reply exceeds the response size budget.",
+            hint="Use a narrower query or smaller limits.",
+        )
+    return fitted

@@ -16,6 +16,7 @@ from groundworkers.base.params import (
     validate_mapping_context_limits,
 )
 from groundworkers.base.relationships import MAPS_TO_IDS
+from groundworkers.base.replies import describe_truncation
 from groundworkers.base.results import embedding_result_count
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.base.workers import run_blocking
@@ -119,7 +120,18 @@ def postfilter_standard_candidates(
     return [
         _merge_standard_candidates(rows, targets, domain, channel)
         for channel, rows in groups
-    ], mappings
+    ], [
+        replace(
+            mapping,
+            targets=[
+                target
+                for target in mapping.targets
+                if target.concept in targets[mapping.source_concept_id]
+                and (not domain or target.concept.get("domain_id") == domain)
+            ],
+        )
+        for mapping in mappings
+    ]
 
 
 def _merge_standard_candidates(
@@ -134,6 +146,8 @@ def _merge_standard_candidates(
         source_id = row["concept_id"]
         source_channels = [channel] if channel is not None else row["retrieved_by"]
         if row.get("standard_concept", row.get("is_standard")):
+            if domain and row.get("domain_id") != domain:
+                continue
             direct = row.copy()
             direct.pop("mapped_standard_concepts", None)
             candidate = candidates.setdefault(source_id, direct)
@@ -176,6 +190,30 @@ def _merge_standard_candidates(
     return list(candidates.values()), warning
 
 
+def map_search_results(
+    vocab: VocabService,
+    results: list[dict[str, Any]],
+    *,
+    channel: str,
+    domain: str | None,
+    active_only: bool,
+    parent_ids: list[int] | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Map one ranked channel and enforce any ancestry scope on the targets."""
+    ((mapped, warning),), _ = postfilter_standard_candidates(
+        vocab,
+        [(channel, results)],
+        domain=vocab.resolve_domain(domain),
+        active_only=active_only,
+    )
+    if parent_ids:
+        eligible = vocab.descendant_concept_ids(
+            {row["concept_id"] for row in mapped}, parent_ids
+        )
+        mapped = _retain_concept_ids(mapped, eligible)
+    return mapped, warning
+
+
 def _add_mapping_channels(candidate: dict[str, Any], channels: list[str]) -> None:
     retrieved_by = [
         tag for tag in candidate.get("retrieved_by", []) if tag != "maps_to"
@@ -209,6 +247,7 @@ class MappingService:
         vocabulary_id: str | None = None,
         parent_ids: list[int] | None = None,
         standard_only: bool = False,
+        active_only: bool = True,
         include_synonyms: bool = False,
         normalization_profile: str
         | NormalizationProfile = NormalizationProfile.VERBATIM,
@@ -233,14 +272,16 @@ class MappingService:
 
         results, plan = self._vocab.search_normalized_with_plan(
             normalized_query,
-            domain=domain or None,
+            domain=domain,
             vocabulary_id=vocabulary_id or None,
             parent_ids=parent_ids,
-            standard_only=standard_only,
+            **({"map_to_descendants": True} if parent_ids and standard_only else {}),
+            standard_only=False,
+            active_only=active_only,
             include_synonyms=include_synonyms,
             normalization_profile=normalization_profile,
             remove_stop_phrases=remove_stop_phrases,
-            limit=limit,
+            limit=limit + 1,
             allow_unindexed_scan=allow_unindexed_scan,
         )
         serialised = []
@@ -260,14 +301,32 @@ class MappingService:
                 else "label_exact_normalized"
             )
             serialised.append(row)
-        return {
+        warning = None
+        if standard_only:
+            serialised, warning = map_search_results(
+                self._vocab,
+                serialised,
+                channel="normalized",
+                domain=domain,
+                active_only=active_only,
+                parent_ids=parent_ids,
+            )
+        response = {
             "query": stripped,
             "normalized_query": normalized_query,
             "normalization_profile": normalization_profile,
             "normalization_steps": normalization_steps,
             "plan": plan,
-            "results": serialised,
+            "results": serialised[:limit],
+            "status": "ok" if serialised else "no_match",
         }
+        if warning:
+            response["warnings"] = [warning]
+        if truncation := describe_truncation(
+            "limit", returned=len(response["results"]), total=len(serialised)
+        ):
+            response["truncation"] = truncation.model_dump(exclude_none=True)
+        return response
 
     def _normalized_channel(
         self,
@@ -278,6 +337,7 @@ class MappingService:
         standard_only: bool,
         active_only: bool,
         parent_ids: list[int] | None,
+        map_to_descendants: bool,
         limit: int,
     ) -> tuple[dict[str, Any] | None, str | None]:
         """Run normalized search using the same index/scope policy as direct calls."""
@@ -290,6 +350,7 @@ class MappingService:
                 active_only=active_only,
                 include_synonyms=False,
                 parent_ids=parent_ids,
+                **({"map_to_descendants": True} if map_to_descendants else {}),
                 limit=limit,
             )
         except GroundworkersError as exc:
@@ -361,7 +422,7 @@ class MappingService:
             else per_channel_limit
         )
         embedding_domain = (
-            self._vocab.resolve_domain(domain) if standard_only else domain
+            self._vocab.resolve_domain(domain) if domain is not None else None
         )
 
         exact_results = self._vocab.search_exact(
@@ -372,6 +433,7 @@ class MappingService:
             active_only=active_only,
             include_synonyms=include_synonyms,
             parent_ids=parent_ids,
+            **({"map_to_descendants": True} if parent_ids and standard_only else {}),
             limit=lexical_limit,
         )
         channels["exact"] = {
@@ -390,6 +452,7 @@ class MappingService:
                 standard_only=False,
                 active_only=active_only,
                 parent_ids=parent_ids,
+                map_to_descendants=bool(parent_ids and standard_only),
                 limit=lexical_limit,
             )
             if channel is not None:
@@ -406,6 +469,9 @@ class MappingService:
                 active_only=active_only,
                 include_synonyms=include_synonyms,
                 parent_ids=parent_ids,
+                **(
+                    {"map_to_descendants": True} if parent_ids and standard_only else {}
+                ),
                 limit=lexical_limit,
             )
             channels["fulltext"] = {
@@ -473,11 +539,7 @@ class MappingService:
                     }
                     warnings.append(f"embedding channel unavailable: {exc.message}")
 
-        union_limit: int | None = overall_limit
-        if standard_only:
-            # Scoped candidates need the whole bounded window before mapped targets are filtered.
-            union_limit = None if parent_ids else MAX_CANDIDATE_UNION
-        candidate_union = self._build_candidate_union(channels, union_limit)
+        candidate_union = self._build_candidate_union(channels, None)
         self._backfill_candidate_metadata(candidate_union, warnings)
 
         standardized_candidates: list[dict[str, Any]] = []
@@ -492,12 +554,13 @@ class MappingService:
             )
             if warning:
                 warnings.append(warning)
-            candidate_union = candidate_union[:overall_limit]
             if include_standard_mappings:
                 standardized_candidates = [
                     serialise_standard_mapping(m) for m in mappings
                 ]
-        elif include_standard_mappings:
+        candidate_total = len(candidate_union)
+        candidate_union = candidate_union[:overall_limit]
+        if not standard_only and include_standard_mappings:
             standardized_candidates = self._annotate_standard_mappings(candidate_union)
 
         if (embedding := channels.get("embedding")) is not None:
@@ -533,10 +596,10 @@ class MappingService:
         elif include_relationship_summary:
             warnings.append("graph service unavailable; relationship summary omitted")
 
-        return {
+        response = {
             "query": stripped,
             "constraints": {
-                "domain": domain,
+                "domain_id": embedding_domain,
                 "vocabulary_id": vocabulary_id,
                 "standard_only": standard_only,
                 "active_only": active_only,
@@ -546,7 +609,13 @@ class MappingService:
             "standardized_candidates": standardized_candidates,
             "candidate_union": candidate_union,
             "warnings": warnings,
+            "status": "ok" if candidate_union else "no_match",
         }
+        if truncation := describe_truncation(
+            "limit", returned=len(candidate_union), total=candidate_total
+        ):
+            response["truncation"] = truncation.model_dump(exclude_none=True)
+        return response
 
     async def async_concept_candidate_bundle(
         self,
@@ -579,8 +648,8 @@ class MappingService:
                         per_channel_limit, standard_only, parent_ids
                     ),
                     domain=await run_blocking(self._vocab.resolve_domain, domain)
-                    if standard_only
-                    else domain,
+                    if domain is not None
+                    else None,
                     vocabulary=vocabulary_id,
                     standard_only=standard_only and not parent_ids,
                     active_only=active_only,

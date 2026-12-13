@@ -12,24 +12,27 @@ Use this tiered resolver for a fast candidate lead. For the default search acros
 {
   "query": "lung cancer",
   "limit": 5,
-  "domain": "Condition",
+  "domain_id": "Condition",
   "vocabulary_id": "SNOMED",
   "parent_ids": [441840],
   "include_embedding": true
 }
 ```
 
-All parameters except `query` are optional. `limit` accepts `1..20`; values outside the range are rejected.
+All parameters except `query` are optional. `limit` defaults to 25 and accepts `1..50`; values outside the range are rejected.
 
 `parent_ids` is an optional ancestry constraint. When provided, returned concepts must be descendants of at least one listed concept. Distinct concept IDs stored at zero separation count as ancestry. When omitted, the grounding search runs without an ancestry constraint.
 
-Set `include_embedding` to `false` to run only the deterministic exact/full-text tiers and avoid a live embedding request. This is useful when a caller is already scheduling a separate batched embedding search.
+Set `include_embedding` to `false` to search only the lexical tiers. This is useful when a caller is already scheduling a separate batched embedding search.
 
 **Response**:
 
 ```json
 {
   "query": "lung cancer",
+  "status": "ok",
+  "exhausted_tiers": ["exact"],
+  "short_circuited": true,
   "results": [
     {
       "concept_id": 4119419,
@@ -61,7 +64,7 @@ Set `include_embedding` to `false` to run only the deterministic exact/full-text
 | `EMBEDDING_NEAREST` | Nearest-neighbour embedding search |
 | `PARTIAL` | `ILIKE` fragment match used as the last lexical fallback |
 
-Groundworkers tries exact, full-text, embedding, then partial tiers and stops at the first tier that returns results. This tier order is explicit and does not follow the internal ranking order of match kinds within omop-graph.
+Exact hits short-circuit the search. Otherwise, full-text and embedding hits are interleaved and deduplicated by concept ID. Where full-text is unavailable, scoped normalized search can supply the lexical hits. Partial search is the last fallback. `exhausted_tiers` lists the tiers tried, and `short_circuited` records an exact match that skipped later tiers. In free-text grounding, `vocabulary_id` scopes the source search before mapping. `domain_id`, `active_only` and `parent_ids` constrain returned targets.
 
 Use `grounding_explanation` when you need to understand how constrained or strong the result is:
 

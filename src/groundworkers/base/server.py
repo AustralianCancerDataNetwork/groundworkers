@@ -82,7 +82,7 @@ class _MCPCallValidation:
             return error
         argument_error = _undeclared_argument_error(tool, arguments)
         if argument_error is not None:
-            return _mcp_error_result(argument_error)
+            return self._error_result(name, argument_error)
         try:
             result = await self.call_tool(
                 name,
@@ -94,31 +94,46 @@ class _MCPCallValidation:
             error_body = _argument_validation_body(exc, tool)
             if error_body is None:
                 raise
-            return _mcp_error_result(error_body)
+            return self._error_result(name, error_body)
         if _is_tool_error(result):
-            return _mcp_error_result(_sanitise_tool_result(result, tool_name=name))
+            return self._error_result(
+                name, _sanitise_tool_result(result, tool_name=name)
+            )
         if name in self.reply_tools and tool is not None:
             result = _effective_defaults(result, tool, arguments)
         if convert_result and tool is not None:
             try:
-                return tool.fn_metadata.convert_result(result)
+                converted = tool.fn_metadata.convert_result(result)
+                if name in self.reply_tools:
+                    content, _ = converted
+                    return CallToolResult(content=content, structuredContent=result)
+                return converted
             except ValidationError as exc:
-                return _mcp_error_result(
+                return self._error_result(
+                    name,
                     internal_error_response(
                         exc,
                         logger=logger,
                         boundary=f"mcp.output.{name}",
-                    )
+                    ),
                 )
         return result
 
+    def _error_result(self, name: str, error: dict[str, Any]) -> CallToolResult:
+        if name in self.reply_tools:
+            error = _reply_error_fields(error)
+        return _mcp_error_result(error)
 
     async def _access_error(self, name: str, tool: Any) -> Any:
         if self.server is None:
             return None
         if error := self.server._tool_effect_error(name):
-            return _mcp_error_result(error.to_dict())
-        return await _health_call_error(name, self.server) if tool is not None else None
+            return self._error_result(name, error.to_dict())
+        if tool is not None:
+            return await _health_call_error(
+                name, self.server, reply_contract=name in self.reply_tools
+            )
+        return None
 
 
 _SUBSCHEMA_KEYS = frozenset({"items", "additionalProperties", "not"})
@@ -201,7 +216,9 @@ async def _list_tools_with_health(list_tools: Callable[..., Awaitable[Any]], ser
     return [tool for tool in tools if tool.name not in hidden]
 
 
-async def _health_call_error(name: str, server: Any) -> Any:
+async def _health_call_error(
+    name: str, server: Any, *, reply_contract: bool = False
+) -> Any:
     """Return an MCP error when a declared tool dependency is unavailable."""
     if server.health_monitor is None:
         return None
@@ -226,7 +243,10 @@ async def _health_call_error(name: str, server: Any) -> Any:
         "BACKEND_UNAVAIL",
         f"{backend} backend is unavailable: {result.detail or 'probe failed'}",
     )
-    return _mcp_error_result(error.to_dict())
+    payload = error.to_dict()
+    return _mcp_error_result(
+        _reply_error_fields(payload) if reply_contract else payload
+    )
 
 
 def _undeclared_argument_error(
@@ -279,6 +299,15 @@ def _validation_error_body(exc: ValidationError) -> dict[str, Any]:
 
 def _is_tool_error(result: Any) -> bool:
     return isinstance(result, dict) and result.get("error") is True
+
+
+def _reply_error_fields(error: dict[str, Any]) -> dict[str, Any]:
+    hint = (
+        "Check the tool's argument names and bounds."
+        if error["code"] == "INVALID_INPUT"
+        else None
+    )
+    return {"target": None, "hint": hint, **error}
 
 
 def _mcp_error_result(payload: dict[str, Any]) -> CallToolResult:
@@ -863,7 +892,8 @@ def _guard_tool(
     execution: Callable[[], AbstractContextManager[None]],
     effect: EffectClass | None,
 ) -> Callable[..., Any]:
-    invoke = validate_call(func) if effect == "append" else func
+    reply_contract = result_model is not None and issubclass(result_model, ToolReply)
+    invoke = validate_call(func) if effect == "append" or reply_contract else func
 
     if inspect.iscoroutinefunction(func):
 
@@ -901,6 +931,8 @@ def _guard_tool(
 def _tool_failure(exc: Exception, tool_name: str) -> dict[str, str | bool]:
     if isinstance(exc, GroundworkersError):
         return exc.to_dict()
+    if isinstance(exc, ValidationError):
+        return _validation_error_body(exc)
     if is_query_canceled(exc):
         return query_timeout_error().to_dict()
     if isinstance(exc, ValueError):
@@ -1002,16 +1034,17 @@ def _normalise_tool_result(
         result = result.model_dump(mode="json")
     result = _sanitise_tool_result(result, tool_name=tool_name)
     if isinstance(result, dict) and result.get("error") is True:
-        return result
+        return _reply_error_fields(result) if reply_contract else result
     try:
         if reply_contract:
             result = _drop_empty_reply_fields(result)
         payload = result_model.model_validate(result).model_dump(mode="json")
         return _reply_payload(payload, result_model) if reply_contract else payload
     except Exception as exc:
-        return internal_error_response(
+        error = internal_error_response(
             exc, logger=logger, boundary=f"mcp.output.{tool_name}"
         )
+        return _reply_error_fields(error) if reply_contract else error
 
 
 def _reply_payload(result: Any, result_model: type[BaseModel]) -> dict[str, Any]:
@@ -1028,6 +1061,11 @@ def _reply_payload(result: Any, result_model: type[BaseModel]) -> dict[str, Any]
             or not any(groups)
             or any(
                 item.get("status") not in _REPLY_STATUSES
+                and not (
+                    item.get("status") == "error"
+                    and isinstance(item.get("error"), dict)
+                    and item["error"].get("code") in ERROR_CODES
+                )
                 for group in groups
                 for item in group
             )

@@ -236,30 +236,41 @@ def test_search_tools_expose_the_characterized_vocab_service(tmp_path) -> None:
     assert exact["results"][0]["matched_synonym"] == "Diabetes"
     assert fulltext == {
         "query": "diabetes",
+        "status": "no_match",
         "tsvector_available": False,
         "results": [],
     }
     assert navigation["results"][0]["standard_concepts"][0]["concept_id"] == 1
 
 
-def test_fulltext_tool_passes_schema_bounded_limit(
-    tmp_path, monkeypatch
+@pytest.mark.parametrize("limit", [1, 30])
+def test_fulltext_tool_fetches_one_extra_and_caps_the_response(
+    tmp_path, monkeypatch, limit
 ) -> None:
     service = _service(tmp_path)
     received_limits: list[int] = []
+    match = service.search_exact("diabetes")[0]
 
     def search_fulltext(_query: str, **kwargs):
         received_limits.append(kwargs["limit"])
-        return [], True
+        return [match] * kwargs["limit"], True
 
     monkeypatch.setattr(service, "search_fulltext", search_fulltext)
     server = GroundworkersMCPServer("search-test")
     register_search_tools(server, service)
 
-    server.call("concept_search_fulltext", query="diabetes", limit=30)
-    server.call("concept_search_fulltext", query="diabetes", limit=30)
+    result = server.call("concept_search_fulltext", query="diabetes", limit=limit)
 
-    assert received_limits == [30, 30]
+    assert received_limits == [limit + 1]
+    assert result["status"] == "ok"
+    assert len(result["results"]) == limit
+    assert result["truncation"] == {
+        "truncated": True,
+        "reason": "limit",
+        "returned": limit,
+        "total": limit + 1,
+        "next_offset": None,
+    }
 
 
 # ---------------------------------------------------------------------------

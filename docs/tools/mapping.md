@@ -31,13 +31,13 @@ flowchart TD
 
 ## `concept_ground` vs mapping tools
 
-Start source-term searches with `concept_candidate_bundle`. Use `concept_ground` for a fast lead from the first matching resolver tier.
+Start source-term searches with `concept_candidate_bundle`. Use `concept_ground` for a ranked shortlist from the configured retrieval tiers.
 
 The mapping tools are better when you want to inspect evidence and make an explicit selection.
 
 | If you want... | Prefer... |
 |---|---|
-| A fast lead from the first matching tier | `concept_ground` |
+| A ranked shortlist of grounding candidates | `concept_ground` |
 | Multiple retrieval channels in one packet | `concept_candidate_bundle` |
 | Deterministic normalized matching before ranked retrieval | `concept_search_normalized` |
 | Rich context for a selected concept | `concept_mapping_context` |
@@ -49,7 +49,7 @@ Deterministic normalized equality search over concept labels, with optional syno
 ```json
 {
   "query": "Type-II diabetes mellitus",
-  "domain": "Condition",
+  "domain_id": "Condition",
   "include_synonyms": false,
   "normalization_profile": "verbatim",
   "remove_stop_phrases": true
@@ -79,7 +79,7 @@ The default source-term search builds one evidence packet by combining:
 ```json
 {
   "query": "type 2 diabetes",
-  "domain": "Condition",
+  "domain_id": "Condition",
   "include_normalized": true,
   "include_fulltext": true,
   "include_embedding": true,
@@ -104,7 +104,7 @@ service and REST endpoint also return each channel's result list.
 
 `parent_ids` restricts every channel to concepts below any listed concept in stored ancestry. A listed concept qualifies through its stored self-ancestry, and distinct concept IDs with zero stored separation also qualify. Embedding search checks the nearest 100 neighbours against the hierarchy. With `standard_only=true`, the hierarchy check applies to the resulting standard concepts. If the embedding channel is short, try a lexical search or a broader parent.
 
-With `standard_only=true`, retrieval can find non-standard sources. Groundworkers replaces those hits with their standard OMOP `Maps to` targets in the requested domain and deduplicates the results. For each mapped candidate, `retrieved_by` includes the source retrieval channels and `maps_to`. Each `reached_via` entry identifies the source concept, its vocabulary and the channel that found it. Embedding entries also include similarity when available. When a mapping leads outside the requested domain, `warnings` names up to three such targets with their source names.
+With `standard_only=true`, `vocabulary_id` scopes retrieval to source concepts in that vocabulary. Targets may come from another vocabulary. Groundworkers replaces those hits with their standard OMOP `Maps to` targets in the requested domain and deduplicates the results. For each mapped candidate, `retrieved_by` includes the source retrieval channels and `maps_to`. Each `reached_via` entry identifies the source concept, its vocabulary and the channel that found it. Embedding entries also include similarity when available. When a mapping leads outside the requested domain, `warnings` names up to three such targets with their source names.
 
 When `include_standard_mappings=true`, `standardized_candidates` describes the standard mappings of non-standard sources from the candidate union before post-filtering.
 

@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import logging
-import time
+from time import perf_counter
 from typing import Annotated, Any
 
 from pydantic import Field
 
-from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
-from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.ancestry import PositiveConceptId
+from groundworkers.base.errors import GroundworkersError, short_log_text
+from groundworkers.base.params import ResultLimit
+from groundworkers.base.replies import ToolReply, fit_search_reply
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.grounding import ConceptGroundingService
 from groundworkers.toolsets import Toolset
@@ -15,150 +17,137 @@ from groundworkers.toolsets import Toolset
 logger = logging.getLogger(__name__)
 
 
-def _short_text(value: str, *, limit: int = 120) -> str:
-    compact = " ".join(value.split())
-    if len(compact) <= limit:
-        return compact
-    return f"{compact[: limit - 3]}..."
+class GroundReply(ToolReply):
+    query: str
+    results: list[dict[str, Any]]
+    review_candidates: list[dict[str, Any]] | None = None
+    grounding_explanation: dict[str, Any]
+    exhausted_tiers: list[str]
+    short_circuited: bool
+
+
+def _shape_question_reply(result: dict[str, Any], question_concept_id: int) -> None:
+    explanation = result["grounding_explanation"]
+    if explanation.get("reason") == "unknown_question":
+        raise GroundworkersError(
+            "NOT_FOUND",
+            f"Question concept {question_concept_id} was not found.",
+            target="question_concept_id",
+            hint="Use the concept ID of a question in the loaded vocabulary.",
+        )
+    result["status"] = explanation.pop("answer_status")
+    if result["status"] == "no_match" and result["results"]:
+        result["review_candidates"] = result["results"]
+        result["results"] = []
+    result["exhausted_tiers"] = []
+    result["short_circuited"] = False
+    if detail := explanation.get("embedding_tier_detail"):
+        result["warnings"] = [detail]
 
 
 def register_resolver_tools(
     server: GroundworkersMCPServer, grounding_service: ConceptGroundingService
 ) -> None:
-    """Register free-text concept resolution tools against the MCP server.
-
-    These tools map unstructured text (clinical terms, natural language, partial
-    descriptions) to OMOP standard concepts. They are probabilistic — results
-    are ranked candidates, not guaranteed matches.
-
-    For deterministic lookups from known identifiers (concept_id, vocab+code,
-    hierarchy traversal) see concept_tools.py.
-    For direct lexical search with retrieval signals see search_tools.py.
-    """
-
     @server.tool(
         "concept_ground",
         toolsets=(Toolset.SEARCH,),
         required_backends=("omop_graph",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        result_model=GroundReply,
     )
     async def concept_ground(
-        query: Annotated[
-            str, Field(description="Source term, answer text, or answer code.")
-        ],
-        limit: Annotated[int, Field(ge=1, le=20, description="Maximum results.")] = 5,
-        domain: Annotated[
-            str | None, Field(description="OMOP domain_id to restrict to, when known.")
+        query: Annotated[str, Field(description="Source term or answer text or code.")],
+        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 25,
+        domain_id: Annotated[
+            str | None, Field(description="Filter by domain ID.")
         ] = None,
         vocabulary_id: Annotated[
-            str | None, Field(description="Restrict to one exact vocabulary_id.")
+            str | None, Field(description="Filter by vocabulary ID.")
         ] = None,
         parent_ids: Annotated[
-            list[int] | None,
-            Field(description="Keep only concepts below these concept_ids in stored ancestry; distinct zero-separation ancestry counts."),
+            list[PositiveConceptId] | None,
+            Field(description="Restrict to descendants of these IDs."),
         ] = None,
         standard_only: Annotated[
-            bool,
-            Field(
-                description="Restrict candidate resolution to concepts flagged 'S' or 'C'. The default false resolves non-standard matches to standard via Maps to."
-            ),
+            bool, Field(description="Limit question-scoped answers to S or C concepts.")
         ] = False,
         active_only: Annotated[
-            bool,
-            Field(
-                description="Exclude deprecated or upgraded concepts from candidate resolution."
-            ),
-        ] = False,
-        include_embedding: Annotated[
-            bool,
-            Field(
-                description="Use embeddings for search or to order answer candidates."
-            ),
+            bool, Field(description="Exclude retired concepts.")
         ] = True,
+        include_embedding: Annotated[bool, Field(description="Use embeddings.")] = True,
         question_concept_id: Annotated[
-            int | None,
-            Field(
-                ge=1,
-                le=MAX_OMOP_CONCEPT_ID,
-                description="Restrict answers to this question's active Has Answer list.",
-            ),
+            PositiveConceptId | None,
+            Field(description="Restrict to this question's Has Answer list."),
         ] = None,
     ) -> dict[str, Any]:
-        """Quick resolver: ranked candidates from the first resolver tier that matches (exact, then
-        full-text, then embedding, then partial), so it can stop at a short or broad name. Use
-        it for a fast lead; use concept_candidate_bundle for a broad candidate set. By default
-        non-standard matches are resolved to standard via Maps to (standardized_from shows the
-        source). `parent_ids` checks stored ancestry, including distinct zero-separation links.
-        classification_concept ('C') results are hierarchy nodes, not mapping targets.
+        """Ground a term to a ranked shortlist when you need less context than concept_candidate_bundle.
 
-        Supply question_concept_id to ground an answer within its question's list.
-        Check grounding_explanation.answer_status before using any answer candidate."""
-        # Each lexical tier also checks synonyms. Results retain total_score, relevance,
-        # parsimony_penalty, broadness_bonus, separation, embedding_score and
-        # standardized_from. Strict flags distinguish standard S from classification C.
-        # grounding_explanation records the matched tier, embedding participation,
-        # effective parent IDs and candidate standard/active policies.
+        Exact hits take priority. Otherwise lexical and embedding hits are interleaved.
+        separation is graph distance from a non-standard match to its standard target.
+        Empty results under parent_ids are evidence of absence. Look up unit symbols by
+        concept_code first. Up to 50 results. If cut to fit, see truncation.
+        For free text, vocabulary_id filters sources before mapping."""
         stripped = query.strip()
-        if not stripped:
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "query must be a non-empty string",
-            }
-        if parent_ids is not None and any(
-            not 1 <= pid <= MAX_OMOP_CONCEPT_ID for pid in parent_ids
-        ):
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "all parent_ids must be positive integers",
-            }
-        resolved_parent_ids = tuple(parent_ids) if parent_ids else None
-        started = time.perf_counter()
+        log_query = short_log_text(stripped)
+        started = perf_counter()
         logger.info(
-            "concept_ground tool start query=%r limit=%d domain=%r vocabulary_id=%r "
-            "parent_ids=%s standard_only=%s active_only=%s",
-            _short_text(stripped),
+            "concept_ground tool start query=%r limit=%d domain_id=%r vocabulary_id=%r "
+            "parent_ids=%s standard_only=%s active_only=%s include_embedding=%s question_concept_id=%s",
+            log_query,
             limit,
-            domain,
+            domain_id,
             vocabulary_id,
-            list(resolved_parent_ids) if resolved_parent_ids is not None else None,
+            parent_ids,
             standard_only,
             active_only,
+            include_embedding,
+            question_concept_id,
         )
         try:
-            ground_result = await grounding_service.async_ground(
+            if not stripped:
+                raise GroundworkersError(
+                    "INVALID_INPUT", "query must be non-empty.", target="query"
+                )
+            if standard_only and question_concept_id is None:
+                raise GroundworkersError(
+                    "INVALID_INPUT",
+                    "standard_only applies only to question-scoped answers.",
+                    target="standard_only",
+                    hint="Omit standard_only for open-vocabulary grounding.",
+                )
+            result = await grounding_service.async_ground(
                 stripped,
                 limit=limit,
-                domain=domain or None,
-                vocabulary_id=vocabulary_id or None,
-                parent_ids=resolved_parent_ids,
+                domain=domain_id,
+                vocabulary_id=vocabulary_id,
+                parent_ids=tuple(parent_ids) if parent_ids else None,
                 standard_only=standard_only,
                 active_only=active_only,
                 include_embedding=include_embedding,
                 question_concept_id=question_concept_id,
             )
-            duration_ms = (time.perf_counter() - started) * 1000.0
-            logger.info(
-                "concept_ground tool done query=%r duration_ms=%.1f result_count=%d explanation=%s",
-                _short_text(stripped),
-                duration_ms,
-                len(ground_result["results"]),
-                ground_result["grounding_explanation"],
-            )
-            return {
-                "query": stripped,
-                "results": ground_result["results"],
-                "grounding_explanation": ground_result["grounding_explanation"],
-            }
+            if question_concept_id is not None:
+                _shape_question_reply(result, question_concept_id)
+            result["query"] = stripped
+            reply = fit_search_reply(result, "review_candidates", "results")
         except GroundworkersError as exc:
-            duration_ms = (time.perf_counter() - started) * 1000.0
             logger.warning(
                 "concept_ground tool failed query=%r duration_ms=%.1f code=%s message=%s",
-                _short_text(stripped),
-                duration_ms,
+                log_query,
+                (perf_counter() - started) * 1000,
                 exc.code,
-                exc.message,
+                short_log_text(exc.message),
             )
-            return exc.to_dict()
+            raise
+        logger.info(
+            "concept_ground tool done query=%r duration_ms=%.1f status=%s result_count=%d "
+            "tiers=%s short_circuited=%s",
+            log_query,
+            (perf_counter() - started) * 1000,
+            reply["status"],
+            len(reply["results"]),
+            reply["exhausted_tiers"],
+            reply["short_circuited"],
+        )
+        return reply

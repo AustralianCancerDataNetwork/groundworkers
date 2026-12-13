@@ -2,15 +2,16 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapter
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.params import ResultLimit
-from groundworkers.base.results import EmbeddingResultCount, embedding_result_count
+from groundworkers.base.replies import ToolReply, fit_search_reply
+from groundworkers.base.results import embedding_result_count
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.base.workers import run_blocking, run_in_worker
 from groundworkers.services.mapping import (
@@ -19,6 +20,30 @@ from groundworkers.services.mapping import (
 )
 from groundworkers.services.vocab import VocabService
 from groundworkers.toolsets import Toolset
+
+
+class EmbeddingSearchReply(ToolReply):
+    query_text: str
+    model_name: str
+    results: list[dict[str, Any]]
+    requested: int
+    returned: int
+    dropped_not_in_vocabulary: int
+
+
+class EmbeddingBatchItem(BaseModel):
+    status: Literal["ok", "no_match", "error"]
+    results: list[dict[str, Any]]
+    requested: int
+    returned: int
+    dropped_not_in_vocabulary: int = 0
+    error: dict[str, Any] | None = None
+
+
+class EmbeddingBatchReply(ToolReply):
+    query_texts: list[str]
+    model_name: str
+    results: list[EmbeddingBatchItem]
 
 
 class _SearchOptions(TypedDict):
@@ -43,6 +68,7 @@ async def _search_embedding_candidates(
     *,
     limit: int,
     domain: str | None,
+    vocabulary: str | None,
     active_only: bool,
     **kwargs: Any,
 ) -> dict[str, Any]:
@@ -51,10 +77,10 @@ async def _search_embedding_candidates(
             "BACKEND_UNAVAIL",
             "The vocabulary service is required for standard-only embedding search.",
         )
-    domain = await run_blocking(vocab.resolve_domain, domain)
     result = await search(
         limit=CandidateSearchLimits(max(limit, EMBEDDING_CANDIDATE_WINDOW), limit),
         domain=domain,
+        vocabulary=vocabulary,
         standard_only=True,
         active_only=active_only,
         **kwargs,
@@ -85,24 +111,18 @@ async def _search_embedding_candidates(
     return result
 
 
-def _batch_result_counts(
-    limit: int, queries: list[str], result: dict[str, Any]
-) -> list[EmbeddingResultCount]:
-    """Count each query's results, moving its drop count into the count entry."""
-    warnings = result.setdefault("warnings", [])
-    dropped = result.pop("dropped_not_in_vocabulary", None) or [0] * len(queries)
-    return [
-        embedding_result_count(
-            limit,
-            len(rows),
-            warnings,
-            label=f"query {index} ({query!r})",
-            dropped_not_in_vocabulary=count,
+async def _embedding_domain(
+    vocab: VocabService | None, domain_id: str | None
+) -> str | None:
+    if domain_id is None:
+        return None
+    if vocab is None:
+        raise GroundworkersError(
+            "BACKEND_UNAVAIL",
+            "The vocabulary service is required to validate the domain.",
+            target="domain_id",
         )
-        for index, (query, rows, count) in enumerate(
-            zip(queries, result["results"], dropped, strict=True), start=1
-        )
-    ]
+    return await run_blocking(vocab.resolve_domain, domain_id)
 
 
 def register_embedding_resources(
@@ -188,38 +208,38 @@ def register_embedding_tools(
         required_backends=("omop_emb",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        result_model=EmbeddingSearchReply,
     )
     async def embedding_search(
         query: Annotated[str, Field(description="Text to search for by meaning.")],
-        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 10,
-        domain: Annotated[
-            str | None, Field(description="OMOP domain_id filter.")
+        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 25,
+        domain_id: Annotated[
+            str | None, Field(description="Filter by domain ID.")
         ] = None,
-        vocabulary: Annotated[
-            str | None, Field(description="Exact vocabulary_id filter.")
+        vocabulary_id: Annotated[
+            str | None, Field(description="Filter by vocabulary ID.")
         ] = None,
         standard_only: Annotated[
-            bool, Field(description="Only standard concepts.")
+            bool, Field(description="Replace non-standard hits with Maps to targets.")
         ] = False,
         active_only: Annotated[
             bool, Field(description="Exclude retired concepts.")
         ] = True,
     ) -> dict[str, Any]:
-        """Semantic search by meaning. Use it for abbreviations, paraphrases, misspellings or
-        non-English terms that word-based search misses. Similar meaning is not equivalence:
-        confirm hits with concept_get and the hierarchy.
-        Compare returned with requested before treating a short list as evidence that nothing fits."""
+        """Search by meaning when lexical search misses a paraphrase or misspelling.
+
+        Verify candidates with concept_get. Up to 50 results. If cut to fit, see truncation.
+        Compare returned with requested before treating a short list as evidence that nothing fits.
+        With standard_only, vocabulary_id filters sources before mapping."""
         if not query.strip():
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "query must be a non-empty string",
-            }
+            raise GroundworkersError(
+                "INVALID_INPUT", "query must be non-empty.", target="query"
+            )
         options = _SingleSearchOptions(
             query=query,
             limit=limit,
-            domain=domain,
-            vocabulary=vocabulary,
+            domain=await _embedding_domain(vocab, domain_id),
+            vocabulary=vocabulary_id,
             active_only=active_only,
         )
         try:
@@ -230,9 +250,7 @@ def register_embedding_tools(
             else:
                 result = await emb_adapter.async_search(standard_only=False, **options)
         except NotImplementedError as exc:
-            return {"error": True, "code": "BACKEND_UNAVAIL", "message": str(exc)}
-        except GroundworkersError as exc:
-            return exc.to_dict()
+            raise GroundworkersError("BACKEND_UNAVAIL", str(exc)) from exc
         result.update(
             embedding_result_count(
                 limit,
@@ -241,7 +259,8 @@ def register_embedding_tools(
                 dropped_not_in_vocabulary=result.pop("dropped_not_in_vocabulary", 0),
             )
         )
-        return result
+        result["status"] = "ok" if result["results"] else "no_match"
+        return fit_search_reply(result, "results")
 
     @server.tool(
         "embedding_search_batch",
@@ -252,43 +271,48 @@ def register_embedding_tools(
         required_backends=("omop_emb",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        result_model=EmbeddingBatchReply,
     )
     async def embedding_search_batch(
-        queries: list[str],
-        limit: Annotated[
-            ResultLimit, Field(description="Maximum results per query.")
-        ] = 10,
-        domain: str | None = None,
-        vocabulary: str | None = None,
-        standard_only: bool = False,
-        active_only: bool = True,
-        batch_size: int = 32,
+        queries: Annotated[
+            list[str],
+            Field(min_length=1, max_length=256, description="Texts to search."),
+        ],
+        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 25,
+        domain_id: Annotated[
+            str | None, Field(description="Filter by domain ID.")
+        ] = None,
+        vocabulary_id: Annotated[
+            str | None, Field(description="Filter by vocabulary ID.")
+        ] = None,
+        standard_only: Annotated[
+            bool, Field(description="Replace hits with Maps to targets.")
+        ] = False,
+        active_only: Annotated[
+            bool, Field(description="Exclude retired concepts.")
+        ] = True,
+        batch_size: Annotated[
+            int, Field(ge=1, le=128, description="Provider batch size.")
+        ] = 32,
     ) -> dict[str, Any]:
-        """Search the embedding index for multiple queries in one batch.
+        """Use one semantic search call for multiple texts with shared filters.
 
-        All queries share the same search filters. Use separate calls when
-        domain, vocabulary, or model constraints differ.
+        Up to 256 queries and 50 hits each. Each item has a status. If cut to fit, see truncation.
         For each query, compare returned with requested before treating a short list as evidence that nothing fits.
+        With standard_only, vocabulary_id filters sources before mapping.
         """
-        if not queries:
-            raise GroundworkersError("INVALID_INPUT", "queries must be non-empty")
-        if len(queries) > 256:
+        valid_queries = [query for query in queries if query.strip()]
+        if not valid_queries:
             raise GroundworkersError(
-                "INVALID_INPUT", "queries must contain at most 256 entries"
-            )
-        if any(not query.strip() for query in queries):
-            raise GroundworkersError(
-                "INVALID_INPUT", "queries must not contain empty strings"
-            )
-        if batch_size <= 0 or batch_size > 128:
-            raise GroundworkersError(
-                "INVALID_INPUT", "batch_size must be between 1 and 128"
+                "INVALID_INPUT",
+                "queries must contain searchable text.",
+                target="queries",
             )
         options = _BatchSearchOptions(
-            queries=queries,
+            queries=valid_queries,
             limit=limit,
-            domain=domain,
-            vocabulary=vocabulary,
+            domain=await _embedding_domain(vocab, domain_id),
+            vocabulary=vocabulary_id,
             active_only=active_only,
             batch_size=batch_size,
         )
@@ -301,10 +325,55 @@ def register_embedding_tools(
                 result = await emb_adapter.async_search_batch(
                     standard_only=False, **options
                 )
-        except GroundworkersError as exc:
-            return exc.to_dict()
-        result["result_counts"] = _batch_result_counts(limit, queries, result)
-        return result
+        except NotImplementedError as exc:
+            raise GroundworkersError("BACKEND_UNAVAIL", str(exc)) from exc
+        warnings = result.setdefault("warnings", [])
+        dropped = result.pop("dropped_not_in_vocabulary", None) or [0] * len(
+            valid_queries
+        )
+        rows_by_query = iter(zip(result["results"], dropped, strict=True))
+        items = []
+        for index, query in enumerate(queries):
+            if not query.strip():
+                error = GroundworkersError(
+                    "INVALID_INPUT",
+                    "Query must be non-empty.",
+                    target=f"queries.{index}",
+                    hint="Supply search text for this item.",
+                )
+                items.append(
+                    {
+                        "status": "error",
+                        "results": [],
+                        "requested": limit,
+                        "returned": 0,
+                        "error": error.to_dict(),
+                    }
+                )
+                continue
+            rows, count = next(rows_by_query)
+            items.append(
+                {
+                    "status": "ok" if rows else "no_match",
+                    "results": rows,
+                    **embedding_result_count(
+                        limit,
+                        len(rows),
+                        warnings,
+                        label=f"Query {index + 1}",
+                        dropped_not_in_vocabulary=count,
+                    ),
+                }
+            )
+        result["query_texts"] = queries
+        result["results"] = items
+        if len(valid_queries) < len(queries):
+            result["status"] = "partial"
+        else:
+            result["status"] = (
+                "ok" if any(item["results"] for item in items) else "no_match"
+            )
+        return fit_search_reply(result, "results")
 
     @server.tool(
         "embedding_encode",

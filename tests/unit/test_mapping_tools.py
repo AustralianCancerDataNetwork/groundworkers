@@ -15,7 +15,7 @@ from groundworkers.tools.mapping_tools import register_mapping_tools
 from groundworkers.tools.search_tools import register_search_tools
 
 CANDIDATE_OPTIONAL_ARGS = {
-    "domain": "Condition",
+    "domain_id": "Condition",
     "vocabulary_id": "SNOMED",
     "standard_only": True,
     "include_synonyms": False,
@@ -31,7 +31,15 @@ class StubMappingService:
 
     def concept_search_normalized(self, query: str, **kwargs):
         self.calls.append(("concept_search_normalized", {"query": query, **kwargs}))
-        return {"query": query.strip(), "normalized_query": "demo", "results": []}
+        return {
+            "query": query.strip(),
+            "normalized_query": "demo",
+            "results": [],
+            "status": "no_match",
+            "normalization_profile": "verbatim",
+            "normalization_steps": [],
+            "plan": "indexed",
+        }
 
     def concept_candidate_bundle(self, query: str, **kwargs):
         self.calls.append(("concept_candidate_bundle", {"query": query, **kwargs}))
@@ -39,6 +47,9 @@ class StubMappingService:
             "query": query.strip(),
             "channels": {},
             "candidate_union": [],
+            "standardized_candidates": [],
+            "constraints": {},
+            "status": "no_match",
             "warnings": [],
         }
 
@@ -116,6 +127,7 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
     }
     full_result = {
         "query": "demo",
+        "status": "ok",
         "channels": {name: channels[name] for name in channel_names},
         "candidate_union": [{"retrieved_by": ["exact", "normalized"]}],
         "standardized_candidates": [{"synthetic": True}],
@@ -158,13 +170,15 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
             "returned": 0,
             "dropped_not_in_vocabulary": 3,
         }
+    assert result.pop("effective_params")["active_only"] is True
     assert result == expected
     assert full_result == original
     service.async_concept_candidate_bundle.assert_awaited_once()
     forwarded = service.async_concept_candidate_bundle.await_args.kwargs
-    assert {name: forwarded[name] for name in CANDIDATE_OPTIONAL_ARGS} == (
-        CANDIDATE_OPTIONAL_ARGS
-    )
+    assert forwarded["domain"] == CANDIDATE_OPTIONAL_ARGS["domain_id"]
+    assert {
+        name: forwarded[name] for name in CANDIDATE_OPTIONAL_ARGS if name != "domain_id"
+    } == {name: value for name, value in CANDIDATE_OPTIONAL_ARGS.items() if name != "domain_id"}
 
 
 def test_concept_search_normalized_passes_bounded_limit_to_service():
@@ -183,6 +197,7 @@ def test_concept_search_normalized_passes_bounded_limit_to_service():
                 "vocabulary_id": None,
                 "parent_ids": None,
                 "standard_only": False,
+                "active_only": True,
                 "include_synonyms": False,
                 "normalization_profile": "verbatim",
                 "remove_stop_phrases": True,
@@ -214,7 +229,9 @@ def test_concept_candidate_bundle_rejects_invalid_input_from_service():
     assert result == {
         "error": True,
         "code": "INVALID_INPUT",
-        "message": "query must be a non-empty string",
+        "message": "query must be non-empty.",
+        "target": "query",
+        "hint": "Check the tool's argument names and bounds.",
         "retryable": False,
     }
 
@@ -274,7 +291,7 @@ def test_concept_mapping_context_separates_ancestor_depth_from_limit():
 @pytest.mark.parametrize(
     ("tool_name", "parameter", "minimum", "maximum", "default"),
     [
-        ("concept_search_fulltext", "limit", 1, 30, 20),
+        ("concept_search_fulltext", "limit", 1, 30, 25),
         ("concept_mapping_context", "descendant_limit", 1, 10, 10),
         ("concept_mapping_context", "neighbor_limit", 1, 100, 15),
         ("concept_mapping_context", "embedding_neighbor_limit", 1, 20, 10),
@@ -315,7 +332,8 @@ def test_tool_parameter_bounds_are_advertised_and_enforced_over_mcp(
                 assert not result.isError
                 if tool_name == "concept_search_fulltext":
                     assert (
-                        vocab_service.search_fulltext.call_args.kwargs["limit"] == value
+                        vocab_service.search_fulltext.call_args.kwargs["limit"]
+                        == value + 1
                     )
                 else:
                     assert mapping_service.calls[-1][1][parameter] == value
@@ -324,7 +342,7 @@ def test_tool_parameter_bounds_are_advertised_and_enforced_over_mcp(
             assert not result.isError
             if tool_name == "concept_search_fulltext":
                 assert (
-                    vocab_service.search_fulltext.call_args.kwargs["limit"] == default
+                    vocab_service.search_fulltext.call_args.kwargs["limit"] == default + 1
                 )
             else:
                 assert mapping_service.calls[-1][1][parameter] == default

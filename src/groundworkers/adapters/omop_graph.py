@@ -92,6 +92,19 @@ class EmbeddingTierUnavailable(GroundworkersError):
         super().__init__("BACKEND_UNAVAIL", message)
 
 
+class _GroundingPipeline(ResolverPipeline):
+    def __init__(self, resolvers: tuple[Any, ...], sources: list[int], limit: int):
+        super().__init__(resolvers=resolvers)
+        self.sources = sources
+        self.limit = limit
+
+    def resolve(self, *args: Any, **kwargs: Any):
+        for hit in super().resolve(*args, **kwargs):
+            if len(self.sources) < self.limit:
+                self.sources.append(hit.concept_id)
+            yield hit
+
+
 class OmopGraphAdapter:
     """Dependency-shaped wrapper around the omop-graph backend runtime.
 
@@ -572,6 +585,7 @@ class OmopGraphAdapter:
         *,
         constraints: GroundingConstraints,
         limit: int,
+        sources: list[int] | None = None,
     ) -> list[dict[str, Any]]:
         """Run one resolver tier through omop-graph and normalize the hits.
 
@@ -581,8 +595,12 @@ class OmopGraphAdapter:
         Raises ``EmbeddingTierUnavailable`` when an embedding tier cannot be encoded,
         so the caller can fall through to the remaining lexical tiers.
         """
-        embedding = self._encode_query(query) if self._is_embedding_tier(resolvers) else None
-        return self._ground_tier(resolvers, query, constraints, limit, embedding)
+        embedding = (
+            self._encode_query(query) if self._is_embedding_tier(resolvers) else None
+        )
+        return self._ground_tier(
+            resolvers, query, constraints, limit, embedding, sources
+        )
 
     async def async_run_ground_tier(
         self,
@@ -591,6 +609,7 @@ class OmopGraphAdapter:
         *,
         constraints: GroundingConstraints,
         limit: int,
+        sources: list[int] | None = None,
     ) -> list[dict[str, Any]]:
         """Run a grounding tier with native async query encoding when needed."""
         embedding = (
@@ -599,7 +618,7 @@ class OmopGraphAdapter:
             else None
         )
         return await run_blocking(
-            self._ground_tier, resolvers, query, constraints, limit, embedding
+            self._ground_tier, resolvers, query, constraints, limit, embedding, sources
         )
 
     def _ground_tier(
@@ -609,8 +628,13 @@ class OmopGraphAdapter:
         constraints: GroundingConstraints,
         limit: int,
         embedding: np.ndarray | None,
+        sources: list[int] | None = None,
     ) -> list[dict[str, Any]]:
-        pipeline = ResolverPipeline(resolvers=resolvers)
+        pipeline = (
+            _GroundingPipeline(resolvers, sources, limit)
+            if sources is not None
+            else ResolverPipeline(resolvers=resolvers)
+        )
         try:
             raw = ground_term(
                 pipeline,

@@ -83,8 +83,8 @@ def _ground(cdm, query, question=1, **kwargs):
     )
 
 
-def _ids(result):
-    return [term["concept_id"] for term in result["results"]]
+def _ids(result, *, field="results"):
+    return [term["concept_id"] for term in result[field]]
 
 
 @pytest.mark.parametrize(
@@ -169,32 +169,49 @@ def test_match_within_agrees_with_exact_resolvers(cdm, query, step, resolver, ex
 )
 def test_answer_match_uses_highest_lexical_step(cdm, query, expected_id, step):
     result = _ground(cdm, query)
-    assert set(result) == {"query", "results", "grounding_explanation"}
+    assert set(result) == {
+        "query",
+        "results",
+        "review_candidates",
+        "grounding_explanation",
+        "status",
+        "exhausted_tiers",
+        "short_circuited",
+    }
+    assert result["query"] == query.strip()
+    assert result["status"] == "ok"
+    assert result["exhausted_tiers"] == []
+    assert result["short_circuited"] is False
     assert _ids(result) == [expected_id]
+    assert result["review_candidates"] is None
     explanation = result["grounding_explanation"]
     assert explanation["question_concept_id"] == 1
-    assert explanation["answer_status"] == "ok"
+    assert "answer_status" not in explanation
     assert explanation["reason"] is None
     assert explanation["match_step"] == step
-    assert explanation["eligible_answer_count"] == 6
+    assert explanation["eligible_answer_count"] == 5
     assert not explanation["used_embedding"]
     if expected_id == 15:
         assert not result["results"][0]["standard_concept"]
 
 
 @pytest.mark.parametrize("question", [3, 100])
-def test_unknown_or_inactive_question_has_no_candidates(cdm, question):
-    result = _ground(cdm, "Nonreactive", question)
-    assert _ids(result) == []
-    assert result["grounding_explanation"]["answer_status"] == "no_match"
-    assert result["grounding_explanation"]["reason"] == "unknown_question"
-    assert result["grounding_explanation"]["eligible_answer_count"] == 0
+def test_unknown_or_inactive_question_returns_not_found(cdm, question):
+    assert _ground(cdm, "Nonreactive", question) == {
+        "error": True,
+        "code": "NOT_FOUND",
+        "message": f"Question concept {question} was not found.",
+        "target": "question_concept_id",
+        "hint": "Use the concept ID of a question in the loaded vocabulary.",
+        "retryable": False,
+    }
 
 
 def test_known_question_without_active_list_has_no_candidates(cdm):
     result = _ground(cdm, "Outside", 2)
     assert _ids(result) == []
-    assert result["grounding_explanation"]["answer_status"] == "no_match"
+    assert result["review_candidates"] is None
+    assert result["status"] == "no_match"
     assert result["grounding_explanation"]["reason"] == "no_answer_list"
     assert result["grounding_explanation"]["eligible_answer_count"] == 0
 
@@ -206,6 +223,8 @@ def test_answer_list_lookup_failure_uses_tool_error_response(cdm):
         "error": True,
         "code": "QUERY_ERROR",
         "message": "Vocabulary lookup failed with ProgrammingError.",
+        "target": None,
+        "hint": None,
         "retryable": False,
     }
 
@@ -213,20 +232,21 @@ def test_answer_list_lookup_failure_uses_tool_error_response(cdm):
 @pytest.mark.parametrize("query", ["unclear answer", "-1", "AB-1", "ab1", "Outside"])
 def test_unmatched_answer_lists_only_eligible_members_in_stable_order(cdm, query):
     result = _ground(cdm, query, limit=3)
-    assert _ids(result) == [11, 12, 13]
+    assert result["status"] == "no_match"
+    assert _ids(result) == []
+    assert _ids(result, field="review_candidates") == [11, 12, 13]
     explanation = result["grounding_explanation"]
-    assert explanation["answer_status"] == "no_match"
     assert explanation["reason"] == "no_matching_answer"
     assert explanation["match_step"] is None
-    assert explanation["eligible_answer_count"] == 6
+    assert explanation["eligible_answer_count"] == 5
 
 
 def test_lexical_tie_is_ambiguous_even_at_limit_one(cdm):
     result = _ground(cdm, "Shared", limit=1)
     assert _ids(result) == [14]
-    assert result["grounding_explanation"]["answer_status"] == "ambiguous"
+    assert result["status"] == "ambiguous"
     assert result["grounding_explanation"]["match_step"] == "synonym"
-    assert result["grounding_explanation"]["eligible_answer_count"] == 6
+    assert result["grounding_explanation"]["eligible_answer_count"] == 5
 
 
 def test_answer_filters_narrow_the_list_and_keep_real_flags(cdm):
@@ -235,30 +255,44 @@ def test_answer_filters_narrow_the_list_and_keep_real_flags(cdm):
     assert classified["results"][0]["classification_concept"]
     assert not classified["results"][0]["standard_concept"]
     assert classified["grounding_explanation"]["eligible_answer_count"] == 1
-    assert _ids(_ground(cdm, "unknown", domain="measurement value")) == [11, 12]
-    assert _ids(_ground(cdm, "unknown", standard_only=True, active_only=True)) == [
-        11,
-        12,
-        13,
-        14,
-    ]
+    by_domain = _ground(cdm, "unknown", domain_id="measurement value")
+    assert by_domain["status"] == "no_match"
+    assert _ids(by_domain) == []
+    assert _ids(by_domain, field="review_candidates") == [11, 12]
+    by_flag = _ground(cdm, "unknown", standard_only=True, active_only=True)
+    assert by_flag["status"] == "no_match"
+    assert _ids(by_flag) == []
+    assert _ids(by_flag, field="review_candidates") == [11, 12, 13, 14]
+    including_retired = _ground(cdm, "unknown", active_only=False)
+    assert including_retired["status"] == "no_match"
+    assert _ids(including_retired) == []
+    assert _ids(including_retired, field="review_candidates") == [11, 12, 13, 14, 15, 16]
+    assert including_retired["grounding_explanation"]["eligible_answer_count"] == 6
 
     filtered = _ground(cdm, "Reactive", vocabulary_id="MISSING")
     assert _ids(filtered) == []
-    assert filtered["grounding_explanation"]["answer_status"] == "no_match"
+    assert filtered["review_candidates"] is None
+    assert filtered["status"] == "no_match"
     assert filtered["grounding_explanation"]["reason"] == "no_matching_answer"
     assert filtered["grounding_explanation"]["eligible_answer_count"] == 0
     assert "filters" in filtered["grounding_explanation"]["reason_detail"]
 
 
-@pytest.mark.parametrize("kwargs", [{"question": 0}, {"parent_ids": [1]}])
-def test_invalid_question_arguments(cdm, kwargs):
-    assert _ground(cdm, "Reactive", **kwargs)["code"] == "INVALID_INPUT"
+@pytest.mark.parametrize(
+    ("kwargs", "target"),
+    [({"question": 0}, "question_concept_id"), ({"parent_ids": [1]}, "parent_ids")],
+)
+def test_invalid_question_arguments(cdm, kwargs, target):
+    result = _ground(cdm, "Reactive", **kwargs)
+    assert result["error"] is True
+    assert result["code"] == "INVALID_INPUT"
+    assert result["target"] == target
 
 
 def test_answer_grounding_accepts_empty_parent_ids(cdm):
     result = _ground(cdm, "Reactive", parent_ids=[])
     assert _ids(result) == [12]
+    assert result["status"] == "ok"
     assert result["grounding_explanation"]["parent_ids_source"] == "none"
 
     direct = _service(cdm).ground(
@@ -277,7 +311,7 @@ def test_answer_grounding_accepts_empty_parent_ids(cdm):
     ("query", "status", "expected_ids"),
     [
         ("Shared", "ambiguous", (14, 15)),
-        ("unclear", "no_match", (11, 12, 13, 14, 15, 16)),
+        ("unclear", "no_match", (11, 12, 13, 14, 15)),
     ],
 )
 def test_embedding_reranks_only_requested_members(
@@ -307,8 +341,13 @@ def test_embedding_reranks_only_requested_members(
     result = _server(cdm, adapter).call(
         "concept_ground", query=query, question_concept_id=1, limit=2
     )
-    assert _ids(result) == [15, 14]
-    assert result["grounding_explanation"]["answer_status"] == status
+    assert result["status"] == status
+    if status == "no_match":
+        assert _ids(result) == []
+        assert _ids(result, field="review_candidates") == [15, 14]
+    else:
+        assert _ids(result) == [15, 14]
+        assert result["review_candidates"] is None
     assert result["grounding_explanation"]["used_embedding"]
     model.async_embed_texts.assert_awaited_once_with([query], role=EmbeddingRole.QUERY)
     model.embed_texts.assert_not_called()
@@ -320,6 +359,8 @@ def test_embedding_reranks_only_requested_members(
     assert _ids(direct) == [15, 14]
     assert direct["grounding_explanation"]["answer_status"] == status
     model.embed_texts.assert_called_once()
+    direct_ids = (11, 12, 13, 14, 15, 16) if status == "no_match" else expected_ids
+    assert reader.get_embeddings_by_concept_ids.call_args_list[1].args == (direct_ids,)
     reader.get_nearest_concepts.assert_not_called()
 
 
@@ -333,7 +374,8 @@ def test_unavailable_embeddings_leave_review_candidates_in_stable_order(cdm):
         "concept_ground", query="Shared", question_concept_id=1
     )
     assert _ids(result) == [14, 15]
+    assert result["status"] == "ambiguous"
     explanation = result["grounding_explanation"]
-    assert explanation["answer_status"] == "ambiguous"
     assert not explanation["used_embedding"]
     assert explanation["embedding_tier_detail"] == "Embeddings are unavailable."
+    assert result["warnings"] == ["Embeddings are unavailable."]
