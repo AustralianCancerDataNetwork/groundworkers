@@ -2250,7 +2250,7 @@
 <td>One normalized phrase</td>
 </tr>
 <tr>
-<td>One source label containing several concepts</td>
+<td>One noisy data-dictionary label or value (score prefixes, codes, form boilerplate)</td>
 <td><code>text_mapping_cleanup</code></td>
 <td>One cleaned search phrase that preserves the source meaning</td>
 </tr>
@@ -2291,6 +2291,7 @@
 <span class="w">  </span><span class="nt">&quot;domain_hint&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Observation&quot;</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>The prompt uses these <code>context</code> keys: <code>parent_label</code>, <code>sibling_values</code>, <code>child_values</code> and <code>source_code</code>. All are optional, and other keys are passed to the model as given.</p>
 <p>The response contains <code>replacement</code>, <code>original</code>, <code>changed</code>, <code>confidence</code>, and optional <code>notes</code>. Use this when the source item should remain one mapping target; use <code>text_decompose</code> when it contains several concepts.</p>
 <h2 id="text_decompose"><code>text_decompose</code></h2>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>

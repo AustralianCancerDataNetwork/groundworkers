@@ -2654,6 +2654,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.services.mapping.map_search_results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        map_search_results
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.services.mapping.postfilter_standard_candidates" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2759,6 +2770,34 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.services.text.TextPrompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TextPrompt
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="TextPrompt">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.text.TextPrompt.as_mcp_messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        as_mcp_messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.services.text.TextService" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2820,10 +2859,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#groundworkers.services.text.build_user_prompt" class="md-nav__link">
+  <a href="#groundworkers.services.text.decompose_prompt" class="md-nav__link">
     <span class="md-ellipsis">
       
-        build_user_prompt
+        decompose_prompt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.text.disambiguate_prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        disambiguate_prompt
       
     </span>
   </a>
@@ -4487,6 +4537,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.services.mapping.map_search_results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        map_search_results
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.services.mapping.postfilter_standard_candidates" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4592,6 +4653,34 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.services.text.TextPrompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TextPrompt
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="TextPrompt">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.text.TextPrompt.as_mcp_messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        as_mcp_messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.services.text.TextService" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4653,10 +4742,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#groundworkers.services.text.build_user_prompt" class="md-nav__link">
+  <a href="#groundworkers.services.text.decompose_prompt" class="md-nav__link">
     <span class="md-ellipsis">
       
-        build_user_prompt
+        decompose_prompt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.text.disambiguate_prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        disambiguate_prompt
       
     </span>
   </a>
@@ -6142,7 +6242,7 @@ and the grounding tools agree on what a domain is and fail the same way.</p>
 
 
 <h4 id="groundworkers.services.vocab.VocabService.search_exact" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">search_exact</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">include_synonyms</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">search_exact</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">include_synonyms</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">map_to_descendants</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span></code>
 
 </h4>
 
@@ -6164,7 +6264,7 @@ each group. Each concept appears once.</p>
 
 
 <h4 id="groundworkers.services.vocab.VocabService.search_fulltext" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">search_fulltext</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">include_synonyms</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">min_rank</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">search_fulltext</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">include_synonyms</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">map_to_descendants</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">min_rank</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span></code>
 
 </h4>
 
@@ -6188,7 +6288,7 @@ present; otherwise synonym results are silently omitted.</p>
 
 
 <h4 id="groundworkers.services.vocab.VocabService.search_normalized" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">search_normalized</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">include_synonyms</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">normalization_profile</span><span class="o">=</span><span class="n">NormalizationProfile</span><span class="o">.</span><span class="n">VERBATIM</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">remove_stop_phrases</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">allow_unindexed_scan</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">search_normalized</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">include_synonyms</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">normalization_profile</span><span class="o">=</span><span class="n">NormalizationProfile</span><span class="o">.</span><span class="n">VERBATIM</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">map_to_descendants</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">remove_stop_phrases</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">allow_unindexed_scan</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
 
 </h4>
 
@@ -6206,7 +6306,7 @@ present; otherwise synonym results are silently omitted.</p>
 
 
 <h4 id="groundworkers.services.vocab.VocabService.search_normalized_with_plan" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">search_normalized_with_plan</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">include_synonyms</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">normalization_profile</span><span class="o">=</span><span class="n">NormalizationProfile</span><span class="o">.</span><span class="n">VERBATIM</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">remove_stop_phrases</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">allow_unindexed_scan</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">search_normalized_with_plan</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">standard_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">active_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">include_synonyms</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">normalization_profile</span><span class="o">=</span><span class="n">NormalizationProfile</span><span class="o">.</span><span class="n">VERBATIM</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">map_to_descendants</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">remove_stop_phrases</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">allow_unindexed_scan</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
 
 </h4>
 
@@ -6615,7 +6715,7 @@ adapter owns the backend and returns plain dicts/tuples.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Async grounding path that keeps query encoding on the MCP event loop.</p>
+        <p>Run grounding with native async query encoding.</p>
 
 
     </div>
@@ -6780,8 +6880,7 @@ closure used by get_ancestors/get_descendants. See the tool docstring.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Execute a caller-supplied grounding plan: run tiers in order, keep the
-first tier that yields (FTS-overlap filtered) hits, then enrich and shape.</p>
+        <p>Return exact hits or interleave available lexical and embedding hits.</p>
 
 
     </div>
@@ -7095,6 +7194,24 @@ optional ancestry constraints, tier ordering, and response explanation.</p>
 
 </div>
 
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="groundworkers.services.mapping.map_search_results" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">map_search_results</span><span class="p">(</span><span class="n">vocab</span><span class="p">,</span> <span class="n">results</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">channel</span><span class="p">,</span> <span class="n">domain</span><span class="p">,</span> <span class="n">active_only</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Map one ranked channel and enforce any ancestry scope on the targets.</p>
+
+
+    </div>
+
+</div>
 
 <div class="doc doc-object doc-function">
 
@@ -7452,6 +7569,76 @@ modules that can grow independently.</p>
 
 
 
+<h3 id="groundworkers.services.text.TextPrompt" class="doc doc-heading">
+            <code>TextPrompt</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>The system and user turns for one text operation.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="groundworkers.services.text.TextPrompt.as_mcp_messages" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">as_mcp_messages</span><span class="p">()</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>One user message holding both turns.</p>
+<p>MCP prompt messages have no system role, so the system prompt is folded
+into the user turn. FastMCP needs the TextContent shape, not a bare string.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
 <h3 id="groundworkers.services.text.TextService" class="doc doc-heading">
             <code>TextService</code>
 
@@ -7576,19 +7763,33 @@ LLM backend failures or malformed structured responses.</p>
 <div class="doc doc-object doc-function">
 
 
-<h3 id="groundworkers.services.text.build_user_prompt" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">build_user_prompt</span><span class="p">(</span><span class="n">operation</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></code>
+<h3 id="groundworkers.services.text.decompose_prompt" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">decompose_prompt</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_terms</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span></code>
 
 </h3>
 
 
     <div class="doc doc-contents ">
 
-        <p>Construct the user-turn prompt for a text operation.</p>
-<p>Shared between TextService methods and MCP prompt handlers so both present
-the same request surface to the LLM.</p>
-<p>Clamping is applied here so prompt handlers and service calls always show
-the same bounded values.</p>
+        <p><em>max_terms</em> is clamped to 1-20 so every caller shows the same bound.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="groundworkers.services.text.disambiguate_prompt" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">disambiguate_prompt</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_interpretations</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p><em>max_interpretations</em> is clamped to 1-10 so every caller shows the same bound.</p>
 
 
     </div>
@@ -7619,15 +7820,21 @@ the same bounded values.</p>
 
         <p>DomainService — LLM-assisted OMOP domain classification for data dictionary attributes.</p>
 <p>Accepts a batch of field labels and their example response values, and returns a
-mapping of label → OMOP domain string for any label that can be confidently
+mapping of label → domain string for any label that can be confidently
 classified.  Labels that yield null or an unrecognised domain are omitted so that
 callers fall through to the next resolution tier (keyword heuristics).</p>
-<p>Valid outputs are <code>groundworkers.omop_domains.DOMAIN_CLASSIFY_OUTPUTS</code>: the
-clinical <code>CLASSIFIABLE_DOMAINS</code> plus the <code>NON_CLINICAL</code> labels "Metadata" and
-"Identifier". The non-clinical labels are not OMOP CDM domains; they mark fields
-that describe data collection or only link records. groundcrew's ingester treats
-them as skip signals and does not create SourceItems for those rows.</p>
 <p>The classifications are hints for choosing a target CDM table.</p>
+<p>This module publishes the classifier's output vocabulary; import it from here
+rather than copying the values.</p>
+<p><code>CLASSIFIABLE_DOMAINS</code>
+    The clinical outputs. Each is an OMOP <code>domain_id</code> that the <code>domain-routing</code>
+    knowledge pack routes to a CDM table.
+<code>NON_CLINICAL</code>
+    <code>"Metadata"</code> and <code>"Identifier"</code>. These are <em>not</em> OMOP domains: they label
+    fields that describe how data was collected or that only link records.
+    Callers decide what to do with them; groundcrew, for example, skips such fields.
+<code>DOMAIN_CLASSIFY_OUTPUTS</code>
+    Both sets together: every value the classifier can return.</p>
 
 
 

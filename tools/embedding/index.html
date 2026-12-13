@@ -2252,15 +2252,15 @@
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;lung adenocarcinoma&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;limit&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;domain&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;vocabulary&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;SNOMED&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;domain_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;vocabulary_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;SNOMED&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;standard_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;active_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <span class="p">}</span>
 </code></pre></div>
 <p>All parameters except <code>query</code> are optional.</p>
 <p>Compare <code>returned</code> with <code>requested</code> before treating a short list as evidence that nothing fits. <code>requested</code> is the effective limit (1–50), and <code>returned</code> counts the results after filtering. A short list adds a warning. It can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. <code>dropped_not_in_vocabulary</code> counts hits removed because the CDM lacks them; see <a href="#concepts-missing-from-the-cdm">Concepts missing from the CDM</a>.</p>
-<p>With <code>standard_only=true</code>, search can retrieve non-standard concepts and then replace them with standard OMOP <code>Maps to</code> targets in the requested domain. Mapped candidates identify their source and embedding similarity in <code>reached_via</code>. A warning names up to three targets outside the requested domain. A standard-only lookup adds candidates if the wider search found fewer distinct in-domain standard hits than the requested <code>limit</code>.</p>
+<p>With <code>standard_only=true</code>, search can retrieve non-standard concepts and then replace them with standard OMOP <code>Maps to</code> targets in the requested domain. <code>vocabulary_id</code> scopes source retrieval, so a standard target can come from another vocabulary. Mapped candidates identify the source and embedding similarity in <code>reached_via</code>. A warning names up to three targets outside the requested domain. A standard-only lookup adds candidates if the wider search found fewer distinct in-domain standard hits than the requested <code>limit</code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Requires a configured embedding model</p>
 <p><code>embedding_search</code> must encode the query string using a live embedding model.
@@ -2274,14 +2274,14 @@ the tool returns <code>BACKEND_UNAVAIL</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;queries&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;lung adenocarcinoma&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;type 2 diabetes&quot;</span><span class="p">],</span>
 <span class="w">  </span><span class="nt">&quot;limit&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;domain&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;domain_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;standard_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;active_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;batch_size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">32</span>
 <span class="p">}</span>
 </code></pre></div>
 <p>All queries in a call share the same domain, vocabulary, configured model, and concept filters. Partition queries before calling when those constraints differ. The MCP wrapper accepts at most 256 queries; <code>batch_size</code> is the provider batch size and is bounded to 1–128.</p>
-<p>With <code>standard_only=true</code>, each query uses the same post-filter as <code>embedding_search</code>. <code>result_counts[i]</code> gives <code>requested</code>, <code>returned</code> and <code>dropped_not_in_vocabulary</code> for <code>results[i]</code>. The batch returns a flat <code>warnings</code> list, even when empty. Each warning begins with the query's one-based position and text.</p>
+<p>With <code>standard_only=true</code>, each query uses the same post-filter as <code>embedding_search</code>. <code>results[i]</code> contains the item's status, hits, and counts. A batch with some failed items has status <code>partial</code> and each failed item carries its error. If <code>truncation</code> is present, use a smaller batch to retrieve the remaining items.</p>
 <h2 id="concepts-missing-from-the-cdm">Concepts missing from the CDM</h2>
 <p>The vector store is a separate database from the CDM. It can hold vectors for concepts that the served CDM has no <code>concept</code> row for, for example when the store was built with a delta vocabulary that this site does not install. The search tools drop those hits and search again with a larger k, up to 1,000, until the requested number of concepts in the CDM is found or the store has no more matches. The order and scores of the remaining hits are unchanged.</p>
 <p><code>dropped_not_in_vocabulary</code> is the number of dropped hits that ranked ahead of the last returned result. Each one would otherwise have taken a result slot. A non-zero count means the store and the CDM were built from different vocabulary releases. The server also logs the count and the dropped hits' vocabulary IDs at INFO level.</p>

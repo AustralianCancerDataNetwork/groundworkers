@@ -2167,16 +2167,16 @@
 
 <h1 id="search-tools">Search Tools</h1>
 <p>These tools expose lexical concept search with its retrieval signals. They are backed by <code>VocabService</code> and require shared OMOP vocabulary access.</p>
-<p>Unlike <code>concept_ground</code>, which runs a tiered pipeline and stops at the first tier with results, these tools let the client choose a strategy, inspect its signals, and handle non-standard candidates explicitly.</p>
+<p><code>concept_ground</code> uses exact hits when possible and otherwise combines lexical and embedding hits. Use these tools to select a particular lexical strategy.</p>
 <h2 id="ground-an-answer">Ground an answer</h2>
 <p>In a structured instrument, the question and answer carry meaning together. “No” means something different in a question about pain than in a question about medication use. When the vocabulary defines an answer list for a question, grounding uses that list to find the OMOP concept for the recorded response. Use it for questionnaire choices, categorical test results such as “non-reactive”, and vocabulary answer codes such as <code>LA15256-3</code>.</p>
-<p>Call <code>concept_ground</code> with the answer text or vocabulary code in <code>query</code> and the question's OMOP concept ID in <code>question_concept_id</code>. Eligible answers come from the question's active outbound <code>Has Answer</code> relationships. Use an empty <code>parent_ids</code> list or omit it when supplying a question. The <code>domain</code>, <code>vocabulary_id</code>, <code>standard_only</code>, and <code>active_only</code> filters still apply to the listed answers.</p>
+<p>Call <code>concept_ground</code> with the answer text or vocabulary code in <code>query</code> and the question's OMOP concept ID in <code>question_concept_id</code>. Eligible answers come from the question's active outbound <code>Has Answer</code> relationships. Use an empty <code>parent_ids</code> list or omit it when supplying a question. The <code>domain_id</code>, <code>vocabulary_id</code>, <code>standard_only</code>, and <code>active_only</code> filters apply to the listed answers.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;non-reactive&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;question_concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">586515</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Check <code>grounding_explanation.answer_status</code> before using a result. The <code>eligible_answer_count</code> field counts all list members that pass the filters, including those outside the returned results.</p>
+<p>Check the top-level <code>status</code> before using a result. The <code>eligible_answer_count</code> field counts all list members that pass the filters, including those outside the returned results.</p>
 <table>
 <thead>
 <tr>
@@ -2195,7 +2195,7 @@
 </tr>
 <tr>
 <td><code>no_match</code></td>
-<td>See <code>reason</code>. <code>unknown_question</code> and <code>no_answer_list</code> return no candidates. <code>no_matching_answer</code> returns eligible list members for review, up to <code>limit</code>. Results are empty when the filters leave no eligible answers.</td>
+<td>See <code>reason</code>. <code>no_answer_list</code> returns no candidates. <code>no_matching_answer</code> can list eligible answers in <code>review_candidates</code>, up to <code>limit</code>. An unknown question ID returns <code>NOT_FOUND</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -2207,7 +2207,7 @@ Name matches come first, followed by synonym matches. Each group is ordered by a
 ID before the result limit is applied. A concept appears once.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;lung cancer&quot;</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;domain&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;domain_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;vocabulary_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;standard_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;include_synonyms&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
@@ -2215,10 +2215,11 @@ ID before the result limit is applied. A concept appears once.</p>
 <span class="p">}</span>
 </code></pre></div>
 <p>All parameters except <code>query</code> are optional. <code>limit</code> accepts <code>[1, 50]</code>; values outside the range are rejected.</p>
-<p><code>standard_only</code> defaults to <code>false</code> — results include non-standard concepts so the caller can inspect <code>standard_concept</code> and decide whether to call <code>concept_navigate_to_standard</code>.</p>
+<p>Set <code>standard_only=true</code> to replace non-standard hits with their standard <code>Maps to</code> targets. In this mode <code>vocabulary_id</code> scopes source retrieval, and targets may come from another vocabulary. A warning identifies targets outside the requested domain. By default, retired concepts are excluded and <code>limit</code> is 25.</p>
 <p><strong>Response</strong>:
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;lung cancer&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ok&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;results&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">&quot;concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4119419</span><span class="p">,</span>
@@ -2242,7 +2243,7 @@ ID before the result limit is applied. A concept appears once.</p>
 <p>PostgreSQL full-text search against the <code>concept_name_tsvector</code> GIN-indexed sidecar column, with <code>ts_rank</code> scores exposed.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;malignant bronchus lung&quot;</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;domain&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;domain_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;vocabulary_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;standard_only&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;include_synonyms&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>

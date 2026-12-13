@@ -3072,7 +3072,7 @@ required <a href="../installation/#optional-extras">installation extras</a> for 
 </tr>
 </tbody>
 </table>
-<p><code>grounding_min_fulltext_overlap</code> must be between <code>0.0</code> and <code>1.0</code>. It is the minimum proportion of query tokens that must appear in a matched concept name for a full-text hit to be accepted; below the threshold grounding falls through to the next tier.</p>
+<p><code>grounding_min_fulltext_overlap</code> must be between <code>0.0</code> and <code>1.0</code>. It is the minimum proportion of query tokens that must appear in a matched concept name for a full-text hit to be accepted; hits below that value are omitted before the lexical and embedding lists are merged.</p>
 <p><code>grounding_max_depth</code> bounds the hierarchy distance between a grounding candidate and a required parent concept, or the identity-hop count when grounding runs without <code>parent_ids</code>.</p>
 <h3 id="concept-flag-contract">Concept flag contract</h3>
 <p>Grounding results carry strict OMOP flags:</p>
@@ -3099,7 +3099,7 @@ required <a href="../installation/#optional-extras">installation extras</a> for 
 </tbody>
 </table>
 <p>Grounding can legitimately land on a classification concept (an ATC or CPT4 hierarchy node). Those are valid hierarchy positions but <strong>not</strong> valid mapping targets for a CDM entity field, so check the flags rather than assuming every result is standard.</p>
-<p><code>concept_ground</code> also accepts <code>standard_only</code> and <code>active_only</code> for each call; both default to <code>false</code>. They filter the candidates considered during resolution. In this resolver, <code>standard_only</code> admits both <code>S</code> and <code>C</code> candidates, so it does not guarantee that every returned concept has <code>standard_concept = true</code>.</p>
+<p><code>concept_ground</code> defaults <code>active_only</code> to <code>true</code>. For open-vocabulary grounding, <code>vocabulary_id</code> restricts sources before standard mapping. With <code>question_concept_id</code>, <code>standard_only=true</code> restricts eligible answers to concepts flagged <code>S</code> or <code>C</code>.</p>
 <h3 id="source-planning-source_planning_">Source planning (<code>source_planning_*</code>)</h3>
 <table>
 <thead>

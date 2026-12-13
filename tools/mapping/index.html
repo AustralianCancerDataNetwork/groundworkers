@@ -2401,7 +2401,7 @@
     C --> X[concept_mapping_context]
 </div>
 <h2 id="concept_ground-vs-mapping-tools"><code>concept_ground</code> vs mapping tools</h2>
-<p>Start source-term searches with <code>concept_candidate_bundle</code>. Use <code>concept_ground</code> for a fast lead from the first matching resolver tier.</p>
+<p>Start source-term searches with <code>concept_candidate_bundle</code>. Use <code>concept_ground</code> for a ranked shortlist from the configured retrieval tiers.</p>
 <p>The mapping tools are better when you want to inspect evidence and make an explicit selection.</p>
 <table>
 <thead>
@@ -2412,7 +2412,7 @@
 </thead>
 <tbody>
 <tr>
-<td>A fast lead from the first matching tier</td>
+<td>A ranked shortlist of grounding candidates</td>
 <td><code>concept_ground</code></td>
 </tr>
 <tr>
@@ -2433,7 +2433,7 @@
 <p>Deterministic normalized equality search over concept labels, with optional synonym matching and explicit normalization metadata in the response.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Type-II diabetes mellitus&quot;</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;domain&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;domain_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;include_synonyms&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;normalization_profile&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;verbatim&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;remove_stop_phrases&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
@@ -2460,7 +2460,7 @@
 </ul>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;type 2 diabetes&quot;</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;domain&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;domain_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Condition&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;include_normalized&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;include_fulltext&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;include_embedding&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
@@ -2481,7 +2481,7 @@ looks like <code>{"available": true, "requested": 5, "returned": 2, "dropped_not
 post-filtering, deduplication within each channel, and <code>per_channel_limit</code>. The direct Python
 service and REST endpoint also return each channel's result list.</p>
 <p><code>parent_ids</code> restricts every channel to concepts below any listed concept in stored ancestry. A listed concept qualifies through its stored self-ancestry, and distinct concept IDs with zero stored separation also qualify. Embedding search checks the nearest 100 neighbours against the hierarchy. With <code>standard_only=true</code>, the hierarchy check applies to the resulting standard concepts. If the embedding channel is short, try a lexical search or a broader parent.</p>
-<p>With <code>standard_only=true</code>, retrieval can find non-standard sources. Groundworkers replaces those hits with their standard OMOP <code>Maps to</code> targets in the requested domain and deduplicates the results. For each mapped candidate, <code>retrieved_by</code> includes the source retrieval channels and <code>maps_to</code>. Each <code>reached_via</code> entry identifies the source concept, its vocabulary and the channel that found it. Embedding entries also include similarity when available. When a mapping leads outside the requested domain, <code>warnings</code> names up to three such targets with their source names.</p>
+<p>With <code>standard_only=true</code>, <code>vocabulary_id</code> scopes retrieval to source concepts in that vocabulary. Targets may come from another vocabulary. Groundworkers replaces those hits with their standard OMOP <code>Maps to</code> targets in the requested domain and deduplicates the results. For each mapped candidate, <code>retrieved_by</code> includes the source retrieval channels and <code>maps_to</code>. Each <code>reached_via</code> entry identifies the source concept, its vocabulary and the channel that found it. Embedding entries also include similarity when available. When a mapping leads outside the requested domain, <code>warnings</code> names up to three such targets with their source names.</p>
 <p>When <code>include_standard_mappings=true</code>, <code>standardized_candidates</code> describes the standard mappings of non-standard sources from the candidate union before post-filtering.</p>
 <p>Hierarchy previews and relationship summaries enrich only the first five
 merged candidates.</p>
