@@ -7,7 +7,12 @@ from pydantic import Field
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.text import TextService
-from groundworkers.services.text.prompts import SYSTEM_PROMPTS, build_user_prompt
+from groundworkers.services.text.prompts import (
+    decompose_prompt,
+    disambiguate_prompt,
+    mapping_cleanup_prompt,
+    normalize_prompt,
+)
 from groundworkers.toolsets import Toolset
 
 
@@ -55,10 +60,13 @@ def register_text_tools(
         context: Annotated[
             dict[str, Any] | None,
             Field(
-                description="Optional object with surrounding information, for example the parent label, sibling values or source code."
+                description="Optional surrounding information: parent_label, sibling_values, child_values, source_code or other keys."
             ),
         ] = None,
-        domain_hint: str | None = None,
+        domain_hint: Annotated[
+            str | None,
+            Field(description="Optional domain name; guides the model, not a filter."),
+        ] = None,
     ) -> dict[str, Any]:
         """Language-model rewrite of one data-dictionary label or value into the best single search
         phrase, removing form noise (scoring syntax, code prefixes, duplicated fragments) while
@@ -153,12 +161,8 @@ def register_text_prompts(server: GroundworkersMCPServer) -> None:
     These prompts let MCP clients request the exact message sequences that would
     be sent to the LLM for normalize, mapping cleanup, decompose, and
     disambiguate — useful for inspection, testing, or manual invocation via
-    prompt UIs.
-
-    System prompts are folded into the user turn because MCP only supports
-    "user" and "assistant" roles; there is no "system" role in prompt messages.
-    Each message's content uses the TextContent format required by FastMCP
-    ({"type": "text", "text": "..."}) rather than a bare string.
+    prompt UIs. :meth:`TextPrompt.as_mcp_messages` folds the system prompt into
+    the user turn.
     """
 
     @server.prompt(
@@ -172,11 +176,7 @@ def register_text_prompts(server: GroundworkersMCPServer) -> None:
         text: str,
         domain_hint: str = "",
     ) -> list[dict]:
-        system = SYSTEM_PROMPTS["normalize"]
-        user = build_user_prompt("normalize", text, domain_hint=domain_hint or None)
-        return [
-            {"role": "user", "content": {"type": "text", "text": f"{system}\n\n{user}"}}
-        ]
+        return normalize_prompt(text, domain_hint=domain_hint or None).as_mcp_messages()
 
     @server.prompt(
         "cleanup_mapping_text",
@@ -190,16 +190,9 @@ def register_text_prompts(server: GroundworkersMCPServer) -> None:
         domain_hint: str = "",
         context: dict[str, Any] | None = None,
     ) -> list[dict]:
-        system = SYSTEM_PROMPTS["mapping_cleanup"]
-        user = build_user_prompt(
-            "mapping_cleanup",
-            text,
-            domain_hint=domain_hint or None,
-            context=context or {},
-        )
-        return [
-            {"role": "user", "content": {"type": "text", "text": f"{system}\n\n{user}"}}
-        ]
+        return mapping_cleanup_prompt(
+            text, domain_hint=domain_hint or None, context=context
+        ).as_mcp_messages()
 
     @server.prompt(
         "decompose_clinical_text",
@@ -213,13 +206,9 @@ def register_text_prompts(server: GroundworkersMCPServer) -> None:
         domain_hint: str = "",
         max_terms: int = 10,
     ) -> list[dict]:
-        system = SYSTEM_PROMPTS["decompose"]
-        user = build_user_prompt(
-            "decompose", text, domain_hint=domain_hint or None, max_terms=max_terms
-        )
-        return [
-            {"role": "user", "content": {"type": "text", "text": f"{system}\n\n{user}"}}
-        ]
+        return decompose_prompt(
+            text, domain_hint=domain_hint or None, max_terms=max_terms
+        ).as_mcp_messages()
 
     @server.prompt(
         "disambiguate_clinical_term",
@@ -233,13 +222,8 @@ def register_text_prompts(server: GroundworkersMCPServer) -> None:
         domain_hint: str = "",
         max_interpretations: int = 5,
     ) -> list[dict]:
-        system = SYSTEM_PROMPTS["disambiguate"]
-        user = build_user_prompt(
-            "disambiguate",
+        return disambiguate_prompt(
             text,
             domain_hint=domain_hint or None,
             max_interpretations=max_interpretations,
-        )
-        return [
-            {"role": "user", "content": {"type": "text", "text": f"{system}\n\n{user}"}}
-        ]
+        ).as_mcp_messages()

@@ -13,17 +13,26 @@ from .models import (
     MappingCleanupResult,
     NormalizeResult,
 )
-from .prompts import SYSTEM_PROMPTS, build_user_prompt
+from .prompts import (
+    TextPrompt,
+    decompose_prompt,
+    disambiguate_prompt,
+    mapping_cleanup_prompt,
+    normalize_prompt,
+)
 from .service import TextService
 
 __all__ = [
-    "SYSTEM_PROMPTS",
     "DecomposeResult",
     "DecomposeTerm",
     "DisambiguateResult",
     "Interpretation",
     "MappingCleanupResult",
     "NormalizeResult",
+    "TextPrompt",
     "TextService",
-    "build_user_prompt",
+    "decompose_prompt",
+    "disambiguate_prompt",
+    "mapping_cleanup_prompt",
+    "normalize_prompt",
 ]
