@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from threading import Event, Thread
-from typing import Any, Literal, cast, get_args
+from typing import Any, get_args
 
 from groundworkers._env import (
     ENV_CONFIG_PATH,
@@ -41,7 +41,7 @@ from groundworkers.base.effects import ToolEffectPolicy
 from groundworkers.base.errors import scrub_error_message
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import DatabaseUnavailableError, build_app_config
-from groundworkers.config import AppConfig, GroundworkersConfig
+from groundworkers.config import AppConfig, GroundworkersConfig, Transport
 from groundworkers.plugins import resolve_append_database
 from groundworkers.services.knowledge import KnowledgeCatalogue
 from groundworkers.tools.backend_health import BackendHealth
@@ -66,11 +66,6 @@ from groundworkers.tools.system_tools import (
 from groundworkers.tools.text_tools import register_text_prompts, register_text_tools
 from groundworkers.transports.rest import create_rest_app
 
-# Mirrors GroundworkersMCPServer.run; `rest` is handled before this point and is not
-# an MCP transport. mcp_transport is a free-form string, so a value that
-# never passed through argparse still has to be validated here.
-MCPTransport = Literal["stdio", "sse", "streamable-http"]
-_MCP_TRANSPORTS: tuple[str, ...] = get_args(MCPTransport)
 logger = logging.getLogger(__name__)
 DEFAULT_PGCONNECT_TIMEOUT = "20"
 LLM_STARTUP_CHECK_TIMEOUT_SECONDS = 5.0
@@ -235,7 +230,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--transport",
-        choices=["stdio", "sse", "streamable-http", "rest"],
+        choices=get_args(Transport),
         help="Transport override. Defaults to tools.groundworkers.mcp_transport for MCP runtimes.",
     )
     parser.add_argument("--host", help="Bind host override for HTTP transports.")
@@ -328,7 +323,7 @@ def main(argv: list[str] | None = None) -> None:
             )
         )
         return
-    transport = args.transport or config.groundworkers.mcp_transport
+    transport: Transport = args.transport or config.groundworkers.mcp_transport
     if transport == "rest":
         run_rest_api(
             config,
@@ -337,14 +332,9 @@ def main(argv: list[str] | None = None) -> None:
             port=args.port or config.groundworkers.rest_port,
         )
         return
-    if transport not in _MCP_TRANSPORTS:
-        raise SystemExit(
-            f"Unsupported MCP transport {transport!r}; expected one of "
-            f"{', '.join(_MCP_TRANSPORTS)} or 'rest'."
-        )
     host = args.host or config.groundworkers.mcp_host
     port = args.port or config.groundworkers.mcp_port
-    server.run(transport=cast(MCPTransport, transport), host=host, port=port)
+    server.run(transport=transport, host=host, port=port)
 
 
 def _lint_plugins(config_path: str | None) -> None:

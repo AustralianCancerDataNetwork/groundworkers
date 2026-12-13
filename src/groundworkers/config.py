@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, ClassVar
+from typing import Annotated, Any, ClassVar, Literal
 
 from oa_configurator import (  # type: ignore[import-untyped]
     CDMDatabaseConfig,
@@ -24,6 +24,9 @@ from sqlalchemy.orm import Session
 
 from groundworkers.base.effects import PrincipalKind
 from groundworkers.toolsets import EffectClass
+
+MCPTransport = Literal["stdio", "sse", "streamable-http"]
+Transport = Literal[MCPTransport, "rest"]
 
 
 def _default_effect_classes() -> list[EffectClass]:
@@ -90,11 +93,11 @@ class GroundworkersConfig(PackageConfigBase):
 
     # -- MCP transport -------------------------------------------------------
 
-    mcp_transport: str = Field(
+    mcp_transport: Transport = Field(
         default="stdio",
         description=(
-            "Default MCP transport: stdio, sse, or streamable-http. The CLI also "
-            "accepts 'rest', which serves the REST API instead of MCP."
+            "Default transport: stdio, sse, or streamable-http for MCP, or rest "
+            "to serve the REST API instead."
         ),
     )
     mcp_host: str = Field(
