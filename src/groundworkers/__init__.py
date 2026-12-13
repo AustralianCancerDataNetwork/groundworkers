@@ -7,4 +7,16 @@ state.
 
 __all__ = ["__version__"]
 
-__version__ = "0.18.0"
+__version__: str
+
+
+def __getattr__(name: str) -> str:
+    if name != "__version__":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("groundworkers")
+    except PackageNotFoundError:
+        return "0+unknown"
