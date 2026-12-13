@@ -74,6 +74,7 @@ def _describe_bundle_embedding(
             returned,
             warnings if available and not parent_scoped else None,
             label="Embedding channel",
+            dropped_not_in_vocabulary=channel.pop("dropped_not_in_vocabulary", 0),
         )
     )
     if not parent_scoped or not available:
@@ -460,6 +461,9 @@ class MappingService:
                         "available": True,
                         "results": embedding_rows,
                         "retrieval_notes": ["semantic retrieval from omop-emb"],
+                        "dropped_not_in_vocabulary": embedding_result.get(
+                            "dropped_not_in_vocabulary", 0
+                        ),
                     }
                 except GroundworkersError as exc:
                     channels["embedding"] = {

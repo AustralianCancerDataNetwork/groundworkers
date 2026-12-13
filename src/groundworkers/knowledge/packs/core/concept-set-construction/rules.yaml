@@ -1,0 +1,36 @@
+# Concept set construction. Declarative; see guidance.md.
+
+scope:
+  use_for: building a concept set expression (clinical idea, value set, cohort entry event)
+  not_for: mapping one source code to one concept
+
+expression:
+  item_fields: [concept_id, include_descendants, is_excluded]
+  resolution: included items (with descendants where flagged) minus excluded items (with descendants where flagged)
+  exclusions_applied: after inclusions
+  include_mapped: false  # rarely needed
+
+core_rule:
+  start_from: the standard concept that names the clinical idea, with descendants
+  items: standard, valid, in the domain the idea is recorded in
+  source_codes: not items; use the Maps to target
+  include_descendants: default true
+  exclude: only branches inspected with concept_descendants, with the reason in the rationale  # e.g. a past or history-of form
+  safe_default: an unchecked branch stays in; never drop descendants or narrow the root to avoid unchecked branches
+  cohort_logic_not_in_set: [visit type, time window, counts]
+
+coverage:
+  hierarchy_complete: [Condition, Drug]
+  hierarchy_partial: [Procedure, Measurement, Observation]  # also search directly; add what the root misses
+
+drugs:
+  item: standard Ingredient with descendants  # reaches every product containing it
+  class: list the member ingredients; a classification concept is not an item but can find them
+
+named_vocabulary:
+  keep_items_and_members_within: the named vocabulary's standard concepts
+
+parsimony:
+  - no duplicate items
+  - no item already reached by another included item with descendants
+  - no exclusion that removes nothing

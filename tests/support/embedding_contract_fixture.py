@@ -7,6 +7,10 @@ from omop_emb.backends.index_config import FlatIndexConfig
 
 MODEL_NAME = "groundworkers-contract:v1"
 OTHER_MODEL_NAME = "groundworkers-secondary:v1"
+# Holds vectors for concepts the seeded CDM lacks, as a store does when it was
+# built with a delta vocabulary that a site never installed.
+GHOST_MODEL_NAME = "groundworkers-ghosts:v1"
+GHOST_CONCEPT_IDS = (2091500058, 2091500059)
 
 
 def seed_embedding_contract(config) -> None:
@@ -38,6 +42,7 @@ def seed_embedding_contract(config) -> None:
         for model_name, model_records, model_vectors in (
             (MODEL_NAME, records, vectors),
             (OTHER_MODEL_NAME, records[:1], vectors[:1]),
+            (GHOST_MODEL_NAME, *_ghost_store(records)),
         ):
             if not writer.get_registered_models(model_name=model_name):
                 writer.register_model(
@@ -53,3 +58,22 @@ def seed_embedding_contract(config) -> None:
             )
     finally:
         writer.close()
+
+
+def _ghost_store(records):
+    """Real concepts with two absent ones ranked between them, nearest first."""
+    ghosts = tuple(
+        ConceptEmbeddingRecord(concept_id, "Measurement", "SNOMED CAP", True, True)
+        for concept_id in GHOST_CONCEPT_IDS
+    )
+    vectors = np.asarray(
+        [
+            [1.0, 0.0, 0.0],
+            [0.999, 0.001, 0.0],
+            [0.998, 0.002, 0.0],
+            [0.95, 0.05, 0.0],
+            [0.0, 1.0, 0.0],
+        ],
+        dtype=np.float32,
+    )
+    return (records[0], *ghosts, records[1], records[2]), vectors

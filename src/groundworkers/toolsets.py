@@ -34,7 +34,7 @@ EffectClass = Literal["read", "append"]
 TOOLSET_DESCRIPTIONS: Mapping[str, str] = MappingProxyType(
     {
         Toolset.SYSTEM: "Deployment status and vocabulary catalogue; always registered.",
-        Toolset.LOOKUP: "Fetch a concept by id or by vocabulary code.",
+        Toolset.LOOKUP: "Fetch a concept by id or by vocabulary code, or list concepts by vocabulary, domain and class.",
         Toolset.SEARCH: "Find candidate concepts for text.",
         Toolset.MAPPING: "Source-to-standard mapping workflow: candidates, mapping context, hierarchy checks, standard targets.",
         Toolset.MAPPING_ADVANCED: "Less common mapping utilities: mapping by vocabulary code, value mapping, mapping expressions, shared standard ancestors.",

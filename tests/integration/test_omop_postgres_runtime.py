@@ -18,6 +18,7 @@ from groundworkers.application.setup.performance_maintenance import (
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.bootstrap import build_app_config, build_app_config_from_stack
+from groundworkers.tools.concept_tools import register_concept_list_tool
 from groundworkers.tools.system_tools import register_system_tools
 
 
@@ -116,6 +117,33 @@ def test_postgres_created_indexes_reflect_and_serve_normalized_search(
     graph_status = status["components"]["omop_graph"]
     assert graph_status["available"] is True
     assert graph_status["fulltext_available"] is True
+
+
+@pytest.mark.required_integration
+def test_postgres_concept_list_pages_by_concept_id_with_a_stable_total(
+    indexed_runtime_config,
+):
+    config, schema = indexed_runtime_config
+    app = build_application(config)
+    server = GroundworkersMCPServer("postgres-concept-list")
+    register_concept_list_tool(server, app.services.vocab)
+    filters = {"vocabulary_ids": ["SNOMED"], "domain_ids": ["condition"]}
+
+    first = server.call("concept_list", limit=2, **filters)
+    second = server.call("concept_list", limit=2, offset=2, **filters)
+    with config.cdm_vocab_engine.connect() as connection:
+        expected = connection.scalar(
+            text(
+                f"SELECT count(*) FROM {schema}.concept WHERE vocabulary_id = 'SNOMED' "
+                "AND domain_id = 'Condition' AND nullif(trim(invalid_reason), '') IS NULL"
+            )
+        )
+
+    assert first["domain_ids"] == ["Condition"]
+    assert first["total"] == second["total"] == expected
+    ids = [row["concept_id"] for row in first["concepts"] + second["concepts"]]
+    assert ids == sorted(set(ids))
+    assert len(ids) == min(expected, 4)
 
 
 @pytest.mark.required_integration

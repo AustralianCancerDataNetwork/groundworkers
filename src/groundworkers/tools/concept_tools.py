@@ -6,7 +6,7 @@ from functools import partial
 from math import inf
 from typing import Annotated, Any
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from groundworkers.base.ancestry import (
     AncestorDepth,
@@ -23,6 +23,7 @@ from groundworkers.base.results import (
 )
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.graph import GraphService
+from groundworkers.services.vocab import StandardConceptSelection, VocabService
 from groundworkers.toolsets import Toolset
 
 _ConceptClassIds = Annotated[
@@ -35,10 +36,49 @@ _ConceptClassIds = Annotated[
 ]
 
 
-def _set_descendant_page_fields(
-    response: dict[str, Any], *, size_limited: bool
+def _id_list(description: str) -> Any:
+    return Annotated[
+        list[Annotated[str, Field(min_length=1)]] | None,
+        Field(min_length=1, max_length=20, description=description),
+    ]
+
+
+_ListVocabularyIds = _id_list("Exact vocabulary_id values, for example ['SNOMED'].")
+_ListDomainIds = _id_list("OMOP domain_id values, for example ['Measurement'].")
+_ListConceptClassIds = _id_list("Exact concept_class_id values, for example ['Clinical Finding'].")
+
+
+class ListedConcept(BaseModel):
+    concept_id: int
+    concept_name: str
+    domain_id: str
+    vocabulary_id: str
+    concept_class_id: str
+    standard_concept: str | None
+    concept_code: str
+    invalid_reason: str | None
+
+
+class ConceptListReply(BaseModel):
+    concepts: list[ListedConcept]
+    total: int
+    returned: int
+    truncated: bool
+    next_offset: int | None
+    size_limited: bool
+    limit: int
+    offset: int
+    vocabulary_ids: list[str] | None
+    domain_ids: list[str] | None
+    concept_class_ids: list[str] | None
+    standard_concept: StandardConceptSelection
+    active_only: bool
+
+
+def _set_page_fields(
+    response: dict[str, Any], *, list_key: str, size_limited: bool
 ) -> None:
-    returned = len(response["descendants"])
+    returned = len(response[list_key])
     next_offset = response["offset"] + returned
     more = next_offset < response["total"]
     response.update(
@@ -369,7 +409,7 @@ def register_concept_tools(
                     **class_filter,
                 },
                 "descendants",
-                _set_descendant_page_fields,
+                partial(_set_page_fields, list_key="descendants"),
             )
         except GroundworkersError as exc:
             return exc.to_dict()
@@ -694,3 +734,80 @@ def register_concept_tools(
             return graph_service.map_to_standard(vocabulary_id, concept_code)
         except GroundworkersError as exc:
             return exc.to_dict()
+
+
+def register_concept_list_tool(
+    server: GroundworkersMCPServer, vocab_service: VocabService
+) -> None:
+    """Register filter-only concept listing, which needs the vocabulary service."""
+
+    @server.tool(
+        "concept_list",
+        toolsets=(Toolset.LOOKUP,),
+        required_backends=("omop_graph",),
+        cost_class="scan",
+        data_class="vocabulary",
+        result_model=ConceptListReply,
+    )
+    def concept_list(
+        vocabulary_ids: _ListVocabularyIds = None,
+        domain_ids: _ListDomainIds = None,
+        concept_class_ids: _ListConceptClassIds = None,
+        standard_concept: Annotated[
+            StandardConceptSelection,
+            Field(
+                description="S standard, C classification, non_standard (neither) or any."
+            ),
+        ] = "any",
+        active_only: Annotated[
+            bool, Field(description="Only concepts with no invalid_reason.")
+        ] = True,
+        limit: Annotated[
+            int, Field(ge=1, le=500, description="Maximum concepts to return.")
+        ] = 100,
+        offset: Annotated[
+            int,
+            Field(ge=0, le=MAX_OMOP_CONCEPT_ID, description="Number of concepts to skip."),
+        ] = 0,
+    ) -> dict[str, Any]:
+        """List concepts by vocabulary_ids, domain_ids and concept_class_ids, with no search
+        text. Use it to enumerate a vocabulary, domain or class, especially a small local one,
+        for example its non-standard concepts. At least one of the three filters is required.
+        To find a concept by meaning or name, use concept_candidate_bundle instead. Results are
+        ordered by concept_id; total counts every match. Continue with next_offset."""
+        if not (vocabulary_ids or domain_ids or concept_class_ids):
+            return {
+                "error": True,
+                "code": "INVALID_INPUT",
+                "message": (
+                    "Give at least one of vocabulary_ids, domain_ids or concept_class_ids."
+                ),
+                "hint": "system_vocabulary_catalogue lists the vocabularies in this CDM.",
+            }
+        try:
+            page = vocab_service.list_concepts(
+                vocabulary_ids=vocabulary_ids,
+                domain_ids=domain_ids,
+                concept_class_ids=concept_class_ids,
+                standard_concept=standard_concept,
+                active_only=active_only,
+                limit=limit,
+                offset=offset,
+            )
+        except GroundworkersError as exc:
+            return exc.to_dict()
+        return _fit_counted_list(
+            {
+                "concepts": page["concepts"],
+                "total": page["total"],
+                "limit": limit,
+                "offset": offset,
+                "vocabulary_ids": vocabulary_ids,
+                "domain_ids": page["domain_ids"],
+                "concept_class_ids": concept_class_ids,
+                "standard_concept": standard_concept,
+                "active_only": active_only,
+            },
+            "concepts",
+            partial(_set_page_fields, list_key="concepts"),
+        )

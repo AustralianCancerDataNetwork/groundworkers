@@ -91,3 +91,53 @@ probes:
       - max_bytes: 65536
       - ids_equal: {path: "candidate_union[].concept_id", ids: [201826]}
       - equals: {path: "candidate_union[].standard_concept", value: [true]}
+
+  - id: concept-list-first-page
+    description: concept_list pages active SNOMED conditions by concept_id and counts every match.
+    tool: concept_list
+    args: {vocabulary_ids: [SNOMED], domain_ids: [Condition], limit: 2}
+    checks:
+      - max_bytes: 65536
+      - equals: {path: total, value: 4}
+      - equals: {path: returned, value: 2}
+      - equals: {path: truncated, value: true}
+      - equals: {path: next_offset, value: 2}
+      - equals: {path: "concepts[].concept_id", value: [201826, 201827]}
+
+  - id: concept-list-final-page
+    description: The concept_list page at the final offset returns the remaining rows and ends pagination.
+    tool: concept_list
+    args: {vocabulary_ids: [SNOMED], domain_ids: [Condition], limit: 2, offset: 2}
+    checks:
+      - max_bytes: 65536
+      - equals: {path: total, value: 4}
+      - equals: {path: next_offset, value: null}
+      - equals: {path: "concepts[].concept_id", value: [201828, 201829]}
+
+  - id: concept-list-non-standard
+    description: concept_list selects the non-standard concepts of a local vocabulary.
+    tool: concept_list
+    args: {vocabulary_ids: [LOCAL], standard_concept: non_standard}
+    checks:
+      - max_bytes: 65536
+      - equals: {path: total, value: 2}
+      - equals: {path: "concepts[].concept_id", value: [201833, 201837]}
+      - equals: {path: "concepts[].standard_concept", value: [null, null]}
+
+  - id: concept-list-requires-a-filter
+    description: concept_list refuses a call without a vocabulary, domain or class filter.
+    tool: concept_list
+    args: {standard_concept: S}
+    checks:
+      - max_bytes: 65536
+      - rejected: true
+      - message_contains: vocabulary_ids
+
+  - id: concept-list-empty-filter-rejected
+    description: concept_list rejects an empty filter list.
+    tool: concept_list
+    args: {vocabulary_ids: []}
+    checks:
+      - max_bytes: 65536
+      - rejected: true
+      - message_contains: vocabulary_ids

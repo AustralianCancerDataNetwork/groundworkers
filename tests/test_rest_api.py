@@ -302,6 +302,7 @@ def test_sequential_rest_calls_use_one_loop_for_the_shared_embedding_model(monke
             "retrieval_notes": ["semantic retrieval from omop-emb"],
             "requested": 2,
             "returned": 0,
+            "dropped_not_in_vocabulary": 0,
         }
         assert payload["warnings"] == [
             "Embedding channel returned 0 of 2 requested results."

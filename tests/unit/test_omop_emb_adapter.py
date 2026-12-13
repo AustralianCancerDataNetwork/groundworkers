@@ -145,6 +145,12 @@ def test_search_uses_configured_model_backend_and_serialises_matches(monkeypatch
     monkeypatch.setattr(adapter, "_build_reader", lambda _: reader)
     monkeypatch.setattr(adapter, "_build_concept_filter", lambda **kwargs: kwargs)
 
+    def nearest(**kwargs):
+        reader.calls.append(kwargs)
+        return ((nearest_match(),),)
+
+    monkeypatch.setattr(reader, "get_nearest_concepts", nearest)
+
     result = adapter.search(
         query="hypertension",
         limit=7,
@@ -174,22 +180,20 @@ def test_search_uses_configured_model_backend_and_serialises_matches(monkeypatch
                 "is_active": True,
             }
         ],
+        "dropped_not_in_vocabulary": 0,
     }
-    assert reader.calls == [
-        {
-            "query_texts": ("hypertension",),
-            "model_backend": backend,
-            "concept_filter": {
-                "domain": "Condition",
-                "vocabulary": "SNOMED",
-                "standard_only": True,
-                "active_only": True,
-            },
-            "batch_size": None,
-            "k": 7,
-            "faiss_index_config": None,
-        }
-    ]
+    (call,) = reader.calls
+    np.testing.assert_allclose(call["query_embedding"], [[0.1, 0.2, 0.3]], rtol=1e-6)
+    assert {key: value for key, value in call.items() if key != "query_embedding"} == {
+        "concept_filter": {
+            "domain": "Condition",
+            "vocabulary": "SNOMED",
+            "standard_only": True,
+            "active_only": True,
+        },
+        "k": 7,
+        "faiss_index_config": None,
+    }
     assert backend.calls == [
         {
             "texts": ["hypertension"],
@@ -602,3 +606,224 @@ def test_resolve_model_name_uses_registry_record(monkeypatch):
     )
 
     assert adapter.resolve_model_name() == "resolved-model"
+
+
+# --- Hits missing from the served vocabulary ---------------------------------
+#
+# An embedding store can hold vectors for concepts the CDM lacks (a delta
+# vocabulary embedded once and shipped to sites that do not install it). The
+# fake store below ranks such "ghost" ids among real ones; the vocabulary check
+# knows only the real ids.
+
+GHOST_VOCABULARY = "SNOMED CAP"
+
+
+def ghost(concept_id: int) -> SimpleNamespace:
+    match = nearest_match(concept_id=concept_id)
+    match.concept_name = None
+    match.vocabulary_id = GHOST_VOCABULARY
+    return match
+
+
+def real(concept_id: int) -> SimpleNamespace:
+    match = nearest_match(concept_id=concept_id)
+    match.concept_name = f"Concept {concept_id}"
+    return match
+
+
+class RankedReader(StubReader):
+    """A store that returns the first k of a fixed ranking for each query.
+
+    The first element of a query vector names the ranking it reads, so a
+    re-search of a subset of the queries still finds the right rows.
+    """
+
+    def __init__(self, *rankings: list[SimpleNamespace]) -> None:
+        super().__init__()
+        self.rankings = rankings
+
+    def get_nearest_concepts(self, query_embedding, **kwargs):
+        rows = [int(vector[0]) for vector in np.asarray(query_embedding)]
+        self.calls.append({"rows": rows, **kwargs})
+        return tuple(tuple(self.rankings[row][: kwargs["k"]]) for row in rows)
+
+    def ks(self) -> list[int]:
+        return [call["k"] for call in self.calls if "k" in call]
+
+
+class RecordingVocabulary:
+    def __init__(self, concept_ids: set[int]) -> None:
+        self.concept_ids = concept_ids
+        self.lookups: list[tuple[int, ...]] = []
+
+    def __call__(self, concept_ids: tuple[int, ...]) -> set[int]:
+        self.lookups.append(concept_ids)
+        return set(concept_ids) & self.concept_ids
+
+
+def vocabulary_adapter(monkeypatch, reader, vocabulary, *, queries: int = 1):
+    vectors = tuple((float(row), 0.0, 0.0) for row in range(queries))
+    adapter = build_adapter(model_backend=StubModelBackend(vectors=vectors))
+    monkeypatch.setattr(adapter, "_resolve_model_record", lambda _: model_record())
+    monkeypatch.setattr(adapter, "_build_reader", lambda _: reader)
+    monkeypatch.setattr(adapter, "_vocabulary_check", lambda: vocabulary)
+    return adapter
+
+
+def run_search(adapter, mode: str, limit):
+    filters = (limit, None, None, False, True, None)
+    if mode == "sync":
+        return adapter.search("ALK rearrangement", *filters)
+    return asyncio.run(adapter.async_search("ALK rearrangement", *filters))
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("limit", [3, CandidateSearchLimits(valid=3, standard=3)])
+def test_search_drops_ghosts_and_backfills_to_k_in_store_order(
+    monkeypatch, mode, limit
+):
+    ranking = [ghost(901), real(1), ghost(902), real(2), ghost(903), real(3), real(4)]
+    reader = RankedReader(ranking)
+    vocabulary = RecordingVocabulary({1, 2, 3, 4})
+    adapter = vocabulary_adapter(monkeypatch, reader, vocabulary)
+
+    result = run_search(adapter, mode, limit)
+
+    assert result["results"] == [
+        OmopEmbAdapter._serialise_nearest_match(match) for match in ranking if match.concept_name
+    ][:3]
+    assert result["dropped_not_in_vocabulary"] == 3
+    # One page of k, then one re-search with k grown fourfold.
+    assert reader.ks() == [3, 12]
+    # One batched lookup per page, each asking only for ids not seen before.
+    assert vocabulary.lookups == [(1, 901, 902), (2, 3, 4, 903)]
+
+
+def test_ghost_free_store_searches_once_and_matches_unchecked_search(monkeypatch):
+    ranking = [real(5), real(3), real(9)]
+    checked = vocabulary_adapter(
+        monkeypatch, RankedReader(ranking), RecordingVocabulary({3, 5, 9})
+    )
+    unchecked = vocabulary_adapter(monkeypatch, RankedReader(ranking), None)
+
+    with_check = checked.search("query", 3, None, None, False, True, None)
+    without_check = unchecked.search("query", 3, None, None, False, True, None)
+
+    assert with_check == without_check
+    assert [row["concept_id"] for row in with_check["results"]] == [5, 3, 9]
+    assert with_check["dropped_not_in_vocabulary"] == 0
+    assert checked._build_reader(None).ks() == [3]
+
+
+def test_vocabulary_backfill_stops_at_the_fetch_cap(monkeypatch):
+    import groundworkers.adapters._vocabulary_search as vocabulary_search
+
+    monkeypatch.setattr(vocabulary_search, "VOCABULARY_FETCH_CAP", 20)
+    ranking = [ghost(900 + index) for index in range(30)] + [real(1), real(2)]
+    reader = RankedReader(ranking)
+    adapter = vocabulary_adapter(monkeypatch, reader, RecordingVocabulary({1, 2}))
+
+    result = adapter.search("query", 2, None, None, False, True, None)
+
+    assert reader.ks() == [2, 8, 20]
+    assert result["results"] == []
+    assert result["dropped_not_in_vocabulary"] == 20
+
+
+def test_short_store_row_is_not_searched_again(monkeypatch):
+    reader = RankedReader([ghost(901), real(1)])
+    adapter = vocabulary_adapter(monkeypatch, reader, RecordingVocabulary({1}))
+
+    result = adapter.search("query", 5, None, None, False, True, None)
+
+    assert reader.ks() == [5]
+    assert [row["concept_id"] for row in result["results"]] == [1]
+    assert result["dropped_not_in_vocabulary"] == 1
+
+
+def test_batch_searches_again_only_for_queries_that_lost_slots(monkeypatch):
+    reader = RankedReader(
+        [real(1), real(2), real(5)],
+        [ghost(901), ghost(902), real(3), real(4)],
+    )
+    adapter = vocabulary_adapter(
+        monkeypatch, reader, RecordingVocabulary({1, 2, 3, 4, 5}), queries=2
+    )
+
+    result = asyncio.run(
+        adapter.async_search_batch(["first", "second"], 2, None, None, False, True)
+    )
+
+    assert [[row["concept_id"] for row in rows] for rows in result["results"]] == [
+        [1, 2],
+        [3, 4],
+    ]
+    assert result["dropped_not_in_vocabulary"] == [0, 2]
+    assert [(call["rows"], call["k"]) for call in reader.calls] == [([0, 1], 2), ([1], 8)]
+
+
+def test_neighbours_drop_ghosts_but_do_not_count_the_query_concept(monkeypatch):
+    reader = RankedReader([real(111), ghost(901), real(222), real(333)])
+    adapter = vocabulary_adapter(
+        monkeypatch, reader, RecordingVocabulary({111, 222, 333})
+    )
+
+    result = adapter.get_neighbours(111, 2)
+
+    assert [row["concept_id"] for row in result["results"]] == [222, 333]
+    assert result["dropped_not_in_vocabulary"] == 1
+    assert reader.ks() == [3, 12]
+
+
+def test_dropped_hits_are_logged_once_with_their_vocabularies(monkeypatch, caplog):
+    reader = RankedReader([ghost(901), ghost(902), real(1)])
+    adapter = vocabulary_adapter(monkeypatch, reader, RecordingVocabulary({1}))
+
+    with caplog.at_level("INFO", logger="groundworkers.adapters._vocabulary_search"):
+        adapter.search("query", 1, None, None, False, True, None)
+
+    (record,) = [r for r in caplog.records if "not in the CDM" in r.getMessage()]
+    assert record.levelname == "INFO"
+    assert "dropped 2 embedding hits" in record.getMessage()
+    assert GHOST_VOCABULARY in record.getMessage()
+
+
+def test_vocabulary_lookup_reads_the_concept_table_in_batches(monkeypatch):
+    from oa_configurator import Role
+    from sqlalchemy import create_engine, event
+    from sqlalchemy.orm import sessionmaker
+
+    import groundworkers.adapters._vocabulary_search as vocabulary_search
+
+    engine = create_engine("duckdb:///:memory:").execution_options(
+        schema_translate_map={Role.VOCAB.value: "terms"}
+    )
+    with engine.begin() as connection:
+        connection.exec_driver_sql("create schema terms")
+        connection.exec_driver_sql("create table terms.concept (concept_id integer)")
+        connection.exec_driver_sql("insert into terms.concept values (1), (2), (3)")
+    statements: list[str] = []
+    event.listen(
+        engine,
+        "before_cursor_execute",
+        lambda _conn, _cursor, statement, *_: statements.append(statement),
+    )
+    monkeypatch.setattr(vocabulary_search, "_VOCABULARY_LOOKUP_CHUNK", 3)
+
+    found = vocabulary_search.concept_ids_in_vocabulary(sessionmaker(engine), (1, 2, 3, 99))
+
+    assert found == {1, 2, 3}
+    assert len(statements) == 2
+
+
+def test_vocabulary_lookup_failure_is_a_backend_error():
+    from groundworkers.adapters._vocabulary_search import concept_ids_in_vocabulary
+
+    def broken_session():
+        raise RuntimeError("database is gone")
+
+    with pytest.raises(GroundworkersError) as caught:
+        concept_ids_in_vocabulary(broken_session, (1,))
+
+    assert caught.value.code == "BACKEND_UNAVAIL"
+    assert "database is gone" not in caught.value.message

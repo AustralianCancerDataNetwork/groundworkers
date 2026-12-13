@@ -10,7 +10,7 @@ from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapte
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.params import ResultLimit
-from groundworkers.base.results import embedding_result_count
+from groundworkers.base.results import EmbeddingResultCount, embedding_result_count
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.base.workers import run_blocking, run_in_worker
 from groundworkers.services.mapping import (
@@ -83,6 +83,26 @@ async def _search_embedding_candidates(
         if warning:
             result.setdefault("warnings", []).append(warning)
     return result
+
+
+def _batch_result_counts(
+    limit: int, queries: list[str], result: dict[str, Any]
+) -> list[EmbeddingResultCount]:
+    """Count each query's results, moving its drop count into the count entry."""
+    warnings = result.setdefault("warnings", [])
+    dropped = result.pop("dropped_not_in_vocabulary", None) or [0] * len(queries)
+    return [
+        embedding_result_count(
+            limit,
+            len(rows),
+            warnings,
+            label=f"query {index} ({query!r})",
+            dropped_not_in_vocabulary=count,
+        )
+        for index, (query, rows, count) in enumerate(
+            zip(queries, result["results"], dropped, strict=True), start=1
+        )
+    ]
 
 
 def register_embedding_resources(
@@ -215,7 +235,10 @@ def register_embedding_tools(
             return exc.to_dict()
         result.update(
             embedding_result_count(
-                limit, len(result["results"]), result.setdefault("warnings", [])
+                limit,
+                len(result["results"]),
+                result.setdefault("warnings", []),
+                dropped_not_in_vocabulary=result.pop("dropped_not_in_vocabulary", 0),
             )
         )
         return result
@@ -280,15 +303,7 @@ def register_embedding_tools(
                 )
         except GroundworkersError as exc:
             return exc.to_dict()
-        warnings = result.setdefault("warnings", [])
-        result["result_counts"] = [
-            embedding_result_count(
-                limit, len(rows), warnings, label=f"query {index} ({query!r})"
-            )
-            for index, (query, rows) in enumerate(
-                zip(queries, result["results"], strict=True), start=1
-            )
-        ]
+        result["result_counts"] = _batch_result_counts(limit, queries, result)
         return result
 
     @server.tool(

@@ -25,7 +25,7 @@ The MCP surface is organized by the job a caller is trying to do. Core vocabular
 
 | Group | Tools | Availability |
 |---|---|---|
-| Concept | `concept_get`, `concept_by_code`, `concept_ancestors`, `concept_descendants`, `concept_relationships`, `concept_equivalency_path`, `concept_path`, `concept_neighbors`, `concept_associations`, `concept_extended_inheritance`, `concept_map_to_standard` | CDM and graph runtime |
+| Concept | `concept_get`, `concept_by_code`, `concept_list`, `concept_ancestors`, `concept_descendants`, `concept_relationships`, `concept_equivalency_path`, `concept_path`, `concept_neighbors`, `concept_associations`, `concept_extended_inheritance`, `concept_map_to_standard` | CDM and graph runtime |
 | Resolver | `concept_ground` | Graph runtime |
 | Search | `concept_search_exact`, `concept_search_fulltext`, `concept_navigate_to_standard` | CDM vocabulary runtime |
 | Mapping | `concept_search_normalized`, `concept_candidate_bundle`, `concept_nearest_standard_ancestor`, `concept_shared_standard_ancestor`, `concept_mapping_context`, `concept_map_to_value`, `concept_resolve_mapping_expression`, `mapping_evaluate_candidates` | CDM runtime; some operations also require graph or embeddings |
@@ -45,7 +45,7 @@ Tools can belong to several toolsets. `groundworkers --describe` lists each tool
 | Name | Purpose |
 |---|---|
 | `system` | Deployment status and vocabulary catalogue; always registered. |
-| `lookup` | Fetch a concept by id or by vocabulary code. |
+| `lookup` | Fetch a concept by id or by vocabulary code, or list concepts by vocabulary, domain and class. |
 | `search` | Find candidate concepts for text. |
 | `mapping` | Source-to-standard mapping workflow: candidates, mapping context, hierarchy checks, standard targets. |
 | `mapping_advanced` | Less common mapping utilities: mapping by vocabulary code, value mapping, mapping expressions, shared standard ancestors. |

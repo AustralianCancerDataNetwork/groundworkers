@@ -46,12 +46,12 @@ A tool reply must fit in 64 KB (65,536 bytes, `TOOL_RESPONSE_BUDGET_BYTES` in `g
 
 A tool with a `ToolReply` result model reports a size cut as `truncation` with `reason: response_size`.
 
-Most tools without a result model mark a size cut with a boolean `size_limited` field. It is `false` when nothing was cut and `true` when the reply was cut to fit. These tools set it:
+Most tools without a `ToolReply` result model mark a size cut with a boolean `size_limited` field. It is `false` when nothing was cut and `true` when the reply was cut to fit. These tools set it:
 
 | Tool | What is cut | Other fields set by a cut |
 |---|---|---|
 | `concept_ancestors` | The farthest ancestors | `selection_complete: false` |
-| `concept_descendants` | The last rows of the page | `returned`, `truncated`, `next_offset` |
+| `concept_descendants`, `concept_list` | The last rows of the page | `returned`, `truncated`, `next_offset` |
 | `concept_relationships` | The same number of trailing rows in each direction | `returned`, `truncated` |
 | `concept_mapping_context` | `neighbors`, then `embedding_neighbors`, then `descendants`, then `ancestors` | A warning naming each cut list; `truncated` in a cut ancestor or descendant scope |
 | `concept_path`, `concept_equivalency_path` | Whole paths from the end; the shortest paths stay first | `returned` (`total` still counts every path found) |

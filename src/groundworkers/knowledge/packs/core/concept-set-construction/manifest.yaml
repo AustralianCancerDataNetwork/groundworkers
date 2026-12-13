@@ -1,0 +1,29 @@
+name: concept-set-construction
+layer: core
+version: "0.2"
+shareability: public
+scope_summary: >
+  Building an OMOP concept set, phenotype or value set expression
+  (ATLAS/Circe items with include_descendants and is_excluded): start from
+  the standard concept that names the idea, with descendants; exclude only
+  branches you have inspected; keep unchecked branches in. Not for mapping
+  one source code to one concept.
+
+mechanisms:
+  - context-inject
+
+applicability:
+  always: false
+  domains:
+    - Condition
+    - Drug
+    - Measurement
+    - Procedure
+    - Observation
+    - Device
+
+see_also:
+  - standard-concept-preference
+  - domain-routing
+  - drug-concept-granularity
+  - history-of-event

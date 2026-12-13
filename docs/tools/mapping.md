@@ -96,7 +96,7 @@ Representative response sections:
 - `warnings`
 
 In MCP, a lexical channel looks like `{"available": true, "count": 2}`. The embedding channel
-looks like `{"available": true, "requested": 5, "returned": 2}` when it finds two of five requested candidates. An available embedding channel adds a warning when it returns fewer candidates than requested. A short list can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. An unavailable channel reports zero returned candidates and a warning with the reason it could not run.
+looks like `{"available": true, "requested": 5, "returned": 2, "dropped_not_in_vocabulary": 0}` when it finds two of five requested candidates. An available embedding channel adds a warning when it returns fewer candidates than requested. A short list can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. An unavailable channel reports zero returned candidates and a warning with the reason it could not run. `dropped_not_in_vocabulary` counts embedding hits removed because the CDM has no `concept` row for them; see [Concepts missing from the CDM](embedding.md#concepts-missing-from-the-cdm). With `standard_only=true` or `parent_ids`, the channel searches a wider neighbour window before filtering, and the count covers that window, so it can exceed `requested`.
 
 Channel counts apply before the merged-list limit. With `standard_only=true`, they reflect
 post-filtering, deduplication within each channel, and `per_channel_limit`. The direct Python

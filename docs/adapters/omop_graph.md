@@ -28,6 +28,7 @@ It does not own caller-facing policy such as hierarchy-walk packaging, grounding
 | `get_vocabulary_catalogue()` | `system_vocabulary_catalogue` |
 | `canonicalize_domain(domain)` | `ConceptGroundingService` |
 | `embedding_resolver_active` | `ConceptGroundingService` |
+| `embedding_resolver()` | `ConceptGroundingService` tier plan |
 | `is_available()` | `system_status` |
 | `probe()` | `system_status` |
 
@@ -79,6 +80,14 @@ non-standard concept has no table ancestry by default unless it is standardised.
 Unknown concept IDs become `NOT_FOUND` errors. Groundworkers' batched ancestry
 methods retain their stored minimum and maximum separation values, including
 distinct zero-distance rows.
+
+omop-graph's `EmbeddingResolver` takes the k nearest stored vectors and then
+keeps only the concepts its CDM holds. Vectors for concepts the CDM lacks, such
+as a delta vocabulary that this site does not install, use up k and can leave
+the embedding tier empty. Until omop-graph searches past them itself,
+`embedding_resolver()` returns a temporary subclass in
+`adapters/_omop_graph_embedding.py` that drops them and searches again, using
+the same helper as the embedding tools (`adapters/_vocabulary_search.py`).
 
 The graph's default edge filter omits METADATA relationships. An explicit kind
 filter can request them. Path depth bounds the whole path, and deprecated

@@ -1,7 +1,7 @@
 {
   "toolsets": {
     "system": "Deployment status and vocabulary catalogue; always registered.",
-    "lookup": "Fetch a concept by id or by vocabulary code.",
+    "lookup": "Fetch a concept by id or by vocabulary code, or list concepts by vocabulary, domain and class.",
     "search": "Find candidate concepts for text.",
     "mapping": "Source-to-standard mapping workflow: candidates, mapping context, hierarchy checks, standard targets.",
     "mapping_advanced": "Less common mapping utilities: mapping by vocabulary code, value mapping, mapping expressions, shared standard ancestors.",
@@ -23,6 +23,9 @@
       "lookup"
     ],
     "concept_by_code": [
+      "lookup"
+    ],
+    "concept_list": [
       "lookup"
     ],
     "concept_ground": [

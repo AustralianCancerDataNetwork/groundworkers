@@ -4,6 +4,7 @@ import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -14,12 +15,20 @@ from omop_emb import (
     EmbeddingRole,
     IndexConfig,
     MetricType,
-    NearestConceptMatch,
 )
 from omop_emb.backends import EmbeddingStoreReader
 from omop_llm import ModelBackend
 from sqlalchemy.orm import Session
 
+from groundworkers.adapters._vocabulary_search import (
+    KnownConceptIds,
+    MatchRows,
+    NearestSearch,
+    VocabularySearch,
+    concept_ids_in_vocabulary,
+    log_dropped_hits,
+    nearest_in_vocabulary,
+)
 from groundworkers.base.concept_payload import serialise_nearest_match
 from groundworkers.base.errors import GroundworkersError, embedding_store_error
 from groundworkers.base.lazy import LazyValue
@@ -233,16 +242,22 @@ class OmopEmbAdapter:
             )
 
         vector = np.asarray(vectors[concept_id], dtype=float).reshape(1, -1)
-        raw = reader.get_nearest_concepts(
+        found = _search_embeddings(
+            reader,
             query_embedding=vector,
             concept_filter=self._build_concept_filter(
                 standard_only=standard_only,
                 active_only=active_only,
             ),
-            k=limit + 1,
+            limit=limit + 1,
             faiss_index_config=record.index_config,
+            known_concept_ids=self._vocabulary_check(),
         )
-        matches = raw[0] if raw else ()
+        matches = found.rows[0] if found.rows else ()
+        dropped = tuple(
+            hit for hit in found.dropped[0] if hit.concept_id != concept_id
+        )
+        log_dropped_hits("embedding_neighbours", (dropped,))
         results = [
             self._serialise_nearest_match(match)
             for match in matches
@@ -252,6 +267,7 @@ class OmopEmbAdapter:
             "query_concept_id": concept_id,
             "model_name": record.model_name,
             "results": results,
+            "dropped_not_in_vocabulary": len(dropped),
         }
 
     def search(
@@ -276,24 +292,16 @@ class OmopEmbAdapter:
             active_only=active_only,
         )
         try:
-            if isinstance(limit, int):
-                raw = reader.get_nearest_concepts_from_query_texts(
-                    query_texts=(query,),
-                    model_backend=model_backend,
-                    concept_filter=concept_filter,
-                    k=limit,
-                    faiss_index_config=record.index_config,
-                )
-            else:
-                raw = _search_embeddings(
-                    reader,
-                    query_embedding=EmbeddingReaderInterface.generate_embeddings(
-                        model_backend, (query,), role=EmbeddingRole.QUERY
-                    ),
-                    concept_filter=concept_filter,
-                    limit=limit,
-                    faiss_index_config=record.index_config,
-                )
+            found = _search_embeddings(
+                reader,
+                query_embedding=EmbeddingReaderInterface.generate_embeddings(
+                    model_backend, (query,), role=EmbeddingRole.QUERY
+                ),
+                concept_filter=concept_filter,
+                limit=limit,
+                faiss_index_config=record.index_config,
+                known_concept_ids=self._vocabulary_check(),
+            )
         except GroundworkersError:
             raise
         except Exception as exc:
@@ -306,12 +314,7 @@ class OmopEmbAdapter:
                 "BACKEND_UNAVAIL",
                 "The configured embedding model could not encode the query.",
             ) from exc
-        matches = raw[0] if raw else ()
-        return {
-            "query_text": query,
-            "model_name": record.model_name,
-            "results": [self._serialise_nearest_match(match) for match in matches],
-        }
+        return self._single_search_payload(query, record.model_name, found)
 
     def encode(self, text: str, model_name: str | None) -> dict[str, Any]:
         """Encode text with the configured model backend."""
@@ -377,13 +380,14 @@ class OmopEmbAdapter:
                 [query],
                 role=EmbeddingRole.QUERY,
             )
-            raw = await run_blocking(
+            found = await run_blocking(
                 _search_embeddings,
                 reader,
                 query_embedding=_embedding_array(vectors, expected_rows=1),
                 concept_filter=concept_filter,
                 limit=limit,
                 faiss_index_config=record.index_config,
+                known_concept_ids=self._vocabulary_check(),
             )
         except GroundworkersError:
             raise
@@ -397,12 +401,7 @@ class OmopEmbAdapter:
                 "BACKEND_UNAVAIL",
                 "The configured embedding model could not encode the query.",
             ) from exc
-        matches = raw[0] if raw else ()
-        return {
-            "query_text": query,
-            "model_name": record.model_name,
-            "results": [self._serialise_nearest_match(match) for match in matches],
-        }
+        return self._single_search_payload(query, record.model_name, found)
 
     async def async_search_batch(
         self,
@@ -448,13 +447,14 @@ class OmopEmbAdapter:
             query_embeddings = _embedding_array(vectors, expected_rows=len(queries))
             # Database/FAISS search is synchronous in omop-emb. Keep it off the
             # event loop while the provider-facing part remains natively async.
-            raw = await run_in_worker(
+            found = await run_in_worker(
                 _search_embeddings,
                 reader,
                 query_embedding=query_embeddings,
                 concept_filter=concept_filter,
                 limit=limit,
                 faiss_index_config=record.index_config,
+                known_concept_ids=self._vocabulary_check(),
             )
         except GroundworkersError:
             raise
@@ -469,19 +469,21 @@ class OmopEmbAdapter:
                 "The configured embedding model could not search the batch.",
             ) from exc
 
-        if len(raw) != len(queries):
+        if len(found.rows) != len(queries):
             raise GroundworkersError(
                 "BACKEND_UNAVAIL",
                 "The embedding index returned misaligned batch results.",
             )
 
+        log_dropped_hits("embedding_search_batch", found.dropped)
         return {
             "query_texts": queries,
             "model_name": record.model_name,
             "results": [
                 [self._serialise_nearest_match(match) for match in matches]
-                for matches in raw
+                for matches in found.rows
             ],
+            "dropped_not_in_vocabulary": [len(row) for row in found.dropped],
         }
 
     async def async_encode(
@@ -578,6 +580,26 @@ class OmopEmbAdapter:
                 if np.isfinite(score):
                     scores[concept_id] = score
         return scores
+
+    def _vocabulary_check(self) -> KnownConceptIds | None:
+        """CDM membership check for embedding hits; ``None`` without a CDM."""
+
+        factory = self._cdm_session_factory
+        if factory is None:
+            return None
+        return partial(concept_ids_in_vocabulary, factory)
+
+    def _single_search_payload(
+        self, query: str, model_name: str, found: VocabularySearch
+    ) -> dict[str, Any]:
+        log_dropped_hits("embedding_search", found.dropped)
+        matches = found.rows[0] if found.rows else ()
+        return {
+            "query_text": query,
+            "model_name": model_name,
+            "results": [self._serialise_nearest_match(match) for match in matches],
+            "dropped_not_in_vocabulary": len(found.dropped[0]),
+        }
 
     def _get_backend(self) -> EmbeddingStoreReader:
         try:
@@ -712,25 +734,32 @@ def _search_embeddings(
     concept_filter: EmbeddingConceptFilter,
     limit: int | CandidateSearchLimits,
     faiss_index_config: IndexConfig | None,
-) -> tuple[tuple[NearestConceptMatch, ...], ...]:
+    known_concept_ids: KnownConceptIds | None = None,
+) -> VocabularySearch:
+    def nearest(filter_: EmbeddingConceptFilter) -> NearestSearch:
+        def search(vectors: np.ndarray, k: int) -> MatchRows:
+            return reader.get_nearest_concepts(
+                query_embedding=vectors,
+                concept_filter=filter_,
+                k=k,
+                faiss_index_config=faiss_index_config,
+            )
+
+        return search
+
     if isinstance(limit, int):
-        return reader.get_nearest_concepts(
-            query_embedding=query_embedding,
-            concept_filter=concept_filter,
-            k=limit,
-            faiss_index_config=faiss_index_config,
+        return nearest_in_vocabulary(
+            nearest(concept_filter), query_embedding, limit, known_concept_ids
         )
 
     empty = ((),) * len(query_embedding)
-    candidates = (
-        reader.get_nearest_concepts(
-            query_embedding=query_embedding,
-            concept_filter=replace(concept_filter, require_standard=False),
-            k=limit.valid,
-            faiss_index_config=faiss_index_config,
-        )
-        or empty
+    valid = nearest_in_vocabulary(
+        nearest(replace(concept_filter, require_standard=False)),
+        query_embedding,
+        limit.valid,
+        known_concept_ids,
     )
+    candidates = valid.rows or empty
     if len(candidates) != len(query_embedding):
         raise GroundworkersError(
             "BACKEND_UNAVAIL", "The embedding index returned misaligned batch results."
@@ -752,33 +781,37 @@ def _search_embeddings(
         < limit.standard
     ]
     backfill_by_index = {}
+    dropped_by_index = {}
     if backfill_indices:
         vectors = (
             query_embedding
             if len(backfill_indices) == len(query_embedding)
             else query_embedding[backfill_indices]
         )
-        backfill = reader.get_nearest_concepts(
-            query_embedding=vectors,
-            concept_filter=concept_filter,
-            k=limit.standard,
-            faiss_index_config=faiss_index_config,
+        backfill = nearest_in_vocabulary(
+            nearest(concept_filter), vectors, limit.standard, known_concept_ids
         )
-        if backfill:
-            if len(backfill) != len(backfill_indices):
+        if backfill.rows:
+            if len(backfill.rows) != len(backfill_indices):
                 raise GroundworkersError(
                     "BACKEND_UNAVAIL",
                     "The embedding index returned misaligned batch results.",
                 )
-            backfill_by_index = dict(zip(backfill_indices, backfill, strict=True))
+            backfill_by_index = dict(zip(backfill_indices, backfill.rows, strict=True))
+        dropped_by_index = dict(zip(backfill_indices, backfill.dropped, strict=True))
 
     merged = []
+    dropped = []
     for index, hits in enumerate(candidates):
         rows = {hit.concept_id: hit for hit in hits}
         for hit in backfill_by_index.get(index, ()):
             rows.setdefault(hit.concept_id, hit)
         merged.append(tuple(rows.values()))
-    return tuple(merged)
+        ghosts = {hit.concept_id: hit for hit in valid.dropped[index]}
+        for hit in dropped_by_index.get(index, ()):
+            ghosts.setdefault(hit.concept_id, hit)
+        dropped.append(tuple(ghosts.values()))
+    return VocabularySearch(tuple(merged), tuple(dropped))
 
 
 def _raise_embedding_store_error(exc: BaseException) -> None:

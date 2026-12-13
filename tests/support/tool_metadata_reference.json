@@ -119,6 +119,19 @@
     ],
     "writes_to": null
   },
+  "concept_list": {
+    "cost_class": "scan",
+    "data_class": "vocabulary",
+    "effect_class": "read",
+    "record_level_input": false,
+    "required_backends": [
+      "omop_graph"
+    ],
+    "toolsets": [
+      "lookup"
+    ],
+    "writes_to": null
+  },
   "concept_map_to_standard": {
     "cost_class": "point",
     "data_class": "vocabulary",

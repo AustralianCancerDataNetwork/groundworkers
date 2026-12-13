@@ -46,11 +46,12 @@ By default `standard_only` and `active_only` are both `true`, matching the parti
   "model_name": "qwen3-embedding:0.6b",
   "results": [
     {"concept_id": ..., "concept_name": "...", "similarity": 0.943, "is_standard": true, "is_active": true}
-  ]
+  ],
+  "dropped_not_in_vocabulary": 0
 }
 ```
 
-Returns `NOT_FOUND` if the concept is not present in the embedding index.
+Returns `NOT_FOUND` if the concept is not present in the embedding index. `dropped_not_in_vocabulary` is described in [Concepts missing from the CDM](#concepts-missing-from-the-cdm); the query concept itself is never counted.
 
 ## `embedding_search`
 
@@ -69,7 +70,7 @@ Encodes a text query on the fly and returns the nearest concepts by vector simil
 
 All parameters except `query` are optional.
 
-Compare `returned` with `requested` before treating a short list as evidence that nothing fits. `requested` is the effective limit (1–50), and `returned` counts the results after filtering. A short list adds a warning. It can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results.
+Compare `returned` with `requested` before treating a short list as evidence that nothing fits. `requested` is the effective limit (1–50), and `returned` counts the results after filtering. A short list adds a warning. It can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. `dropped_not_in_vocabulary` counts hits removed because the CDM lacks them; see [Concepts missing from the CDM](#concepts-missing-from-the-cdm).
 
 With `standard_only=true`, search can retrieve non-standard concepts and then replace them with standard OMOP `Maps to` targets in the requested domain. Mapped candidates identify their source and embedding similarity in `reached_via`. A warning names up to three targets outside the requested domain. A standard-only lookup adds candidates if the wider search found fewer distinct in-domain standard hits than the requested `limit`.
 
@@ -97,7 +98,15 @@ Encodes and searches multiple query strings in one provider/index operation. The
 
 All queries in a call share the same domain, vocabulary, configured model, and concept filters. Partition queries before calling when those constraints differ. The MCP wrapper accepts at most 256 queries; `batch_size` is the provider batch size and is bounded to 1–128.
 
-With `standard_only=true`, each query uses the same post-filter as `embedding_search`. `result_counts[i]` gives `requested` and `returned` for `results[i]`. The batch returns a flat `warnings` list, even when empty. Each warning begins with the query's one-based position and text.
+With `standard_only=true`, each query uses the same post-filter as `embedding_search`. `result_counts[i]` gives `requested`, `returned` and `dropped_not_in_vocabulary` for `results[i]`. The batch returns a flat `warnings` list, even when empty. Each warning begins with the query's one-based position and text.
+
+## Concepts missing from the CDM
+
+The vector store is a separate database from the CDM. It can hold vectors for concepts that the served CDM has no `concept` row for, for example when the store was built with a delta vocabulary that this site does not install. The search tools drop those hits and search again with a larger k, up to 1,000, until the requested number of concepts in the CDM is found or the store has no more matches. The order and scores of the remaining hits are unchanged.
+
+`dropped_not_in_vocabulary` is the number of dropped hits that ranked ahead of the last returned result. Each one would otherwise have taken a result slot. A non-zero count means the store and the CDM were built from different vocabulary releases. The server also logs the count and the dropped hits' vocabulary IDs at INFO level.
+
+The `concept_candidate_bundle` embedding channel drops these hits in the same way and reports `dropped_not_in_vocabulary` in its channel summary. The embedding tier of `concept_ground` drops them too, without reporting a count.
 
 ## `embedding_encode`
 

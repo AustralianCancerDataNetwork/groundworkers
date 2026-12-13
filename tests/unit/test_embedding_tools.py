@@ -233,6 +233,7 @@ def test_embedding_search_passes_bounded_limit_and_filters():
         "model_name": "demo-model",
         "requested": 50,
         "returned": 1,
+        "dropped_not_in_vocabulary": 0,
         "warnings": ["Embedding search returned 1 of 50 requested results."],
         "results": [
             {
@@ -290,7 +291,7 @@ def test_embedding_search_batch_passes_bounded_limit_and_filters():
         "query_texts": ["hypertension", "diabetes"],
         "model_name": "demo-model",
         "results": [[], []],
-        "result_counts": [{"requested": 50, "returned": 0}] * 2,
+        "result_counts": [{"requested": 50, "returned": 0, "dropped_not_in_vocabulary": 0}] * 2,
         "warnings": [
             "query 1 ('hypertension') returned 0 of 50 requested results.",
             "query 2 ('diabetes') returned 0 of 50 requested results.",
@@ -452,7 +453,7 @@ def test_standard_embedding_batch_maps_once_and_aligns_each_query_warning():
         "query 1 ('first') returned 1 of 10 requested results.",
         "query 2 ('second') returned 1 of 10 requested results.",
     ]
-    assert result["result_counts"] == [{"requested": 10, "returned": 1}] * 2
+    assert result["result_counts"] == [{"requested": 10, "returned": 1, "dropped_not_in_vocabulary": 0}] * 2
 
 
 def test_embedding_batch_reports_result_counts_in_query_order():
@@ -472,8 +473,8 @@ def test_embedding_batch_reports_result_counts_in_query_order():
     )
 
     assert result["result_counts"] == [
-        {"requested": 1, "returned": 0},
-        {"requested": 1, "returned": 1},
+        {"requested": 1, "returned": 0, "dropped_not_in_vocabulary": 0},
+        {"requested": 1, "returned": 1, "dropped_not_in_vocabulary": 0},
     ]
     assert result["warnings"] == [
         "query 1 ('first') returned 0 of 1 requested results."

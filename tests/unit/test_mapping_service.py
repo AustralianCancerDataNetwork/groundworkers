@@ -437,6 +437,8 @@ class StubEmbAdapter:
                     "is_active": True,
                 }
             ],
+            # Hits the store held for concepts this CDM lacks.
+            "dropped_not_in_vocabulary": 2,
         }
 
     def get_neighbours(self, concept_id: int, limit: int, model_name: str | None):
@@ -516,8 +518,16 @@ def test_concept_candidate_bundle_combines_channels_and_standard_mappings():
 
     assert set(result["channels"]) >= {"exact", "normalized", "fulltext", "embedding"}
     embedding = result["channels"]["embedding"]
-    assert set(embedding) == {"available", "results", "retrieval_notes", "requested", "returned"}
+    assert set(embedding) == {
+        "available",
+        "results",
+        "retrieval_notes",
+        "requested",
+        "returned",
+        "dropped_not_in_vocabulary",
+    }
     assert (embedding["requested"], embedding["returned"]) == (10, 1)
+    assert embedding["dropped_not_in_vocabulary"] == 2
     assert "Embedding channel returned 1 of 10 requested results." in result["warnings"]
     for channel in result["channels"].values():
         assert isinstance(channel["results"], list)
