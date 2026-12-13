@@ -26,6 +26,10 @@ from omop_graph.reasoning.resolvers.resolvers import (
 )
 from sqlalchemy import Text, cast, select
 
+from groundworkers.adapters._concept_set_queries import (
+    ConceptSetEntry,
+    ConceptSetMembers,
+)
 from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.adapters.omop_graph import (
     EmbeddingTierUnavailable,
@@ -188,6 +192,19 @@ class GraphService:
         if strict:
             return self._adapter.concept_views(concept_ids, strict=True)
         return self._adapter.concept_views(concept_ids)
+
+    def concept_set_members(
+        self,
+        included: Sequence[ConceptSetEntry],
+        excluded: Sequence[ConceptSetEntry],
+        *,
+        domain_id: str | None,
+        limit: int,
+    ) -> ConceptSetMembers:
+        """Resolve a concept-set expression's members in the database."""
+        return self._adapter.concept_set_members(
+            included, excluded, domain_id=domain_id, limit=limit
+        )
 
     def canonicalize_domain(self, domain: str | None) -> str | None:
         """Canonical ``domain_id``, or ``None`` if the domain is unrecognised."""
@@ -388,7 +405,9 @@ class GraphService:
         concept_key = "target_concept" if direction == "outbound" else "source_concept"
         rows = []
         for edge in edges:
-            other_id = edge["object_id"] if direction == "outbound" else edge["subject_id"]
+            other_id = (
+                edge["object_id"] if direction == "outbound" else edge["subject_id"]
+            )
             view = views.get(other_id)
             related = (
                 project_payload(view, detail="full")
@@ -511,9 +530,11 @@ class GraphService:
                     limit,
                     outbound=False,
                 )
-        other_ids = tuple(dict.fromkeys(
-            row["other_concept_id"] for rows in raw.values() for row in rows
-        ))
+        other_ids = tuple(
+            dict.fromkeys(
+                row["other_concept_id"] for rows in raw.values() for row in rows
+            )
+        )
         views = self._adapter.concept_views(other_ids)
         result.update(self._shape_classified_edges(raw, views))
         return result
@@ -525,7 +546,9 @@ class GraphService:
     ) -> dict[str, list[dict[str, Any]]]:
         shaped = {}
         for direction, rows in rows_by_direction.items():
-            concept_key = "target_concept" if direction == "outbound" else "source_concept"
+            concept_key = (
+                "target_concept" if direction == "outbound" else "source_concept"
+            )
             shaped[direction] = [
                 {
                     "relationship_id": row["relationship_id"],
@@ -684,7 +707,10 @@ class GraphService:
         source_list = self._adapter.get_concept_by_code(vocabulary_id, code)
         if not source_list:
             raise GroundworkersError(
-                "NOT_FOUND", f"Concept {vocabulary_id}:{code} was not found"
+                "NOT_FOUND",
+                f"Concept {vocabulary_id}:{code} was not found.",
+                target="concept_code",
+                hint="Verify the vocabulary and code. For a term without a verified code, use concept_candidate_bundle.",
             )
         source = source_list[0]
 
@@ -701,7 +727,9 @@ class GraphService:
             direction="out",
             active_only=True,
         )
-        mapping_edges = [e for e in edges if e["predicate_id"] in MAPPING_RELATIONSHIP_IDS]
+        mapping_edges = [
+            e for e in edges if e["predicate_id"] in MAPPING_RELATIONSHIP_IDS
+        ]
         identity_edges = [
             e for e in edges if e["predicate_kind"] == PredicateKind.IDENTITY.name
         ]
@@ -716,7 +744,9 @@ class GraphService:
             for e in identity_edges
             if e["predicate_id"] not in MAPPING_RELATIONSHIP_IDS
         ]
-        target_ids = tuple(dict.fromkeys(e["object_id"] for e in (*mapping_edges, *identity_edges)))
+        target_ids = tuple(
+            dict.fromkeys(e["object_id"] for e in (*mapping_edges, *identity_edges))
+        )
         views = self._adapter.concept_views(target_ids)
         standard_concepts = [
             views[target_id]
@@ -733,8 +763,12 @@ class GraphService:
             and views[edge["object_id"]]["standard_concept"]
         ]
         other_links = [
-            {"relationship_id": edge["predicate_id"], "target_concept": views[edge["object_id"]]}
-            for edge in other_edges if edge["object_id"] in views
+            {
+                "relationship_id": edge["predicate_id"],
+                "target_concept": views[edge["object_id"]],
+            }
+            for edge in other_edges
+            if edge["object_id"] in views
         ]
         return {
             "source": source,
@@ -770,9 +804,7 @@ class GraphService:
         for nid in data["neighbor_ids"]:
             view = views.get(nid)
             if view:
-                neighbors.append(
-                    project_payload(view, detail="full")
-                )
+                neighbors.append(project_payload(view, detail="full"))
 
         terminated_reason = data["terminated_reason"]
         return {

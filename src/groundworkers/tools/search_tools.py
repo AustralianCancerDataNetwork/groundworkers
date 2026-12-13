@@ -1,13 +1,18 @@
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
-from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
+from groundworkers.base.ancestry import PositiveConceptId
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.params import ResultLimit
-from groundworkers.base.replies import ToolReply, describe_truncation, fit_search_reply
+from groundworkers.base.replies import (
+    ToolReply,
+    describe_truncation,
+    fit_batch_reply,
+    fit_search_reply,
+)
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.services.mapping import map_search_results
 from groundworkers.services.vocab import (
@@ -26,6 +31,22 @@ class ExactSearchReply(ToolReply):
 
 class FullTextSearchReply(ExactSearchReply):
     tsvector_available: bool
+
+
+class NavigateToStandardItem(BaseModel):
+    source_concept_id: PositiveConceptId
+    source_concept_name: str | None = None
+    source_standard_concept: bool | None = None
+    source_classification_concept: bool | None = None
+    standard_concepts: list[dict[str, Any]]
+    status: Literal["ok", "no_match", "error"]
+    error: dict[str, Any] | None = None
+
+
+class NavigateToStandardReply(ToolReply):
+    item_fields = ("results",)
+
+    results: list[NavigateToStandardItem]
 
 
 def _lexical_reply(
@@ -193,31 +214,55 @@ def register_search_tools(
         required_backends=("omop_graph",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        effect_class="read",
+        result_model=NavigateToStandardReply,
     )
     def concept_navigate_to_standard(
         concept_ids: Annotated[
-            list[int], Field(description="List of concept_ids to resolve.")
+            list[PositiveConceptId],
+            Field(min_length=1, max_length=100, description="Up to 100 concept IDs."),
         ],
     ) -> dict[str, Any]:
-        """Resolve concept_ids (for example non-standard search hits) to their standard equivalents
-        via Maps to, in one call. Standard concepts return themselves; unmapped concepts return
-        []; unknown ids are omitted."""
-        if not concept_ids:
-            return {"results": []}
-        if len(concept_ids) > 100:
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "concept_ids must contain at most 100 entries",
-            }
-        if any(not 1 <= cid <= MAX_OMOP_CONCEPT_ID for cid in concept_ids):
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "all concept_ids must be positive integers",
-            }
+        """Resolve known concept IDs to standard targets via Maps to, in input order.
+
+        A standard concept returns itself. Check each item's status. When cut to fit, see truncation.
+        """
         try:
-            mappings = vocab_service.navigate_to_standard(concept_ids)
-            return {"results": [serialise_standard_mapping(m) for m in mappings]}
+            mappings = {
+                m.source_concept_id: serialise_standard_mapping(m)
+                for m in vocab_service.navigate_to_standard(concept_ids)
+            }
         except GroundworkersError as exc:
-            return exc.to_dict()
+            raise GroundworkersError(
+                exc.code, exc.message, target="concept_ids", hint=exc.hint
+            ) from exc
+        results = []
+        for index, cid in enumerate(concept_ids):
+            mapped = mappings.get(cid)
+            if mapped is None:
+                error = GroundworkersError(
+                    "NOT_FOUND",
+                    f"Concept {cid} was not found.",
+                    target=f"concept_ids.{index}",
+                    hint="Use a concept ID from the loaded vocabulary.",
+                )
+                results.append(
+                    {
+                        "source_concept_id": cid,
+                        "standard_concepts": [],
+                        "status": "error",
+                        "error": error.to_dict(),
+                    }
+                )
+            else:
+                results.append(
+                    {
+                        **mapped,
+                        "status": "ok" if mapped["standard_concepts"] else "no_match",
+                    }
+                )
+        results = [
+            NavigateToStandardItem.model_validate(item).model_dump(mode="json")
+            for item in results
+        ]
+        return fit_batch_reply({"status": "ok", "results": results}, "results")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,6 +28,7 @@ class ToolReply(BaseModel):
     """Base fields for a successful reply model; payload fields live beside these."""
 
     model_config = ConfigDict(extra="allow")
+    item_fields: ClassVar[tuple[str, ...]] = ()
 
     status: ReplyStatus
     warnings: list[str] | None = None
@@ -97,6 +98,24 @@ def response_size_truncation(
     )
 
 
+def batch_status(items: list[dict[str, Any]]) -> ReplyStatus:
+    """Reply status of a batch, from the item outcomes it returns."""
+    statuses = {item.get("status") for item in items}
+    if "error" in statuses:
+        return "partial"
+    return "ok" if "ok" in statuses else "no_match"
+
+
+def fit_batch_reply(reply: dict[str, Any], list_key: str) -> dict[str, Any]:
+    """Fit a batch reply, then set its status from the items still returned.
+
+    The trim keeps a prefix in input order; ``truncation`` reports the inputs cut.
+    """
+    fitted = dict(fit_search_reply(reply, list_key))
+    fitted["status"] = batch_status(fitted[list_key])
+    return fitted
+
+
 def fit_search_reply(reply: dict[str, Any], *list_keys: str) -> dict[str, Any]:
     """Fit ranked lists within the tool budget and report how many items remain."""
     total = sum(len(reply.get(key, [])) for key in list_keys)
@@ -110,7 +129,7 @@ def fit_search_reply(reply: dict[str, Any], *list_keys: str) -> dict[str, Any]:
         }
         truncation = response_size_truncation((counts, True), list_key=list_keys[-1])
         assert truncation is not None
-        candidate["truncation"] = truncation.model_dump(exclude_none=True)
+        candidate["truncation"] = truncation.model_dump()
 
     fitted, trimmed = trim_response_lists(reply, list_keys, update_trimmed=mark)
     if fitted.get("error") or (

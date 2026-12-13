@@ -34,6 +34,16 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DBAPIError, NoResultFound
 from sqlalchemy.orm import Session, sessionmaker
 
+from groundworkers.adapters._concept_set_queries import (
+    ConceptSetEntry,
+    ConceptSetMembers,
+    q_count,
+    q_first_ids,
+    q_kept_bases,
+    q_outside_domain,
+    q_resolved_ids,
+    q_scoped_member_ids,
+)
 from groundworkers.adapters._omop_graph_ancestry import (
     AncestorRow,
     DescendantRow,
@@ -147,7 +157,9 @@ class OmopGraphAdapter:
         self._embedding_configuration_error: str | None = None
         self._embedding_configured = False
         self._kg = LazyValue(self._build_kg)
-        self._model_backend = LazyValue(model_backend_factory) if model_backend_factory else None
+        self._model_backend = (
+            LazyValue(model_backend_factory) if model_backend_factory else None
+        )
         self._domain_names = DomainNameResolver(
             engine if self._engine_compatibility_mode else self._cdm_session_factory
         )
@@ -227,9 +239,7 @@ class OmopGraphAdapter:
             kg = self._get_kg()
             matches = kg.concepts_by_code(vocabulary_id, code)
             concept_ids = tuple(
-                concept_id
-                for concept_id, is_valid in matches.items()
-                if is_valid
+                concept_id for concept_id, is_valid in matches.items() if is_valid
             ) or tuple(matches)
             concept_views = kg.concept_views(concept_ids, sort=False)
         except Exception as exc:
@@ -380,6 +390,59 @@ class OmopGraphAdapter:
             return rows, total
         except GroundworkersError:
             raise
+        except Exception as exc:
+            raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
+
+    def concept_set_members(
+        self,
+        included: Sequence[ConceptSetEntry],
+        excluded: Sequence[ConceptSetEntry],
+        *,
+        domain_id: str | None,
+        limit: int,
+    ) -> ConceptSetMembers:
+        """Resolve a concept-set expression in SQL: exact totals, first IDs by concept_id."""
+        try:
+            with self._cdm_session_factory() as session:
+                resolved_ids: list[int] = []
+                resolved_total = 0
+                if included:
+                    resolved = q_resolved_ids(included, excluded, domain_id)
+                    resolved_total = int(session.scalar(q_count(resolved)) or 0)
+                    resolved_ids = list(session.scalars(q_first_ids(resolved, limit)))
+                excluded_ids: list[int] = []
+                excluded_total = 0
+                if excluded:
+                    removed = q_scoped_member_ids(excluded, domain_id)
+                    excluded_total = int(session.scalar(q_count(removed)) or 0)
+                    excluded_ids = list(session.scalars(q_first_ids(removed, limit)))
+                entries = [*included, *excluded]
+                bases = frozenset(cid for cid, _ in entries)
+                outside: list[tuple[int, str, str | None]] = []
+                outside_total = 0
+                kept_bases = bases
+                if domain_id is not None and included:
+                    others = q_outside_domain(included, domain_id)
+                    outside_total = int(session.scalar(q_count(others)) or 0)
+                    outside = [
+                        (int(cid), name, domain)
+                        for cid, name, domain in session.execute(
+                            others.order_by(Concept.concept_id).limit(10)
+                        )
+                    ]
+                if domain_id is not None and entries:
+                    kept_bases = frozenset(
+                        session.scalars(q_kept_bases(entries, domain_id))
+                    )
+            return ConceptSetMembers(
+                resolved_ids=resolved_ids,
+                resolved_total=resolved_total,
+                excluded_ids=excluded_ids,
+                excluded_total=excluded_total,
+                outside_domain=outside,
+                outside_domain_total=outside_total,
+                kept_bases=kept_bases,
+            )
         except Exception as exc:
             raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
 
@@ -944,7 +1007,8 @@ class OmopGraphAdapter:
         if isinstance(exc, (NoResultFound, UnknownConceptError)):
             return True
         return any(
-            cls.__name__ in {"NotFoundError", "ConceptNotFoundError", "UnknownConceptError"}
+            cls.__name__
+            in {"NotFoundError", "ConceptNotFoundError", "UnknownConceptError"}
             for cls in type(exc).__mro__
         )
 

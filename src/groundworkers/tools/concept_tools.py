@@ -15,6 +15,7 @@ from groundworkers.base.ancestry import (
 )
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.replies import ToolReply, fit_search_reply
 from groundworkers.base.results import (
     fits_tool_budget,
     largest_fitting_response,
@@ -45,7 +46,16 @@ def _id_list(description: str) -> Any:
 
 _ListVocabularyIds = _id_list("Exact vocabulary_id values, for example ['SNOMED'].")
 _ListDomainIds = _id_list("OMOP domain_id values, for example ['Measurement'].")
-_ListConceptClassIds = _id_list("Exact concept_class_id values, for example ['Clinical Finding'].")
+_ListConceptClassIds = _id_list(
+    "Exact concept_class_id values, for example ['Clinical Finding']."
+)
+
+
+class MapToStandardReply(ToolReply):
+    source: dict[str, Any]
+    standard_concepts: list[dict[str, Any]]
+    value_concepts: list[dict[str, Any]]
+    other_links: list[dict[str, Any]]
 
 
 class ListedConcept(BaseModel):
@@ -99,9 +109,7 @@ def _set_counted_fields(
 
 
 def _set_ancestor_fields(response: dict[str, Any], *, size_limited: bool) -> None:
-    _set_counted_fields(
-        response, list_key="ancestors", size_limited=size_limited
-    )
+    _set_counted_fields(response, list_key="ancestors", size_limited=size_limited)
     response["selection_complete"] = not size_limited
 
 
@@ -707,33 +715,50 @@ def register_concept_tools(
         required_backends=("omop_graph",),
         cost_class="point",
         data_class="vocabulary",
+        effect_class="read",
+        result_model=MapToStandardReply,
     )
     def concept_map_to_standard(
         vocabulary_id: Annotated[
-            str, Field(description="Exact vocabulary_id of the code.")
+            str, Field(min_length=1, description="Exact source vocabulary ID.")
         ],
-        concept_code: Annotated[str, Field(description="The source code.")],
+        concept_code: Annotated[
+            str, Field(min_length=1, description="Source concept code.")
+        ],
     ) -> dict[str, Any]:
-        """Resolve a vocabulary/code pair into `standard_concepts` (`Maps to`),
-        `value_concepts` (`Maps to value`/`Maps to unit`) and `other_links` (other identity
-        edges, not mappings). For concept IDs, use concept_navigate_to_standard; for values
-        alone, use concept_map_to_value."""
+        """Map a source vocabulary code to standard concepts and associated values or units.
+
+        Use concept_navigate_to_standard for IDs. When cut to fit, see truncation.
+        """
         if not vocabulary_id.strip():
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "vocabulary_id must be a non-empty string",
-            }
+            raise GroundworkersError(
+                "INVALID_INPUT",
+                "Supply a non-empty vocabulary ID.",
+                target="vocabulary_id",
+            )
         if not concept_code.strip():
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "concept_code must be a non-empty string",
-            }
+            raise GroundworkersError(
+                "INVALID_INPUT",
+                "Supply a non-empty concept code.",
+                target="concept_code",
+            )
         try:
-            return graph_service.map_to_standard(vocabulary_id, concept_code)
+            result = graph_service.map_to_standard(vocabulary_id, concept_code)
         except GroundworkersError as exc:
-            return exc.to_dict()
+            raise GroundworkersError(
+                exc.code,
+                exc.message,
+                target=exc.target or "concept_code",
+                hint=exc.hint,
+            ) from exc
+        result["status"] = (
+            "ok"
+            if result["standard_concepts"] or result["value_concepts"]
+            else "no_match"
+        )
+        return fit_search_reply(
+            result, "other_links", "value_concepts", "standard_concepts"
+        )
 
 
 def register_concept_list_tool(
@@ -767,7 +792,9 @@ def register_concept_list_tool(
         ] = 100,
         offset: Annotated[
             int,
-            Field(ge=0, le=MAX_OMOP_CONCEPT_ID, description="Number of concepts to skip."),
+            Field(
+                ge=0, le=MAX_OMOP_CONCEPT_ID, description="Number of concepts to skip."
+            ),
         ] = 0,
     ) -> dict[str, Any]:
         """List concepts by vocabulary_ids, domain_ids and concept_class_ids, with no search

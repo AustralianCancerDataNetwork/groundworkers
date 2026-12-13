@@ -5,12 +5,16 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapter
 from groundworkers.base.ancestry import (
+    PositiveConceptId,
     SharedAncestorRequest,
     validate_ancestor_depth,
 )
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
+from groundworkers.base.concept_payload import project_payload
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.params import (
     validate_mapping_context_limits,
@@ -39,12 +43,24 @@ from groundworkers.services.vocab import (
 
 MAX_CANDIDATES_PER_CHANNEL = 20
 MAX_CANDIDATE_UNION = 100
+#: Rows fetched per concept list of a resolved expression; totals stay exact.
+EXPRESSION_ROW_LIMIT = 1000
 EMBEDDING_CANDIDATE_WINDOW = 25
 EMBEDDING_PARENT_CANDIDATE_WINDOW = 100
 # Allow multiple relationship types per node while bounding each seed's edge payload.
 RELATIONSHIP_EDGES_PER_NODE = 5
 _SYNC_EMBEDDING = object()
 _SYNC_GROUNDING = object()
+
+
+class MappingExpressionItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    concept_id: PositiveConceptId
+    include_descendants: bool = Field(
+        default=False, description="Include all stored descendants."
+    )
+    exclude: bool = Field(default=False, description="Subtract the expanded item.")
 
 
 def _bundle_embedding_limit(
@@ -764,7 +780,7 @@ class MappingService:
         *,
         query: str | None = None,
         concept_id: int | None = None,
-        domain: str | None = None,
+        domain_id: str | None = None,
         vocabulary_id: str | None = None,
         parent_ids: list[int] | None = None,
         max_depth: int = 5,
@@ -779,9 +795,18 @@ class MappingService:
         if concept_id is not None and (
             type(concept_id) is not int or not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID
         ):
-            raise ValueError("concept_id must be a positive integer")
+            raise GroundworkersError(
+                "INVALID_INPUT",
+                "Supply a positive OMOP concept ID.",
+                target="concept_id",
+            )
         if (query is None) == (concept_id is None):
-            raise ValueError("exactly one of query or concept_id must be provided")
+            raise GroundworkersError(
+                "INVALID_INPUT",
+                "Supply exactly one of query or concept_id.",
+                target="query",
+                hint="Omit query when supplying a concept ID.",
+            )
 
         if query is not None:
             if self._grounding is None:
@@ -792,7 +817,7 @@ class MappingService:
                 grounded = self._grounding.ground(
                     query.strip(),
                     limit=candidate_limit,
-                    domain=domain or None,
+                    domain=domain_id,
                     vocabulary_id=vocabulary_id or None,
                     parent_ids=tuple(parent_ids) if parent_ids else None,
                 )
@@ -803,7 +828,6 @@ class MappingService:
             if not results:
                 return {
                     "query": query.strip(),
-                    "found": False,
                     "status": "no_match",
                     "seed_selection_policy": "rank_1_grounded_candidate",
                     "seed_candidates": [],
@@ -831,7 +855,9 @@ class MappingService:
             seed_concept = self._graph.get_concept(concept_id)
             if seed_concept is None:
                 raise GroundworkersError(
-                    "NOT_FOUND", f"Concept {concept_id} was not found"
+                    "NOT_FOUND",
+                    f"Concept {concept_id} was not found.",
+                    target="concept_id",
                 )
             seed = {
                 "concept_id": concept_id,
@@ -840,15 +866,17 @@ class MappingService:
             }
             selection_reason = "direct_concept_input"
 
+        domain = (
+            self._vocab.resolve_domain(domain_id) if domain_id is not None else None
+        )
         decision = resolve_nearest_target(
-            self._graph, seed_concept, max_depth, selection_reason
+            self._graph, seed_concept, max_depth, selection_reason, domain_id=domain
         )
         path = ancestor_path_evidence(self._graph, seed_concept, decision, max_depth)
         warnings = decision.warnings + path.pop("warnings")
         return {
             "query": query.strip() if query is not None else None,
             "concept_id": concept_id,
-            "found": decision.selected is not None,
             "status": decision.status,
             "nearest_candidate_count": decision.nearest_count,
             "seed_selection_policy": "rank_1_grounded_candidate"
@@ -909,7 +937,8 @@ class MappingService:
             not seeds
             or len(seeds) > 50
             or any(
-                type(concept_id) is not int or not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID
+                type(concept_id) is not int
+                or not 1 <= concept_id <= MAX_OMOP_CONCEPT_ID
                 for concept_id in seeds
             )
         ):
@@ -975,7 +1004,7 @@ class MappingService:
         *,
         query: str | None = None,
         concept_id: int | None = None,
-        domain: str | None = None,
+        domain_id: str | None = None,
         vocabulary_id: str | None = None,
         parent_ids: list[int] | None = None,
         max_depth: int = 5,
@@ -984,7 +1013,7 @@ class MappingService:
         """MCP-facing ancestor lookup with async grounding for text queries."""
 
         grounded_result: dict[str, Any] | object = _SYNC_GROUNDING
-        if query is not None:
+        if query is not None and concept_id is None:
             if self._grounding is None:
                 raise GroundworkersError(
                     "BACKEND_UNAVAIL", "grounding service is not configured"
@@ -992,7 +1021,7 @@ class MappingService:
             grounded_result = await self._grounding.async_ground(
                 query.strip(),
                 limit=candidate_limit,
-                domain=domain or None,
+                domain=domain_id,
                 vocabulary_id=vocabulary_id or None,
                 parent_ids=tuple(parent_ids) if parent_ids else None,
             )
@@ -1000,7 +1029,7 @@ class MappingService:
             self.concept_nearest_standard_ancestor,
             query=query,
             concept_id=concept_id,
-            domain=domain,
+            domain_id=domain_id,
             vocabulary_id=vocabulary_id,
             parent_ids=parent_ids,
             max_depth=max_depth,
@@ -1135,71 +1164,97 @@ class MappingService:
 
     def concept_resolve_mapping_expression(
         self,
-        items: list[dict[str, Any]],
+        items: list[MappingExpressionItem],
         *,
-        domain: str | None = None,
-        deduplicate: bool = True,
+        domain_id: str | None = None,
         resolve_to_standard: bool = True,
     ) -> dict[str, Any]:
         if self._graph is None:
             raise GroundworkersError(
-                "BACKEND_UNAVAIL", "omop_graph backend is not configured"
+                "BACKEND_UNAVAIL",
+                "omop_graph backend is not configured",
+                target="items",
             )
-        if not items:
-            return {
-                "expression_items": [],
-                "resolved_concept_ids": [],
-                "resolved_concepts": [],
-                "excluded_concepts": [],
-                "counts": {"resolved": 0, "excluded": 0},
-            }
-        resolved: dict[int, dict[str, Any]] = {}
-        excluded: dict[int, dict[str, Any]] = {}
-        try:
-            for item in items:
-                cid = int(item["concept_id"])
-                concept = self._graph.get_concept(cid)
-                if concept is None:
-                    continue
-                concepts_to_apply = [concept]
-                if resolve_to_standard and not concept.get("standard_concept"):
-                    mapped = self._graph.map_to_standard(
-                        concept["vocabulary_id"], concept["concept_code"]
-                    )
-                    mapped_standards = mapped.get("standard_concepts", [])
-                    if mapped_standards:
-                        concepts_to_apply = mapped_standards
-                expanded: list[dict[str, Any]] = []
-                for base in concepts_to_apply:
-                    expanded.append(base)
-                    if item.get("include_descendants"):
-                        expanded.extend(
-                            self._graph.get_descendants(base["concept_id"], 2)
-                        )
-                target = excluded if item.get("exclude") else resolved
-                for entry in expanded:
-                    if (
-                        domain
-                        and entry.get("domain_id")
-                        and str(entry["domain_id"]).lower() != domain.lower()
-                    ):
-                        continue
-                    target[int(entry["concept_id"])] = entry
-            if deduplicate:
-                for cid in list(excluded):
-                    resolved.pop(cid, None)
-            return {
-                "expression_items": items,
-                "resolved_concept_ids": sorted(resolved),
-                "resolved_concepts": [resolved[cid] for cid in sorted(resolved)],
-                "excluded_concepts": [excluded[cid] for cid in sorted(excluded)],
-                "counts": {"resolved": len(resolved), "excluded": len(excluded)},
-                "warnings": [],
-            }
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(
-                "each item must include a valid concept_id and optional boolean flags"
-            ) from exc
+        domain = (
+            self._vocab.resolve_domain(domain_id) if domain_id is not None else None
+        )
+        included: list[tuple[int, bool]] = []
+        excluded: list[tuple[int, bool]] = []
+        outcomes: list[dict[str, Any]] = []
+        item_bases: list[list[int] | None] = []
+        for index, item in enumerate(items):
+            concept = self._graph.get_concept(item.concept_id)
+            outcome = item.model_dump()
+            if concept is None:
+                error = GroundworkersError(
+                    "NOT_FOUND",
+                    f"Concept {item.concept_id} was not found.",
+                    target=f"items.{index}.concept_id",
+                    hint="Use a concept ID from the loaded vocabulary.",
+                )
+                outcomes.append(
+                    {**outcome, "status": "error", "error": error.to_dict()}
+                )
+                item_bases.append(None)
+                continue
+            concepts = [concept]
+            if resolve_to_standard and not concept.get("standard_concept"):
+                mapped = self._graph.map_to_standard(
+                    concept["vocabulary_id"], concept["concept_code"]
+                )
+                concepts = mapped.get("standard_concepts") or concepts
+            bases = [int(base["concept_id"]) for base in concepts]
+            target = excluded if item.exclude else included
+            target.extend((base, item.include_descendants) for base in bases)
+            item_bases.append(bases)
+            outcomes.append(outcome)
+
+        members = self._graph.concept_set_members(
+            included, excluded, domain_id=domain, limit=EXPRESSION_ROW_LIMIT
+        )
+        for outcome, bases in zip(outcomes, item_bases, strict=True):
+            if bases is not None:
+                kept = any(base in members.kept_bases for base in bases)
+                outcome["status"] = "ok" if kept else "no_match"
+
+        views = self._graph.concept_views(
+            [*members.resolved_ids, *members.excluded_ids], strict=True
+        )
+        warnings = []
+        if members.outside_domain_total:
+            names = ", ".join(
+                f"{name} ({cid}, {row_domain})"
+                for cid, name, row_domain in members.outside_domain
+            )
+            hidden = members.outside_domain_total - len(members.outside_domain)
+            if hidden > 0:
+                names += f", and {hidden} more"
+            warnings.append(
+                f"Concepts outside domain_id {domain} were dropped: {names}."
+            )
+        status = "ok" if members.resolved_total else "no_match"
+        if any(item["status"] == "error" for item in outcomes):
+            status = "partial"
+        return {
+            "status": status,
+            "expression_items": outcomes,
+            "resolved_concept_ids": members.resolved_ids,
+            "resolved_concepts": [
+                project_payload(views[cid], detail="flags")
+                for cid in members.resolved_ids
+                if cid in views
+            ],
+            "excluded_concepts": [
+                project_payload(views[cid], detail="flags")
+                for cid in members.excluded_ids
+                if cid in views
+            ],
+            "counts": {
+                "resolved": members.resolved_total,
+                "excluded": members.excluded_total,
+            },
+            "warnings": warnings,
+        }
 
     def mapping_evaluate_candidates(
         self,

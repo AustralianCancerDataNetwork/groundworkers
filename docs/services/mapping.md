@@ -73,7 +73,7 @@ Follows `"Maps to value"` links for value-domain workflows.
 
 ### `concept_resolve_mapping_expression(...)`
 
-Resolves a short mapping expression through the available search channels in a best-effort order.
+Resolves typed concept-set items in order. Each item has a status. The service expands all requested descendants, subtracts exclusions and reports other-domain concepts it drops.
 
 ### `mapping_evaluate_candidates(...)`
 

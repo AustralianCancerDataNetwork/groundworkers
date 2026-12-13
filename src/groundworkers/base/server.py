@@ -156,14 +156,13 @@ def _without_generated_titles(schema: Any, generated: str | None = None) -> Any:
             continue
         if key == "properties" and isinstance(value, dict):
             result[key] = {
-                name: _without_generated_titles(
-                    sub, name.title().replace("_", " ")
-                )
+                name: _without_generated_titles(sub, name.title().replace("_", " "))
                 for name, sub in value.items()
             }
         elif key == "$defs" and isinstance(value, dict):
             result[key] = {
-                name: _without_generated_titles(sub, name) for name, sub in value.items()
+                name: _without_generated_titles(sub, name)
+                for name, sub in value.items()
             }
         elif key in _SUBSCHEMA_KEYS:
             result[key] = _without_generated_titles(value)
@@ -182,7 +181,9 @@ def _drop_generated_schema_titles(app: Any) -> None:
         root_title = tool.parameters.get("title")
         tool.parameters = _without_generated_titles(
             tool.parameters,
-            root_title if isinstance(root_title, str) and root_title.endswith("Arguments") else None,
+            root_title
+            if isinstance(root_title, str) and root_title.endswith("Arguments")
+            else None,
         )
 
 
@@ -209,7 +210,9 @@ def _install_mcp_argument_validation(
     return app
 
 
-async def _list_tools_with_health(list_tools: Callable[..., Awaitable[Any]], server: Any):
+async def _list_tools_with_health(
+    list_tools: Callable[..., Awaitable[Any]], server: Any
+):
     tools = await list_tools()
     health = await server.health_monitor.get_all()
     hidden = server.health_hidden_tool_reasons(health)
@@ -387,7 +390,9 @@ async def _await_result(result: Awaitable[Any]) -> Any:
 
 
 class GroundworkersMCPServer:
-    def __init__(self, name: str, *, effect_policy: ToolEffectPolicy | None = None) -> None:
+    def __init__(
+        self, name: str, *, effect_policy: ToolEffectPolicy | None = None
+    ) -> None:
         self.name = name
         self._initialize_tool_registry()
         self.effect_policy = effect_policy or ToolEffectPolicy()
@@ -432,7 +437,9 @@ class GroundworkersMCPServer:
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
             tool_name = name or _callable_name(func)
-            effect = effect_class if self._registration_toolsets else effect_class or "read"
+            effect = (
+                effect_class if self._registration_toolsets else effect_class or "read"
+            )
             derived = _EFFECT_ANNOTATIONS[effect]
             if annotations is not None and any(
                 value != getattr(derived or _READ_ONLY_TOOL_ANNOTATIONS, field)
@@ -444,7 +451,11 @@ class GroundworkersMCPServer:
                 )
             target, exclusion = self._write_target(effect, writes_to, result_model)
             guarded = _guard_tool(
-                func, tool_name, result_model, partial(self._tool_execution, tool_name), effect
+                func,
+                tool_name,
+                result_model,
+                partial(self._tool_execution, tool_name),
+                effect,
             )
             self._tools[tool_name] = guarded
             self._tool_annotations[tool_name] = derived
@@ -510,7 +521,9 @@ class GroundworkersMCPServer:
     def _tool_execution(self, name: str) -> Generator[None, None, None]:
         if error := self._tool_effect_error(name):
             raise error
-        with self.effect_policy.attribution(self._tool_metadata[name].effect_class, name):
+        with self.effect_policy.attribution(
+            self._tool_metadata[name].effect_class, name
+        ):
             yield
 
     @contextmanager
@@ -1039,7 +1052,11 @@ def _normalise_tool_result(
         if reply_contract:
             result = _drop_empty_reply_fields(result)
         payload = result_model.model_validate(result).model_dump(mode="json")
-        return _reply_payload(payload, result_model) if reply_contract else payload
+        return (
+            _reply_payload(payload, result_model)
+            if issubclass(result_model, ToolReply)
+            else payload
+        )
     except Exception as exc:
         error = internal_error_response(
             exc, logger=logger, boundary=f"mcp.output.{tool_name}"
@@ -1047,30 +1064,35 @@ def _normalise_tool_result(
         return _reply_error_fields(error) if reply_contract else error
 
 
-def _reply_payload(result: Any, result_model: type[BaseModel]) -> dict[str, Any]:
+def _reply_payload(result: Any, result_model: type[ToolReply]) -> dict[str, Any]:
     """Apply and validate shared success fields without wrapping payload keys."""
     if not isinstance(result, dict):
         raise TypeError("Reply-contract tools must return an object.")
     payload = _drop_empty_reply_fields(result)
     status = payload["status"]
     if status == "partial":
-        fields = _reply_item_fields(result_model)
-        groups = [payload[name] for name in fields if payload.get(name) is not None]
+        groups = [payload.get(name) for name in result_model.item_fields]
         if (
             not groups
+            or any(not isinstance(group, list) for group in groups)
             or not any(groups)
             or any(
-                item.get("status") not in _REPLY_STATUSES
-                and not (
-                    item.get("status") == "error"
-                    and isinstance(item.get("error"), dict)
-                    and item["error"].get("code") in ERROR_CODES
+                not isinstance(item, dict)
+                or (
+                    item.get("status") not in _REPLY_STATUSES
+                    and not (
+                        item.get("status") == "error"
+                        and isinstance(item.get("error"), dict)
+                        and item["error"].get("code") in ERROR_CODES
+                    )
                 )
                 for group in groups
                 for item in group
             )
         ):
-            raise ValueError("partial replies require a status on every result item")
+            raise ValueError(
+                "partial replies require declared item lists with a status on every item"
+            )
     return payload
 
 
@@ -1082,29 +1104,6 @@ def _drop_empty_reply_fields(payload: Any) -> Any:
         if result.get(field) in (None, [], {}):
             result.pop(field, None)
     return result
-
-
-def _reply_item_fields(result_model: type[BaseModel]) -> tuple[str, ...]:
-    """Return declared list fields whose elements are item objects."""
-    fields = []
-    for name, field in result_model.model_fields.items():
-        if _is_item_list_annotation(field.annotation):
-            fields.append(name)
-    return tuple(fields)
-
-
-def _is_item_list_annotation(annotation: Any) -> bool:
-    origin = get_origin(annotation)
-    if origin is list:
-        item_type = get_args(annotation)[0]
-        return get_origin(item_type) is dict or (
-            isinstance(item_type, type) and issubclass(item_type, BaseModel)
-        )
-    return any(
-        _is_item_list_annotation(option)
-        for option in get_args(annotation)
-        if option is not type(None)
-    )
 
 
 def _is_append_item_list(annotation: Any) -> bool:

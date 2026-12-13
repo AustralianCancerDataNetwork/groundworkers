@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from groundworkers.base.ancestry import (
     AncestorDepth,
@@ -12,8 +12,7 @@ from groundworkers.base.ancestry import (
     ConceptIds,
     ConstraintIds,
     PositiveConceptId,
-    SharedAncestorResponse,
-    validate_ancestor_depth,
+    SharedAncestorReply,
 )
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.params import (
@@ -22,12 +21,20 @@ from groundworkers.base.params import (
     NeighborLimit,
     ResultLimit,
 )
-from groundworkers.base.replies import ToolReply, fit_search_reply
+from groundworkers.base.replies import (
+    ToolReply,
+    describe_truncation,
+    fit_search_reply,
+    response_size_truncation,
+)
 from groundworkers.base.results import TOOL_RESPONSE_BUDGET_BYTES, trim_response_lists
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.services import MappingService
-from groundworkers.services.mapping import MAX_CANDIDATES_PER_CHANNEL
+from groundworkers.services.mapping import (
+    MAX_CANDIDATES_PER_CHANNEL,
+    MappingExpressionItem,
+)
 from groundworkers.toolsets import Toolset
 
 # Exploratory sections give way before the hierarchy the review depends on.
@@ -51,6 +58,169 @@ class CandidateBundleReply(ToolReply):
     candidate_union: list[dict[str, Any]]
 
 
+class NearestAncestorReply(ToolReply):
+    status: Literal["ok", "ambiguous", "no_match"]
+    seed_candidates: list[dict[str, Any]]
+    selected_parent: dict[str, Any] | None
+    selection_reason: str
+    alternative_parents: list[dict[str, Any]]
+    path_to_parent: list[dict[str, Any]] | None = None
+
+
+class MappingContextReply(ToolReply):
+    concept: dict[str, Any]
+    standard_mapping: dict[str, Any] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    ancestors: list[dict[str, Any]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    ancestor_scope: dict[str, Any] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    descendants: list[dict[str, Any]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    descendant_scope: dict[str, Any] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    relationship_summary: dict[str, Any] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    neighbors: list[dict[str, Any]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    embedding_neighbors: list[dict[str, Any]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    size_limited: bool
+
+
+class MapToValueReply(ToolReply):
+    source_concept: dict[str, Any]
+    maps_to_value: list[dict[str, Any]]
+
+
+class MappingExpressionOutcome(MappingExpressionItem):
+    status: Literal["ok", "no_match", "error"]
+    error: dict[str, Any] | None = None
+
+
+class MappingExpressionReply(ToolReply):
+    item_fields = ("expression_items",)
+
+    expression_items: list[MappingExpressionOutcome]
+    resolved_concept_ids: list[PositiveConceptId]
+    resolved_concepts: list[dict[str, Any]]
+    excluded_concepts: list[dict[str, Any]]
+    counts: dict[str, int]
+
+
+def _raise_oversized_result(result: dict[str, Any], target: str) -> None:
+    if result.get("error"):
+        raise GroundworkersError(
+            "QUERY_ERROR",
+            "The mapping reply exceeds the response size budget.",
+            target=target,
+            hint="Use a narrower request.",
+        )
+
+
+def _invalid_field(exc: ValueError, default: str) -> str:
+    """Name the argument a request validation error points at."""
+    if isinstance(exc, ValidationError):
+        for error in exc.errors():
+            loc = error.get("loc") or ()
+            if loc:
+                return ".".join(str(part) for part in loc)
+    return default
+
+
+def _fit_shared_ancestor(response: dict[str, Any]) -> dict[str, Any]:
+    page = response["page"]
+    total = response["common_candidate_count"]
+    if page["has_more"]:
+        marker = describe_truncation(
+            "limit",
+            returned=page["returned"],
+            total=total,
+            next_offset=page["offset"] + page["returned"],
+        )
+        assert marker is not None
+        response["truncation"] = marker.model_dump(exclude_none=True)
+
+    def mark(candidate: dict[str, Any]) -> None:
+        returned = len(candidate["common_ancestors"])
+        offset = page["offset"] + returned
+        candidate["page"] = {**page, "returned": returned, "has_more": offset < total}
+        marker = response_size_truncation(
+            ({"returned": returned, "total": total, "next_offset": offset}, True),
+            list_key="common_ancestors",
+        )
+        assert marker is not None
+        candidate["truncation"] = marker.model_dump(exclude_none=True)
+
+    fitted, trimmed = trim_response_lists(
+        response, ("common_ancestors",), update_trimmed=mark
+    )
+    _raise_oversized_result(fitted, "limit")
+    if trimmed and not fitted["common_ancestors"]:
+        raise GroundworkersError(
+            "QUERY_ERROR",
+            "No common ancestor fits within the response size budget.",
+            target="limit",
+            hint="Narrow the requested constraints.",
+        )
+    return fitted
+
+
+def _fit_expression(response: dict[str, Any]) -> dict[str, Any]:
+    # Size the validated item representation and leave room for MCP's default echo.
+    response = {
+        **response,
+        "expression_items": [
+            MappingExpressionOutcome.model_validate(item).model_dump(mode="json")
+            for item in response["expression_items"]
+        ],
+        "effective_params": {"resolve_to_standard": True},
+    }
+    keys = ("excluded_concepts", "resolved_concepts")
+    # Totals come from the database; the lists hold only the first concepts.
+    total = response["counts"]["resolved"] + response["counts"]["excluded"]
+
+    def mark(candidate: dict[str, Any]) -> None:
+        candidate["resolved_concept_ids"] = [
+            row["concept_id"] for row in candidate["resolved_concepts"]
+        ]
+        marker = response_size_truncation(
+            (
+                {"returned": sum(len(candidate[key]) for key in keys), "total": total},
+                True,
+            ),
+            list_key="resolved_concepts",
+        )
+        assert marker is not None
+        candidate["truncation"] = marker.model_dump()
+
+    fitted, trimmed = trim_response_lists(response, keys, update_trimmed=mark)
+    returned = sum(len(fitted[key]) for key in keys)
+    if not trimmed and returned < total:
+        # The lists fit but the database fetch stopped at its row limit.
+        marker = describe_truncation("limit", returned=returned, total=total)
+        assert marker is not None
+        fitted = {**fitted, "truncation": marker.model_dump()}
+    _raise_oversized_result(fitted, "items")
+    if trimmed and total and not any(fitted[key] for key in keys):
+        raise GroundworkersError(
+            "QUERY_ERROR",
+            "No resolved or excluded concepts fit within the response budget.",
+            target="items",
+            hint="Use fewer or narrower expression items.",
+        )
+    fitted.pop("effective_params")
+    return fitted
+
+
 def _mark_context_trimmed(original: dict[str, Any], candidate: dict[str, Any]) -> None:
     cut = [
         key
@@ -67,6 +237,13 @@ def _mark_context_trimmed(original: dict[str, Any], candidate: dict[str, Any]) -
         f"{key} kept {len(candidate[key])} of {len(original[key])}" for key in cut
     )
     candidate["size_limited"] = True
+    counts = {
+        "returned": sum(len(candidate.get(key, [])) for key in _CONTEXT_TRIM_ORDER),
+        "total": sum(len(original.get(key, [])) for key in _CONTEXT_TRIM_ORDER),
+    }
+    marker = response_size_truncation((counts, True), list_key="neighbors")
+    assert marker is not None
+    candidate["truncation"] = marker.model_dump(exclude_none=True)
     candidate["warnings"] = [
         *original.get("warnings", []),
         f"Response cut to fit {TOOL_RESPONSE_BUDGET_BYTES // 1024} KB: {kept}. "
@@ -81,6 +258,7 @@ def _fit_mapping_context(response: dict[str, Any]) -> dict[str, Any]:
         _CONTEXT_TRIM_ORDER,
         update_trimmed=partial(_mark_context_trimmed, response),
     )
+    _raise_oversized_result(result, "concept_id")
     return result
 
 
@@ -285,44 +463,53 @@ def register_mapping_tools(
         cost_class="neighbourhood",
         data_class="vocabulary",
         effect_class="read",
-        result_model=SharedAncestorResponse,
+        result_model=SharedAncestorReply,
     )
     def concept_shared_standard_ancestor(
-        concept_ids: ConceptIds,
-        max_depth: AncestorDepth = 5,
-        concept_class_ids: ConstraintIds | None = None,
-        vocabulary_ids: ConstraintIds | None = None,
-        limit: AncestorLimit = 10,
-        offset: AncestorOffset = 0,
+        concept_ids: Annotated[
+            ConceptIds,
+            Field(description="2-200 IDs from one domain, at least two distinct."),
+        ],
+        max_depth: Annotated[
+            AncestorDepth, Field(description="Maximum stored separation, 0-20.")
+        ] = 5,
+        concept_class_ids: Annotated[
+            ConstraintIds | None, Field(description="Exact concept class IDs.")
+        ] = None,
+        vocabulary_ids: Annotated[
+            ConstraintIds | None, Field(description="Exact vocabulary IDs.")
+        ] = None,
+        limit: Annotated[
+            AncestorLimit, Field(description="Up to 50 common ancestors per page.")
+        ] = 10,
+        offset: Annotated[
+            AncestorOffset, Field(description="Number of common ancestors to skip.")
+        ] = 0,
     ) -> dict[str, Any]:
-        """Find common active standard ancestors of alternative candidates for one source.
+        """Find a shared active standard ancestor for alternatives to the same source.
 
-        Supply 2..200 positive concept IDs in the same domain (at least two distinct).
-        Class/vocabulary filters apply before selection; null means unrestricted;
-        empty or unknown filters are invalid. Exact vocabulary IDs are required:
-        RxNorm does not include RxNorm Extension. Use system_vocabulary_catalogue
-        to discover available identifiers.
-
-        max_depth=0..20 measures stored minimum separation, not parent hops.
-        Distinct zero-distance ancestors count, and each seed counts as itself.
-        Returns selected, ambiguous, no_match or incompatible_inputs. found means
-        a unique selection, not simply the existence of common ancestry.
-        limit/offset page the complete common set and never change selection.
-
-        A shared ancestor is a generalization, not proof of equivalence or clinical
-        correctness. Do not merge separate combination-drug ingredients with this
-        operation. Deterministic for a fixed vocabulary; no LLM/embeddings required.
+        Exclude separate ingredients from a combination. Distinct zero-distance ancestors count,
+        including each seed itself. A distance tie is ambiguous. Page size does not affect
+        selection. When cut to fit, see truncation.
         """
-        result = mapping_service.concept_shared_standard_ancestor(
-            concept_ids,
-            max_depth=max_depth,
-            concept_class_ids=concept_class_ids,
-            vocabulary_ids=vocabulary_ids,
-            limit=limit,
-            offset=offset,
-        )
-        # Registration advertises and validates the typed envelope after guarding.
-        return {"data": result}
+        try:
+            result = mapping_service.concept_shared_standard_ancestor(
+                concept_ids,
+                max_depth=max_depth,
+                concept_class_ids=concept_class_ids,
+                vocabulary_ids=vocabulary_ids,
+                limit=limit,
+                offset=offset,
+            )
+        except ValueError as exc:
+            raise GroundworkersError(
+                "INVALID_INPUT", str(exc), target=_invalid_field(exc, "concept_ids")
+            ) from exc
+        except GroundworkersError as exc:
+            raise GroundworkersError(
+                exc.code, exc.message, target=exc.target or "concept_ids", hint=exc.hint
+            ) from exc
+        return _fit_shared_ancestor(result)
 
     @server.tool(
         "concept_nearest_standard_ancestor",
@@ -330,62 +517,58 @@ def register_mapping_tools(
         required_backends=("omop_graph",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        effect_class="read",
+        result_model=NearestAncestorReply,
     )
     async def concept_nearest_standard_ancestor(
         query: Annotated[
-            str | None,
-            Field(description="Free text to ground first (use this or concept_id)."),
+            str | None, Field(description="Free text, or supply concept_id.")
         ] = None,
         concept_id: Annotated[
-            int | None, Field(description="Start concept (use this or query).")
+            PositiveConceptId | None, Field(description="Seed ID, or supply query.")
         ] = None,
-        domain: Annotated[
-            str | None, Field(description="OMOP domain_id filter.")
+        domain_id: Annotated[
+            str | None, Field(description="Filter by domain ID.")
         ] = None,
         vocabulary_id: Annotated[
-            str | None,
-            Field(
-                description="Restrict grounded seeds in query mode to one exact vocabulary_id."
-            ),
+            str | None, Field(description="Vocabulary ID of query-mode seeds.")
         ] = None,
         parent_ids: Annotated[
-            list[int] | None,
-            Field(
-                description="Keep grounded seeds below these IDs in stored ancestry; distinct zero-separation links count."
-            ),
+            list[PositiveConceptId] | None,
+            Field(description="Ancestor IDs of query-mode seeds."),
         ] = None,
         max_depth: Annotated[
             AncestorDepth, Field(description="Maximum stored separation, 0-20.")
         ] = 5,
         candidate_limit: Annotated[
-            int,
-            Field(
-                ge=1,
-                le=20,
-                description="Maximum grounded seeds retrieved in query mode.",
-            ),
+            int, Field(ge=1, le=20, description="Up to 20 query-mode seeds.")
         ] = 10,
     ) -> dict[str, Any]:
-        """When no standard concept matches the source at its precision, find the closest broader
-        standard concept, from a concept_id or a free-text query. Equally near candidates are
-        reported as ambiguous."""
-        # Stored separation includes zero-distance ancestry. Query mode uses the
-        # first ranked seed; Maps-to fallback is reported separately from ancestry.
-        safe_depth = validate_ancestor_depth(max_depth)
+        """Find the nearest broader standard concept when no equally precise target fits.
+
+        Query mode uses the first grounded seed. Equal-distance ties are ambiguous.
+        When cut to fit, see truncation.
+        """
         try:
-            return await mapping_service.async_concept_nearest_standard_ancestor(
+            result = await mapping_service.async_concept_nearest_standard_ancestor(
                 query=query,
                 concept_id=concept_id,
-                domain=domain,
+                domain_id=domain_id,
                 vocabulary_id=vocabulary_id,
                 parent_ids=parent_ids,
-                max_depth=safe_depth,
+                max_depth=max_depth,
                 candidate_limit=candidate_limit,
             )
-        except ValueError as exc:
-            return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
         except GroundworkersError as exc:
-            return exc.to_dict()
+            raise GroundworkersError(
+                exc.code,
+                exc.message,
+                target=exc.target or ("query" if query is not None else "concept_id"),
+                hint=exc.hint,
+            ) from exc
+        return fit_search_reply(
+            result, "path_to_parent", "alternative_parents", "seed_candidates"
+        )
 
     @server.tool(
         "concept_mapping_context",
@@ -393,9 +576,13 @@ def register_mapping_tools(
         required_backends=("omop_graph",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        effect_class="read",
+        result_model=MappingContextReply,
     )
     def concept_mapping_context(
-        concept_id: Annotated[int, Field(description="The candidate to review.")],
+        concept_id: Annotated[
+            PositiveConceptId, Field(description="The candidate to review.")
+        ],
         include_standard_mapping: Annotated[
             bool, Field(description="Include its Maps-to target.")
         ] = True,
@@ -430,9 +617,11 @@ def register_mapping_tools(
             EmbeddingNeighborLimit, Field(description="Maximum embedding neighbours.")
         ] = 10,
     ) -> dict[str, Any]:
-        """One-call review of a candidate before committing to it: standard mapping, ancestors,
-        relationship summary and graph neighbours. Set include_descendants=true to also list
-        more specific concepts."""
+        """Review one candidate's mappings and hierarchy before choosing it.
+
+        Include the sections needed. Max rows: ancestors 50, descendants 10, neighbors 100,
+        embedding neighbors 20. When cut to fit, see truncation and section warnings.
+        """
         try:
             context = mapping_service.concept_mapping_context(
                 concept_id,
@@ -448,11 +637,15 @@ def register_mapping_tools(
                 neighbor_limit=neighbor_limit,
                 embedding_neighbor_limit=embedding_neighbor_limit,
             )
-            return _fit_mapping_context(context)
+            return _fit_mapping_context({"status": "ok", **context})
         except ValueError as exc:
-            return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
+            raise GroundworkersError(
+                "INVALID_INPUT", str(exc), target="concept_id"
+            ) from exc
         except GroundworkersError as exc:
-            return exc.to_dict()
+            raise GroundworkersError(
+                exc.code, exc.message, target=exc.target or "concept_id", hint=exc.hint
+            ) from exc
 
     @server.tool(
         "concept_map_to_value",
@@ -460,15 +653,44 @@ def register_mapping_tools(
         required_backends=("omop_graph",),
         cost_class="point",
         data_class="vocabulary",
+        effect_class="read",
+        result_model=MapToValueReply,
     )
-    def concept_map_to_value(vocabulary_id: str, concept_code: str) -> dict[str, Any]:
-        """Return "Maps to value" target concepts for a given vocabulary/code pair."""
+    def concept_map_to_value(
+        vocabulary_id: Annotated[
+            str, Field(min_length=1, description="Exact source vocabulary ID.")
+        ],
+        concept_code: Annotated[
+            str, Field(min_length=1, description="Source concept code.")
+        ],
+    ) -> dict[str, Any]:
+        """Look up value or unit mappings for a source code when those are the targets you need.
+
+        When cut to fit, see truncation.
+        """
+        if not vocabulary_id.strip():
+            raise GroundworkersError(
+                "INVALID_INPUT",
+                "Supply a non-empty vocabulary ID.",
+                target="vocabulary_id",
+            )
+        if not concept_code.strip():
+            raise GroundworkersError(
+                "INVALID_INPUT",
+                "Supply a non-empty concept code.",
+                target="concept_code",
+            )
         try:
-            return mapping_service.concept_map_to_value(vocabulary_id, concept_code)
-        except ValueError as exc:
-            return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
+            result = mapping_service.concept_map_to_value(vocabulary_id, concept_code)
         except GroundworkersError as exc:
-            return exc.to_dict()
+            raise GroundworkersError(
+                exc.code,
+                exc.message,
+                target=exc.target or "concept_code",
+                hint=exc.hint,
+            ) from exc
+        result["status"] = "ok" if result["maps_to_value"] else "no_match"
+        return fit_search_reply(result, "maps_to_value")
 
     @server.tool(
         "concept_resolve_mapping_expression",
@@ -476,30 +698,39 @@ def register_mapping_tools(
         required_backends=("omop_graph",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        effect_class="read",
+        result_model=MappingExpressionReply,
     )
     def concept_resolve_mapping_expression(
-        items: list[dict[str, Any]],
-        domain: str | None = None,
-        deduplicate: bool = True,
-        resolve_to_standard: bool = True,
+        items: Annotated[
+            list[MappingExpressionItem],
+            Field(
+                min_length=1,
+                max_length=100,
+                description="Up to 100 ordered expression items.",
+            ),
+        ],
+        domain_id: Annotated[
+            str | None, Field(description="Filter by domain ID.")
+        ] = None,
+        resolve_to_standard: Annotated[
+            bool, Field(description="Use Maps to targets when available.")
+        ] = True,
     ) -> dict[str, Any]:
-        """Resolve a structured mapping expression to standard OMOP concepts.
+        """Resolve a concept set with descendant expansion and exclusions.
 
-        Each item must specify a concept_id and can set include_descendants or exclude.
-        Resolves each to its standard equivalent(s) by default and can deduplicate the
-        combined result set.
+        Exclusions always subtract from the deduplicated set. Check each input's status.
+        counts are exact; a broad set lists only its first concepts by ID (see truncation).
         """
         try:
-            return mapping_service.concept_resolve_mapping_expression(
-                items,
-                domain=domain,
-                deduplicate=deduplicate,
-                resolve_to_standard=resolve_to_standard,
+            response = mapping_service.concept_resolve_mapping_expression(
+                items, domain_id=domain_id, resolve_to_standard=resolve_to_standard
             )
-        except ValueError as exc:
-            return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
         except GroundworkersError as exc:
-            return exc.to_dict()
+            raise GroundworkersError(
+                exc.code, exc.message, target=exc.target or "items", hint=exc.hint
+            ) from exc
+        return _fit_expression(response)
 
     @server.tool(
         "mapping_evaluate_candidates",
