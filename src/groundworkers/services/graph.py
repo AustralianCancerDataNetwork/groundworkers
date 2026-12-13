@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import logging
-import time
+import re
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import zip_longest
+from time import perf_counter
 from typing import Any, Literal, overload
 
 from omop_alchemy.cdm.model import normalised_flag
@@ -13,10 +15,14 @@ from omop_graph.extensions.relationship_classification import (
     PredicateKind,
     RelationshipMapping,
 )
+from omop_graph.graph.model.matches import LabelMatchKind
 from omop_graph.reasoning.grounding import GroundingConstraints
 from omop_graph.reasoning.resolvers.resolvers import (
+    CandidateHit,
+    CandidateResolver,
+    EmbeddingResolver,
+    ExactLabelResolver,
     FullTextResolver,
-    FullTextSynonymResolver,
 )
 from sqlalchemy import Text, cast, select
 
@@ -28,14 +34,15 @@ from groundworkers.adapters.omop_graph import (
 )
 from groundworkers.base.ancestry import validate_ancestor_depth
 from groundworkers.base.concept_payload import project_payload
-from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.errors import GroundworkersError, short_log_text
 from groundworkers.base.relationships import (
     MAPPING_RELATIONSHIP_IDS,
     MAPS_TO_IDS,
     MAPS_TO_UNIT_IDS,
     MAPS_TO_VALUE_IDS,
 )
-from groundworkers.base.workers import run_blocking
+from groundworkers.base.workers import run_blocking, run_in_worker
+from groundworkers.services.vocab import VocabService
 
 __all__ = ["GraphService", "GroundingPlan"]
 
@@ -56,13 +63,6 @@ logger = logging.getLogger(__name__)
 _RELATIONSHIP_MAPPING = RelationshipMapping.__table__
 
 
-def _short_text(value: str, *, limit: int = 120) -> str:
-    compact = " ".join(value.split())
-    if len(compact) <= limit:
-        return compact
-    return f"{compact[: limit - 3]}..."
-
-
 @dataclass(frozen=True)
 class GroundingPlan:
     query: str
@@ -70,6 +70,65 @@ class GroundingPlan:
     constraints: GroundingConstraints
     tiers: tuple[tuple[Any, ...], ...]
     min_fulltext_overlap: float = 0.0
+
+
+_GENERIC_GROUNDING_WORDS = frozenset({"other", "unknown", "test", "result"})
+
+
+class _NormalizedGroundingResolver(CandidateResolver):
+    def __init__(self, vocab: VocabService, request: GroundingPlan) -> None:
+        super().__init__(LabelMatchKind.PARTIAL, synonym=False)
+        self._vocab = vocab
+        self._request = request
+
+    def resolve(self, kg, query, concept_filter=None, limit=None, **kwargs):
+        filters = self._request.constraints.concept_filter
+        parents = self._request.constraints.parent_ids
+        domain = filters.domains[0] if filters and filters.domains else None
+        vocabulary = (
+            filters.vocabularies[0] if filters and filters.vocabularies else None
+        )
+        if not (domain or vocabulary or parents):
+            return ()
+        hits = self._vocab.search_normalized(
+            query,
+            domain=domain,
+            vocabulary_id=vocabulary,
+            active_only=bool(filters and filters.require_active),
+            include_synonyms=True,
+            parent_ids=list(parents) if parents else None,
+            map_to_descendants=bool(parents),
+            limit=self._request.limit + 1,
+        )
+        return [
+            CandidateHit(
+                hit.concept_id,
+                self.match_kind,
+                hit.matched_synonym or hit.concept_name,
+                hit.matched_synonym is not None,
+            )
+            for hit in hits
+        ]
+
+
+@dataclass
+class _GroundingRun:
+    tiers: list[str] = field(default_factory=list)
+    ranked: list[list[dict[str, Any]]] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    embedding_detail: str | None = None
+
+    def results(self) -> list[dict[str, Any]]:
+        ranked = (
+            row
+            for group in zip_longest(*self.ranked)
+            for row in group
+            if row is not None
+        )
+        results: dict[int, dict[str, Any]] = {}
+        for row in ranked:
+            results.setdefault(row["concept_id"], row)
+        return list(results.values())
 
 
 class GraphService:
@@ -93,12 +152,17 @@ class GraphService:
     _HIERARCHY_KIND = "Hierarchy"
 
     def __init__(
-        self, adapter: OmopGraphAdapter, cdm: CDMAdapter | None = None
+        self,
+        adapter: OmopGraphAdapter,
+        cdm: CDMAdapter | None = None,
+        *,
+        vocab: VocabService | None = None,
     ) -> None:
         self._adapter = adapter
         # Optional: only required by the classified-edge traversals below
         # (concept_associations / concept_extended_inheritance).
         self._cdm = cdm
+        self._vocab = vocab
 
     # ------------------------------------------------------------------
     # Primitive pass-throughs (single-operation, normalized by the adapter)
@@ -726,178 +790,211 @@ class GraphService:
     # ------------------------------------------------------------------
 
     def ground_with_plan(self, request: GroundingPlan) -> dict[str, Any]:
-        """Execute a caller-supplied grounding plan: run tiers in order, keep the
-        first tier that yields (FTS-overlap filtered) hits, then enrich and shape."""
-        overall_started = time.perf_counter()
-        logger.info(
-            "concept_ground plan query=%r parent_ids=%s tiers=%s",
-            _short_text(request.query),
-            list(request.constraints.parent_ids)
-            if request.constraints.parent_ids is not None
-            else None,
-            ["+".join(type(r).__name__ for r in tier) for tier in request.tiers],
-        )
-
-        results: list[dict[str, Any]] = []
-        embedding_tier_detail: str | None = None
+        """Return exact hits or interleave available lexical and embedding hits."""
+        run = _GroundingRun()
+        if self._generic_query(request.query):
+            return self._grounding_result(request, run)
+        log_query = short_log_text(request.query)
         for tier in request.tiers:
-            tier_started = time.perf_counter()
-            tier_name = "+".join(type(r).__name__ for r in tier)
-            is_fts_tier = any(
-                isinstance(r, (FullTextResolver, FullTextSynonymResolver)) for r in tier
-            )
+            started = perf_counter()
+            name, members = self._ground_tier_strategy(tier, request)
+            if name == "partial" and run.ranked:
+                break
+            run.tiers.append(name)
+            sources: list[int] = []
+            options = self._ground_tier_options(request, sources)
             try:
-                hits = self._adapter.run_ground_tier(
-                    tier,
-                    request.query,
-                    constraints=request.constraints,
-                    limit=request.limit,
-                )
+                hits = self._adapter.run_ground_tier(members, request.query, **options)
             except EmbeddingTierUnavailable as exc:
-                # Skip this tier only. The remaining lexical tiers are still useful,
-                # and the reason is reported rather than silently dropped.
-                embedding_tier_detail = exc.message
+                run.embedding_detail = exc.message
                 logger.warning(
-                    "concept_ground tier skipped query=%r tier=%s detail=%s",
-                    _short_text(request.query),
-                    tier_name,
+                    "concept_ground tier skipped query=%r tier=%s duration_ms=%.1f detail=%s",
+                    log_query,
+                    name,
+                    (perf_counter() - started) * 1000,
                     exc.message,
                 )
                 continue
-            # Drop FTS hits where fewer than min_fulltext_overlap of the query tokens
-            # appear in the matched concept name, then fall through to a higher-quality tier.
-            if hits and is_fts_tier and request.min_fulltext_overlap > 0.0:
-                query_tokens = set(request.query.lower().split())
-                results = [
-                    h
-                    for h in hits
-                    if self._fts_overlap(query_tokens, h["matched_label"] or "")
-                    >= request.min_fulltext_overlap
-                ]
-            else:
-                results = list(hits)
+            ranked = self._filter_ground_tier(name, hits, sources, request, run)
             logger.info(
                 "concept_ground tier done query=%r tier=%s duration_ms=%.1f raw=%d kept=%d",
-                _short_text(request.query),
-                tier_name,
-                (time.perf_counter() - tier_started) * 1000.0,
+                log_query,
+                name,
+                (perf_counter() - started) * 1000,
                 len(hits),
-                len(results),
+                len(ranked),
             )
-            if results:
-                break
-
-        concept_ids = tuple(dict.fromkeys(h["concept_id"] for h in results))
-        views = self._adapter.concept_views(concept_ids)
-
-        matched_tier = results[0]["match_kind"] if results else None
-        used_embedding = any(h["embedding_score"] is not None for h in results)
-        payload = {
-            "results": [
-                self._merge_ground_view(
-                    h,
-                    views.get(h["concept_id"]),
-                )
-                for h in results
-            ],
-            "matched_tier": matched_tier,
-            "used_embedding": used_embedding,
-            "embedding_tier_detail": embedding_tier_detail,
-        }
-        logger.info(
-            "concept_ground complete query=%r duration_ms=%.1f matched_tier=%r used_embedding=%s result_count=%d",
-            _short_text(request.query),
-            (time.perf_counter() - overall_started) * 1000.0,
-            matched_tier,
-            used_embedding,
-            len(payload["results"]),
-        )
-        return payload
+            if ranked:
+                run.ranked.append(ranked)
+                if name == "exact":
+                    break
+        return self._grounding_result(request, run)
 
     async def async_ground_with_plan(self, request: GroundingPlan) -> dict[str, Any]:
-        """Async grounding path that keeps query encoding on the MCP event loop."""
-
-        overall_started = time.perf_counter()
-        logger.info(
-            "concept_ground plan query=%r parent_ids=%s tiers=%s",
-            _short_text(request.query),
-            list(request.constraints.parent_ids)
-            if request.constraints.parent_ids is not None
-            else None,
-            ["+".join(type(r).__name__ for r in tier) for tier in request.tiers],
-        )
-
-        results: list[dict[str, Any]] = []
-        embedding_tier_detail: str | None = None
+        """Run grounding with native async query encoding."""
+        run = _GroundingRun()
+        if self._generic_query(request.query):
+            return self._grounding_result(request, run)
+        log_query = short_log_text(request.query)
         for tier in request.tiers:
-            tier_started = time.perf_counter()
-            tier_name = "+".join(type(r).__name__ for r in tier)
-            is_fts_tier = any(
-                isinstance(r, (FullTextResolver, FullTextSynonymResolver)) for r in tier
+            started = perf_counter()
+            name, members = await run_blocking(
+                self._ground_tier_strategy, tier, request
             )
+            if name == "partial" and run.ranked:
+                break
+            run.tiers.append(name)
+            sources: list[int] = []
+            options = self._ground_tier_options(request, sources)
             try:
                 hits = await self._adapter.async_run_ground_tier(
-                    tier,
-                    request.query,
-                    constraints=request.constraints,
-                    limit=request.limit,
+                    members, request.query, **options
                 )
             except EmbeddingTierUnavailable as exc:
-                embedding_tier_detail = exc.message
+                run.embedding_detail = exc.message
                 logger.warning(
-                    "concept_ground tier skipped query=%r tier=%s detail=%s",
-                    _short_text(request.query),
-                    tier_name,
+                    "concept_ground tier skipped query=%r tier=%s duration_ms=%.1f detail=%s",
+                    log_query,
+                    name,
+                    (perf_counter() - started) * 1000,
                     exc.message,
                 )
                 continue
-            if hits and is_fts_tier and request.min_fulltext_overlap > 0.0:
-                query_tokens = set(request.query.lower().split())
-                results = [
-                    hit
-                    for hit in hits
-                    if self._fts_overlap(query_tokens, hit["matched_label"] or "")
-                    >= request.min_fulltext_overlap
-                ]
-            else:
-                results = list(hits)
+            ranked = await run_in_worker(
+                self._filter_ground_tier, name, hits, sources, request, run
+            )
             logger.info(
                 "concept_ground tier done query=%r tier=%s duration_ms=%.1f raw=%d kept=%d",
-                _short_text(request.query),
-                tier_name,
-                (time.perf_counter() - tier_started) * 1000.0,
+                log_query,
+                name,
+                (perf_counter() - started) * 1000,
                 len(hits),
-                len(results),
+                len(ranked),
             )
-            if results:
-                break
+            if ranked:
+                run.ranked.append(ranked)
+                if name == "exact":
+                    break
+        return self._grounding_result(request, run)
 
-        concept_ids = tuple(dict.fromkeys(hit["concept_id"] for hit in results))
-        views = await run_blocking(self._adapter.concept_views, concept_ids)
-        matched_tier = results[0]["match_kind"] if results else None
-        used_embedding = any(hit["embedding_score"] is not None for hit in results)
-        payload = {
-            "results": [
-                self._merge_ground_view(
-                    hit,
-                    views.get(hit["concept_id"]),
+    @staticmethod
+    def _generic_query(query: str) -> bool:
+        words = set(re.findall(r"[^\W_]+", query.casefold()))
+        return bool(words and words <= _GENERIC_GROUNDING_WORDS)
+
+    def _ground_tier_strategy(
+        self, tier: tuple[Any, ...], request: GroundingPlan
+    ) -> tuple[str, tuple[Any, ...]]:
+        if isinstance(tier[0], ExactLabelResolver):
+            return "exact", tier
+        if isinstance(tier[0], FullTextResolver):
+            if self._vocab is not None and not self._vocab.fts_available:
+                return "normalized", (
+                    _NormalizedGroundingResolver(self._vocab, request),
                 )
-                for hit in results
-            ],
-            "matched_tier": matched_tier,
-            "used_embedding": used_embedding,
-            "embedding_tier_detail": embedding_tier_detail,
+            return "fulltext", tier
+        if isinstance(tier[0], EmbeddingResolver):
+            return "embedding", tier
+        return "partial", tier
+
+    def _ground_tier_options(
+        self, request: GroundingPlan, sources: list[int]
+    ) -> dict[str, Any]:
+        options: dict[str, Any] = {
+            "constraints": request.constraints,
+            "limit": request.limit + 1,
         }
-        logger.info(
-            "concept_ground complete query=%r duration_ms=%.1f matched_tier=%r "
-            "used_embedding=%s result_count=%d",
-            _short_text(request.query),
-            (time.perf_counter() - overall_started) * 1000.0,
-            matched_tier,
-            used_embedding,
-            len(payload["results"]),
+        filters = request.constraints.concept_filter
+        if self._vocab is not None and filters and filters.domains:
+            options["sources"] = sources
+        return options
+
+    def _filter_ground_tier(
+        self,
+        name: str,
+        hits: list[dict[str, Any]],
+        sources: list[int],
+        request: GroundingPlan,
+        run: _GroundingRun,
+    ) -> list[dict[str, Any]]:
+        filters = request.constraints.concept_filter
+        domains = filters.domains if filters else None
+        parents = request.constraints.parent_ids
+        if domains and sources and self._vocab is not None:
+            outside = {
+                (
+                    target.concept["concept_id"],
+                    target.concept["concept_name"],
+                    target.concept["domain_id"],
+                )
+                for mapping in self._vocab.navigate_to_standard(sources)
+                for target in mapping.targets
+                if target.relationship_id in MAPS_TO_IDS
+                and target.concept["domain_id"] not in domains
+            }
+            if outside:
+                names = ", ".join(
+                    f"{label} ({cid}, {domain})"
+                    for cid, label, domain in sorted(outside)[:5]
+                )
+                if len(outside) > 5:
+                    names += f", and {len(outside) - 5} more"
+                run.warnings.append(
+                    f"{name} matches map outside the requested domain: {names}."
+                )
+        ids = tuple(dict.fromkeys(hit["concept_id"] for hit in hits))
+        views = self._adapter.concept_views(ids) if ids else {}
+        eligible = (
+            self._vocab.descendant_concept_ids(set(ids), parents)
+            if ids and parents and self._vocab is not None
+            else set(ids)
         )
-        return payload
+        rows = []
+        for hit in hits:
+            concept_id = hit["concept_id"]
+            row = self._merge_ground_view(hit, views.get(concept_id))
+            if (
+                concept_id not in eligible
+                or (domains and row["domain_id"] not in domains)
+                or (filters and filters.require_active and row["is_active"] is not True)
+                or (
+                    name == "fulltext"
+                    and request.min_fulltext_overlap > 0
+                    and self._fts_overlap(
+                        set(request.query.lower().split()), hit["matched_label"] or ""
+                    )
+                    < request.min_fulltext_overlap
+                )
+            ):
+                continue
+            row["tier"] = name
+            rows.append(row)
+        return rows
+
+    @staticmethod
+    def _grounding_result(request: GroundingPlan, run: _GroundingRun) -> dict[str, Any]:
+        rows = run.results()
+        short_circuited = bool(
+            rows and run.tiers == ["exact"] and len(request.tiers) > 1
+        )
+        exact_standard = {
+            row["concept_id"]
+            for row in rows
+            if row["tier"] == "exact" and row["standard_concept"]
+        }
+        return {
+            "results": rows[: request.limit],
+            "result_count": len(rows),
+            "status": "ambiguous"
+            if len(exact_standard) > 1
+            else ("ok" if rows else "no_match"),
+            "matched_tier": rows[0]["match_kind"] if rows else None,
+            "used_embedding": any(row["embedding_score"] is not None for row in rows),
+            "embedding_tier_detail": run.embedding_detail,
+            "exhausted_tiers": run.tiers,
+            "short_circuited": short_circuited,
+            "warnings": run.warnings,
+        }
 
     # ------------------------------------------------------------------
     # Helpers

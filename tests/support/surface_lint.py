@@ -35,7 +35,7 @@ _CLOSED_SET_PARAMS = frozenset(
         "content_encoding",
         "direction",
         "domain",
-        "domain_id",
+        # Singular domain_id and vocabulary_id values come from the loaded database.
         "domain_ids",
         "domains",
         "layer",

@@ -61,8 +61,8 @@ Encodes a text query on the fly and returns the nearest concepts by vector simil
 {
   "query": "lung adenocarcinoma",
   "limit": 10,
-  "domain": "Condition",
-  "vocabulary": "SNOMED",
+  "domain_id": "Condition",
+  "vocabulary_id": "SNOMED",
   "standard_only": true,
   "active_only": true
 }
@@ -72,7 +72,7 @@ All parameters except `query` are optional.
 
 Compare `returned` with `requested` before treating a short list as evidence that nothing fits. `requested` is the effective limit (1–50), and `returned` counts the results after filtering. A short list adds a warning. It can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. `dropped_not_in_vocabulary` counts hits removed because the CDM lacks them; see [Concepts missing from the CDM](#concepts-missing-from-the-cdm).
 
-With `standard_only=true`, search can retrieve non-standard concepts and then replace them with standard OMOP `Maps to` targets in the requested domain. Mapped candidates identify their source and embedding similarity in `reached_via`. A warning names up to three targets outside the requested domain. A standard-only lookup adds candidates if the wider search found fewer distinct in-domain standard hits than the requested `limit`.
+With `standard_only=true`, search can retrieve non-standard concepts and then replace them with standard OMOP `Maps to` targets in the requested domain. `vocabulary_id` scopes source retrieval, so a standard target can come from another vocabulary. Mapped candidates identify the source and embedding similarity in `reached_via`. A warning names up to three targets outside the requested domain. A standard-only lookup adds candidates if the wider search found fewer distinct in-domain standard hits than the requested `limit`.
 
 !!! warning "Requires a configured embedding model"
     `embedding_search` must encode the query string using a live embedding model.
@@ -89,7 +89,7 @@ Encodes and searches multiple query strings in one provider/index operation. The
 {
   "queries": ["lung adenocarcinoma", "type 2 diabetes"],
   "limit": 5,
-  "domain": "Condition",
+  "domain_id": "Condition",
   "standard_only": true,
   "active_only": true,
   "batch_size": 32
@@ -98,7 +98,7 @@ Encodes and searches multiple query strings in one provider/index operation. The
 
 All queries in a call share the same domain, vocabulary, configured model, and concept filters. Partition queries before calling when those constraints differ. The MCP wrapper accepts at most 256 queries; `batch_size` is the provider batch size and is bounded to 1–128.
 
-With `standard_only=true`, each query uses the same post-filter as `embedding_search`. `result_counts[i]` gives `requested`, `returned` and `dropped_not_in_vocabulary` for `results[i]`. The batch returns a flat `warnings` list, even when empty. Each warning begins with the query's one-based position and text.
+With `standard_only=true`, each query uses the same post-filter as `embedding_search`. `results[i]` contains the item's status, hits, and counts. A batch with some failed items has status `partial` and each failed item carries its error. If `truncation` is present, use a smaller batch to retrieve the remaining items.
 
 ## Concepts missing from the CDM
 

@@ -14,6 +14,7 @@ from omop_graph.reasoning.resolvers.resolvers import (
 )
 
 from groundworkers.base.errors import GroundworkersError
+from groundworkers.base.replies import describe_truncation
 from groundworkers.base.workers import run_blocking
 from groundworkers.services.answer_grounding import AnswerGrounding
 from groundworkers.services.graph import GraphService, GroundingPlan
@@ -136,8 +137,14 @@ class ConceptGroundingService:
     ) -> dict[str, Any]:
         parent_ids = plan.constraints.parent_ids
         filters = plan.constraints.concept_filter
-        return {
+        embedding_detail = self._embedding_tier_detail(
+            result, include_embedding=include_embedding
+        )
+        response = {
             "results": result["results"],
+            "status": result.get("status", "ok" if result["results"] else "no_match"),
+            "exhausted_tiers": result.get("exhausted_tiers", []),
+            "short_circuited": result.get("short_circuited", False),
             "grounding_explanation": {
                 "matched_tier": result["matched_tier"],
                 "used_embedding": result["used_embedding"],
@@ -147,16 +154,26 @@ class ConceptGroundingService:
                 "parent_ids_source": "explicit" if parent_ids is not None else "none",
                 "standard_only": bool(filters and filters.require_standard),
                 "active_only": bool(filters and filters.require_active),
-                "embedding_tier_detail": self._embedding_tier_detail(
-                    result, include_embedding=include_embedding
-                ),
+                "embedding_tier_detail": embedding_detail,
             },
         }
+        warnings = list(result.get("warnings", []))
+        if embedding_detail:
+            warnings.append(embedding_detail)
+        if warnings:
+            response["warnings"] = warnings
+        if truncation := describe_truncation(
+            "limit", returned=len(result["results"]), total=result.get("result_count")
+        ):
+            response["truncation"] = truncation.model_dump(exclude_none=True)
+        return response
 
     def _answer_service(self, parent_ids: tuple[int, ...] | None) -> AnswerGrounding:
         if parent_ids:
             raise GroundworkersError(
-                "INVALID_INPUT", "Choose either question_concept_id or parent_ids."
+                "INVALID_INPUT",
+                "Choose either question_concept_id or parent_ids.",
+                target="parent_ids",
             )
         if self._answers is None:
             raise GroundworkersError(
@@ -193,7 +210,10 @@ class ConceptGroundingService:
         canonical = self._graph.canonicalize_domain(domain)
         if canonical is None:
             raise GroundworkersError(
-                "INVALID_INPUT", self._graph.describe_unknown_domain(domain)
+                "INVALID_INPUT",
+                self._graph.describe_unknown_domain(domain),
+                target="domain_id",
+                hint="Loaded domain IDs: " + ", ".join(self._graph.known_domains()),
             )
         return canonical
 

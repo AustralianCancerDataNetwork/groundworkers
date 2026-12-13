@@ -60,6 +60,14 @@ def scrub_error_message(message: str) -> str:
     return safe[:2000]
 
 
+def short_log_text(value: str, *, limit: int = 120) -> str:
+    """Collapse whitespace and bound free text before logging it."""
+    compact = " ".join(value.split())
+    if len(compact) <= limit:
+        return compact
+    return f"{compact[: limit - 3]}..."
+
+
 def internal_error_response(
     exc: BaseException,
     *,

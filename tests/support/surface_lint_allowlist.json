@@ -79,12 +79,6 @@
   },
   {
     "rule": "bounded-numeric",
-    "tool": "concept_search_fulltext",
-    "parameter": "min_rank",
-    "reason": "gap: minimum relevance score"
-  },
-  {
-    "rule": "bounded-numeric",
     "tool": "concept_shared_standard_ancestor",
     "parameter": "offset",
     "reason": "gap: number of candidates to skip"
@@ -94,12 +88,6 @@
     "tool": "embedding_neighbours",
     "parameter": "concept_id",
     "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
-  },
-  {
-    "rule": "bounded-numeric",
-    "tool": "embedding_search_batch",
-    "parameter": "batch_size",
-    "reason": "gap: items per batch"
   },
   {
     "rule": "bounded-numeric",
@@ -121,36 +109,6 @@
   },
   {
     "rule": "canonical-default",
-    "tool": "concept_ground",
-    "parameter": "active_only",
-    "reason": "Default is false and needs to be true."
-  },
-  {
-    "rule": "canonical-default",
-    "tool": "concept_ground",
-    "parameter": "limit",
-    "reason": "Default is 5 and needs to be 25."
-  },
-  {
-    "rule": "canonical-default",
-    "tool": "concept_search_exact",
-    "parameter": "limit",
-    "reason": "Default is 20 and needs to be 25."
-  },
-  {
-    "rule": "canonical-default",
-    "tool": "concept_search_fulltext",
-    "parameter": "limit",
-    "reason": "Default is 20 and needs to be 25."
-  },
-  {
-    "rule": "canonical-default",
-    "tool": "concept_search_normalized",
-    "parameter": "limit",
-    "reason": "Default is 20 and needs to be 25."
-  },
-  {
-    "rule": "canonical-default",
     "tool": "embedding_neighbours",
     "parameter": "limit",
     "reason": "Default is 10 and needs to be 25."
@@ -160,30 +118,6 @@
     "tool": "embedding_neighbours",
     "parameter": "standard_only",
     "reason": "Default is true and needs to be false."
-  },
-  {
-    "rule": "canonical-default",
-    "tool": "embedding_search",
-    "parameter": "limit",
-    "reason": "Default is 10 and needs to be 25."
-  },
-  {
-    "rule": "canonical-default",
-    "tool": "embedding_search_batch",
-    "parameter": "limit",
-    "reason": "Default is 10 and needs to be 25."
-  },
-  {
-    "rule": "canonical-name",
-    "tool": "concept_candidate_bundle",
-    "parameter": "domain",
-    "reason": "Schema uses domain in place of domain_id."
-  },
-  {
-    "rule": "canonical-name",
-    "tool": "concept_ground",
-    "parameter": "domain",
-    "reason": "Schema uses domain in place of domain_id."
   },
   {
     "rule": "canonical-name",
@@ -198,48 +132,6 @@
     "reason": "Schema uses domain in place of domain_id."
   },
   {
-    "rule": "canonical-name",
-    "tool": "concept_search_exact",
-    "parameter": "domain",
-    "reason": "Schema uses domain in place of domain_id."
-  },
-  {
-    "rule": "canonical-name",
-    "tool": "concept_search_fulltext",
-    "parameter": "domain",
-    "reason": "Schema uses domain in place of domain_id."
-  },
-  {
-    "rule": "canonical-name",
-    "tool": "concept_search_normalized",
-    "parameter": "domain",
-    "reason": "Schema uses domain in place of domain_id."
-  },
-  {
-    "rule": "canonical-name",
-    "tool": "embedding_search",
-    "parameter": "domain",
-    "reason": "Schema uses domain in place of domain_id."
-  },
-  {
-    "rule": "canonical-name",
-    "tool": "embedding_search",
-    "parameter": "vocabulary",
-    "reason": "Schema uses vocabulary in place of vocabulary_id."
-  },
-  {
-    "rule": "canonical-name",
-    "tool": "embedding_search_batch",
-    "parameter": "domain",
-    "reason": "Schema uses domain in place of domain_id."
-  },
-  {
-    "rule": "canonical-name",
-    "tool": "embedding_search_batch",
-    "parameter": "vocabulary",
-    "reason": "Schema uses vocabulary in place of vocabulary_id."
-  },
-  {
     "rule": "closed-set-enum",
     "tool": "concept_associations",
     "parameter": "direction",
@@ -247,21 +139,9 @@
   },
   {
     "rule": "closed-set-enum",
-    "tool": "concept_candidate_bundle",
-    "parameter": "domain",
-    "reason": "Input schema does not list the accepted OMOP domain values."
-  },
-  {
-    "rule": "closed-set-enum",
     "tool": "concept_extended_inheritance",
     "parameter": "direction",
     "reason": "Input schema does not list the supported directions."
-  },
-  {
-    "rule": "closed-set-enum",
-    "tool": "concept_ground",
-    "parameter": "domain",
-    "reason": "Input schema does not list the accepted OMOP domain values."
   },
   {
     "rule": "closed-set-enum",
@@ -290,36 +170,6 @@
   {
     "rule": "closed-set-enum",
     "tool": "concept_resolve_mapping_expression",
-    "parameter": "domain",
-    "reason": "Input schema does not list the accepted OMOP domain values."
-  },
-  {
-    "rule": "closed-set-enum",
-    "tool": "concept_search_exact",
-    "parameter": "domain",
-    "reason": "Input schema does not list the accepted OMOP domain values."
-  },
-  {
-    "rule": "closed-set-enum",
-    "tool": "concept_search_fulltext",
-    "parameter": "domain",
-    "reason": "Input schema does not list the accepted OMOP domain values."
-  },
-  {
-    "rule": "closed-set-enum",
-    "tool": "concept_search_normalized",
-    "parameter": "domain",
-    "reason": "Input schema does not list the accepted OMOP domain values."
-  },
-  {
-    "rule": "closed-set-enum",
-    "tool": "embedding_search",
-    "parameter": "domain",
-    "reason": "Input schema does not list the accepted OMOP domain values."
-  },
-  {
-    "rule": "closed-set-enum",
-    "tool": "embedding_search_batch",
     "parameter": "domain",
     "reason": "Input schema does not list the accepted OMOP domain values."
   },
@@ -379,12 +229,6 @@
   },
   {
     "rule": "output-schema",
-    "tool": "concept_candidate_bundle",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
     "tool": "concept_descendants",
     "parameter": null,
     "reason": "Output schema does not name reply fields."
@@ -404,12 +248,6 @@
   {
     "rule": "output-schema",
     "tool": "concept_get",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "concept_ground",
     "parameter": null,
     "reason": "Output schema does not name reply fields."
   },
@@ -469,24 +307,6 @@
   },
   {
     "rule": "output-schema",
-    "tool": "concept_search_exact",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "concept_search_fulltext",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "concept_search_normalized",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
     "tool": "domain_classify",
     "parameter": null,
     "reason": "Output schema does not name reply fields."
@@ -506,18 +326,6 @@
   {
     "rule": "output-schema",
     "tool": "embedding_neighbours",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "embedding_search",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "embedding_search_batch",
     "parameter": null,
     "reason": "Output schema does not name reply fields."
   },

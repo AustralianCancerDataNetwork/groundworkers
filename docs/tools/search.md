@@ -2,13 +2,13 @@
 
 These tools expose lexical concept search with its retrieval signals. They are backed by `VocabService` and require shared OMOP vocabulary access.
 
-Unlike `concept_ground`, which runs a tiered pipeline and stops at the first tier with results, these tools let the client choose a strategy, inspect its signals, and handle non-standard candidates explicitly.
+`concept_ground` uses exact hits when possible and otherwise combines lexical and embedding hits. Use these tools to select a particular lexical strategy.
 
 ## Ground an answer
 
 In a structured instrument, the question and answer carry meaning together. “No” means something different in a question about pain than in a question about medication use. When the vocabulary defines an answer list for a question, grounding uses that list to find the OMOP concept for the recorded response. Use it for questionnaire choices, categorical test results such as “non-reactive”, and vocabulary answer codes such as `LA15256-3`.
 
-Call `concept_ground` with the answer text or vocabulary code in `query` and the question's OMOP concept ID in `question_concept_id`. Eligible answers come from the question's active outbound `Has Answer` relationships. Use an empty `parent_ids` list or omit it when supplying a question. The `domain`, `vocabulary_id`, `standard_only`, and `active_only` filters still apply to the listed answers.
+Call `concept_ground` with the answer text or vocabulary code in `query` and the question's OMOP concept ID in `question_concept_id`. Eligible answers come from the question's active outbound `Has Answer` relationships. Use an empty `parent_ids` list or omit it when supplying a question. The `domain_id`, `vocabulary_id`, `standard_only`, and `active_only` filters apply to the listed answers.
 
 ```json
 {
@@ -17,13 +17,13 @@ Call `concept_ground` with the answer text or vocabulary code in `query` and the
 }
 ```
 
-Check `grounding_explanation.answer_status` before using a result. The `eligible_answer_count` field counts all list members that pass the filters, including those outside the returned results.
+Check the top-level `status` before using a result. The `eligible_answer_count` field counts all list members that pass the filters, including those outside the returned results.
 
 | Status | What it means |
 | --- | --- |
 | `ok` | One answer matched by exact code, exact name, exact synonym, or normalised name or synonym. See `match_step` for the step that matched. |
 | `ambiguous` | Multiple answers tied at the best matching step. The results are suggestions for review. |
-| `no_match` | See `reason`. `unknown_question` and `no_answer_list` return no candidates. `no_matching_answer` returns eligible list members for review, up to `limit`. Results are empty when the filters leave no eligible answers. |
+| `no_match` | See `reason`. `no_answer_list` returns no candidates. `no_matching_answer` can list eligible answers in `review_candidates`, up to `limit`. An unknown question ID returns `NOT_FOUND`. |
 
 Embeddings can order tied answers or eligible members returned for review. They do not change `answer_status` or add candidates from outside the list. Without usable embeddings, review candidates appear in concept ID order, with no ranking implied. A failed vocabulary lookup returns a query error.
 
@@ -38,7 +38,7 @@ ID before the result limit is applied. A concept appears once.
 ```json
 {
   "query": "lung cancer",
-  "domain": "Condition",
+  "domain_id": "Condition",
   "vocabulary_id": null,
   "standard_only": false,
   "include_synonyms": true,
@@ -48,12 +48,13 @@ ID before the result limit is applied. A concept appears once.
 
 All parameters except `query` are optional. `limit` accepts `[1, 50]`; values outside the range are rejected.
 
-`standard_only` defaults to `false` — results include non-standard concepts so the caller can inspect `standard_concept` and decide whether to call `concept_navigate_to_standard`.
+Set `standard_only=true` to replace non-standard hits with their standard `Maps to` targets. In this mode `vocabulary_id` scopes source retrieval, and targets may come from another vocabulary. A warning identifies targets outside the requested domain. By default, retired concepts are excluded and `limit` is 25.
 
 **Response**:
 ```json
 {
   "query": "lung cancer",
+  "status": "ok",
   "results": [
     {
       "concept_id": 4119419,
@@ -84,7 +85,7 @@ PostgreSQL full-text search against the `concept_name_tsvector` GIN-indexed side
 ```json
 {
   "query": "malignant bronchus lung",
-  "domain": "Condition",
+  "domain_id": "Condition",
   "vocabulary_id": null,
   "standard_only": false,
   "include_synonyms": true,

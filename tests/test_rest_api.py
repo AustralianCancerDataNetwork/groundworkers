@@ -36,8 +36,9 @@ class FakeMappingService:
     def __init__(self, response: dict | None = None) -> None:
         payload = response or {
             "query": "type 2 diabetes",
+            "status": "no_match",
             "constraints": {
-                "domain": "Condition",
+                "domain_id": "Condition",
                 "vocabulary_id": None,
                 "standard_only": False,
                 "active_only": True,
@@ -120,7 +121,7 @@ def test_candidate_bundle_endpoint_calls_mapping_service() -> None:
         "/v1/mapping/candidate-bundle",
         json={
             "query": "type 2 diabetes",
-            "domain": "Condition",
+            "domain_id": "Condition",
             "include_embedding": False,
             "per_channel_limit": 5,
         },
@@ -128,6 +129,8 @@ def test_candidate_bundle_endpoint_calls_mapping_service() -> None:
 
     assert response.status_code == 200
     assert response.json()["query"] == "type 2 diabetes"
+    assert response.json()["status"] == "no_match"
+    assert "warnings" not in response.json()
     mapping.async_concept_candidate_bundle.assert_awaited_once_with(
         "type 2 diabetes",
         domain="Condition",

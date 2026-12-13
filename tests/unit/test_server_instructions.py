@@ -34,6 +34,7 @@ REQUIREMENTS = {
     },
 }
 EXPECTED_TEXT = "\n\n".join(SECTIONS.values()) + "\n"
+EXPECTED_CHARS = 961
 
 
 def _stub_tool() -> dict:
@@ -107,11 +108,11 @@ def test_full_reference_initialize_receives_exact_sections_for_every_transport(
         surface = collect_surface(server, transport=transport)
         assert server.describe_instructions() == {
             "present": True,
-            "chars": 952,
+            "chars": EXPECTED_CHARS,
             "sections": ["intro", "knowledge", "mapping"],
         }
     assert surface["instructions"] == EXPECTED_TEXT
-    assert surface["summary"]["instructions_chars"] == len(EXPECTED_TEXT) == 952
+    assert surface["summary"]["instructions_chars"] == len(EXPECTED_TEXT) == EXPECTED_CHARS
     assert surface["summary"]["instructions_chars"] <= 1050
     registered = {tool["name"] for tool in surface["tools"]}
     for _, tools, _ in INSTRUCTION_SECTIONS:
@@ -203,6 +204,6 @@ def test_describe_reports_instruction_presence_length_and_sections(monkeypatch, 
     description = json.loads(capsys.readouterr().out)
     assert description["instructions"] == {
         "present": True,
-        "chars": 952,
+        "chars": EXPECTED_CHARS,
         "sections": ["intro", "knowledge", "mapping"],
     }

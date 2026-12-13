@@ -29,16 +29,17 @@ Use the search tools when you want to choose the strategy yourself and inspect i
 
 ### Grounding
 
-Grounding is a ranked, policy-driven attempt to resolve free text to concepts. `concept_ground` runs exact, full-text, embedding, then partial tiers and stops at the first tier that produces results. This Groundworkers order is explicit. It reports the matched tier and whether embedding retrieval was used. Domain, vocabulary, ancestry, standardness, and activity constraints narrow the search.
+Grounding is a ranked, policy-driven attempt to resolve free text to concepts. `concept_ground` prioritizes exact matches. Otherwise it interleaves lexical and embedding results, with partial matching as a last fallback. It reports the tiers it tried and whether exact results skipped later tiers. Domain, vocabulary, ancestry and activity constraints narrow the search.
 
 ```mermaid
 flowchart TD
-    INPUT["Text and constraints"] --> SEARCH["Search the next configured tier"]
-    SEARCH --> MATCH{"Any matches?"}
-    MATCH -->|Yes: stop searching| RESULT["Return candidates<br/>and the matched tier"]
-    MATCH -->|No| MORE{"More tiers?"}
-    MORE -->|Yes| SEARCH
-    MORE -->|No| EMPTY["Return no candidates"]
+    INPUT["Text and constraints"] --> EXACT{"Exact hits?"}
+    EXACT -->|Yes| RESULT["Return candidates and tiers tried"]
+    EXACT -->|No| MERGE["Interleave lexical and embedding hits"]
+    MERGE --> FOUND{"Any ranked hits?"}
+    FOUND -->|Yes| RESULT
+    FOUND -->|No| PARTIAL["Try partial matching"]
+    PARTIAL --> RESULT
 ```
 
 Grounding is not proof that the first result is the correct mapping. A caller that needs reviewable evidence should use `concept_candidate_bundle`, inspect the candidate union, and add `concept_mapping_context` for the selected concept.

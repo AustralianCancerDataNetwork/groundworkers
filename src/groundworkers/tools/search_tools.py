@@ -7,13 +7,60 @@ from pydantic import Field
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.params import ResultLimit
+from groundworkers.base.replies import ToolReply, describe_truncation, fit_search_reply
 from groundworkers.base.server import GroundworkersMCPServer
+from groundworkers.services.mapping import map_search_results
 from groundworkers.services.vocab import (
+    ConceptMatch,
     VocabService,
     serialise_concept_match,
     serialise_standard_mapping,
 )
 from groundworkers.toolsets import Toolset
+
+
+class ExactSearchReply(ToolReply):
+    query: str
+    results: list[dict[str, Any]]
+
+
+class FullTextSearchReply(ExactSearchReply):
+    tsvector_available: bool
+
+
+def _lexical_reply(
+    vocab: VocabService,
+    matches: list[ConceptMatch],
+    query: str,
+    *,
+    channel: str,
+    domain_id: str | None,
+    standard_only: bool,
+    active_only: bool,
+    limit: int,
+) -> dict[str, Any]:
+    rows = [serialise_concept_match(match) for match in matches]
+    warning = None
+    if standard_only:
+        rows, warning = map_search_results(
+            vocab,
+            rows,
+            channel=channel,
+            domain=domain_id,
+            active_only=active_only,
+        )
+    reply: dict[str, Any] = {
+        "query": query.strip(),
+        "status": "ok" if rows else "no_match",
+        "results": rows[:limit],
+    }
+    if warning:
+        reply["warnings"] = [warning]
+    if truncation := describe_truncation(
+        "limit", returned=len(reply["results"]), total=len(rows)
+    ):
+        reply["truncation"] = truncation.model_dump(exclude_none=True)
+    return reply
 
 
 def register_search_tools(
@@ -27,51 +74,55 @@ def register_search_tools(
         required_backends=("omop_graph",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        result_model=ExactSearchReply,
     )
     def concept_search_exact(
         query: Annotated[str, Field(description="Exact name or synonym to match.")],
-        domain: Annotated[
-            str | None, Field(description="OMOP domain_id filter.")
+        domain_id: Annotated[
+            str | None, Field(description="Filter by domain ID.")
         ] = None,
         vocabulary_id: Annotated[
             str | None, Field(description="Exact vocabulary_id filter.")
         ] = None,
         standard_only: Annotated[
-            bool, Field(description="Only standard concepts.")
+            bool, Field(description="Replace non-standard hits with Maps to targets.")
         ] = False,
+        active_only: Annotated[
+            bool, Field(description="Exclude retired concepts.")
+        ] = True,
         include_synonyms: Annotated[
             bool, Field(description="Also match synonyms.")
         ] = True,
-        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 20,
+        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 25,
     ) -> dict[str, Any]:
-        """Exact, case-insensitive match on concept name or synonym. concept_candidate_bundle
-        already runs this channel; call it directly only to confirm that an exact name exists.
-        Returns non-standard concepts too; check standard_concept."""
-        # match_source distinguishes name and synonym hits; matched_synonym retains
-        # the triggering synonym text.
+        """Confirm an exact name or synonym.
+
+        An exact hit shows the label exists. Check the candidate bundle for competing meanings of short terms and abbreviations.
+        Case-insensitive. Up to 50 results. If cut to fit, see truncation.
+        With standard_only, vocabulary_id filters sources before mapping."""
         if not query.strip():
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "query must be a non-empty string",
-            }
-        try:
-            results = vocab_service.search_exact(
-                query,
-                domain=domain or None,
-                vocabulary_id=vocabulary_id or None,
-                standard_only=standard_only,
-                include_synonyms=include_synonyms,
-                limit=limit,
+            raise GroundworkersError(
+                "INVALID_INPUT", "query must be non-empty.", target="query"
             )
-            return {
-                "query": query.strip(),
-                "results": [serialise_concept_match(r) for r in results],
-            }
-        except ValueError as exc:
-            return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
-        except GroundworkersError as exc:
-            return exc.to_dict()
+        results = vocab_service.search_exact(
+            query,
+            domain=domain_id,
+            vocabulary_id=vocabulary_id,
+            active_only=active_only,
+            include_synonyms=include_synonyms,
+            limit=limit + 1,
+        )
+        response = _lexical_reply(
+            vocab_service,
+            results,
+            query,
+            channel="exact",
+            domain_id=domain_id,
+            standard_only=standard_only,
+            active_only=active_only,
+            limit=limit,
+        )
+        return fit_search_reply(response, "results")
 
     @server.tool(
         "concept_search_fulltext",
@@ -79,61 +130,62 @@ def register_search_tools(
         required_backends=("omop_graph",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        result_model=FullTextSearchReply,
     )
     def concept_search_fulltext(
         query: Annotated[str, Field(description="Words to search for.")],
-        domain: Annotated[
-            str | None, Field(description="OMOP domain_id filter.")
+        domain_id: Annotated[
+            str | None, Field(description="Filter by domain ID.")
         ] = None,
         vocabulary_id: Annotated[
             str | None, Field(description="Exact vocabulary_id filter.")
         ] = None,
         standard_only: Annotated[
-            bool, Field(description="Only standard concepts.")
+            bool, Field(description="Replace non-standard hits with Maps to targets.")
         ] = False,
+        active_only: Annotated[
+            bool, Field(description="Exclude retired concepts.")
+        ] = True,
         include_synonyms: Annotated[
             bool, Field(description="Also search synonyms.")
         ] = True,
         min_rank: Annotated[
-            float, Field(description="Drop results below this ts_rank.")
+            float, Field(ge=0, le=1, description="Minimum ts_rank.")
         ] = 0.0,
-        limit: Annotated[int, Field(ge=1, le=30, description="Maximum results.")] = 20,
+        limit: Annotated[int, Field(ge=1, le=30, description="Maximum results.")] = 25,
     ) -> dict[str, Any]:
-        """Ranked word-based search on concept names (PostgreSQL full text).
-        concept_candidate_bundle already runs this channel; call it directly to see more
-        full-text results or to set min_rank. Returns non-standard concepts too. If
-        tsvector_available is false, results are always empty."""
+        """Find ranked word matches when exact search is too narrow.
+
+        PostgreSQL only. Up to 30 results. If cut to fit, see truncation.
+        With standard_only, vocabulary_id filters sources before mapping."""
         if not query.strip():
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "query must be a non-empty string",
-            }
-        if not (0.0 <= min_rank <= 1.0):
-            return {
-                "error": True,
-                "code": "INVALID_INPUT",
-                "message": "min_rank must be between 0.0 and 1.0",
-            }
-        try:
-            results, fts_available = vocab_service.search_fulltext(
-                query,
-                domain=domain or None,
-                vocabulary_id=vocabulary_id or None,
-                standard_only=standard_only,
-                include_synonyms=include_synonyms,
-                min_rank=min_rank,
-                limit=limit,
+            raise GroundworkersError(
+                "INVALID_INPUT", "query must be non-empty.", target="query"
             )
-            return {
-                "query": query.strip(),
-                "tsvector_available": fts_available,
-                "results": [serialise_concept_match(r) for r in results],
-            }
-        except ValueError as exc:
-            return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
-        except GroundworkersError as exc:
-            return exc.to_dict()
+        canonical_domain = (
+            vocab_service.resolve_domain(domain_id) if domain_id is not None else None
+        )
+        results, fts_available = vocab_service.search_fulltext(
+            query,
+            domain=canonical_domain,
+            vocabulary_id=vocabulary_id,
+            active_only=active_only,
+            include_synonyms=include_synonyms,
+            min_rank=min_rank,
+            limit=limit + 1,
+        )
+        response = _lexical_reply(
+            vocab_service,
+            results,
+            query,
+            channel="fulltext",
+            domain_id=canonical_domain,
+            standard_only=standard_only,
+            active_only=active_only,
+            limit=limit,
+        )
+        response["tsvector_available"] = fts_available
+        return fit_search_reply(response, "results")
 
     @server.tool(
         "concept_navigate_to_standard",

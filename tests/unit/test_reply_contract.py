@@ -374,6 +374,6 @@ def test_tool_failures_and_undeclared_arguments_use_mcp_error_channel():
     )
     assert undeclared["code"] == "INVALID_INPUT"
     assert undeclared["target"] == "unlisted"
-    assert "hint" not in undeclared
+    assert undeclared["hint"] == "Check the tool's argument names and bounds."
     assert "unlisted" in undeclared["message"]
     assert server.call("failure_probe")["retryable"] is True

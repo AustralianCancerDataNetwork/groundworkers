@@ -404,6 +404,9 @@ class StubGroundingService:
         ]
         return {
             "results": all_results[:limit],
+            "status": "ok",
+            "exhausted_tiers": ["exact"],
+            "short_circuited": True,
             "grounding_explanation": {
                 "matched_tier": all_results[0]["match_kind"],
                 "used_embedding": False,
@@ -793,7 +796,7 @@ def test_concept_by_code_returns_all_shared_code_matches():
 # ---------------------------------------------------------------------------
 
 
-def test_concept_ground_empty_query_returns_invalid_input():
+def test_concept_ground_empty_query_returns_invalid_input(caplog):
     adapter = StubGraphAdapter()
     grounding = StubGroundingService()
     server = build_server(adapter, grounding)
@@ -803,14 +806,19 @@ def test_concept_ground_empty_query_returns_invalid_input():
     assert result["error"] is True
     assert result["code"] == "INVALID_INPUT"
     assert grounding.calls == []
+    assert "concept_ground tool failed" in caplog.text
+    assert "code=INVALID_INPUT" in caplog.text
 
 
-def test_concept_ground_valid_query_returns_results_and_explanation():
+def test_concept_ground_valid_query_returns_results_and_explanation(caplog):
     adapter = StubGraphAdapter()
     server = build_server(adapter, StubGroundingService())
 
-    result = server.call("concept_ground", query="diabetes", limit=5)
+    query = "diabetes  " + "x" * 140
+    with caplog.at_level("INFO", logger="groundworkers.tools.resolver_tools"):
+        result = server.call("concept_ground", query=query, limit=5)
 
+    assert result["query"] == query
     assert "results" in result
     assert "grounding_explanation" in result
     explanation = result["grounding_explanation"]
@@ -818,6 +826,16 @@ def test_concept_ground_valid_query_returns_results_and_explanation():
     assert "used_embedding" in explanation
     assert "effective_parent_ids" in explanation
     assert "parent_ids_source" in explanation
+    start, done = [
+        record
+        for record in caplog.records
+        if record.name == "groundworkers.tools.resolver_tools"
+    ]
+    assert "concept_ground tool start" in start.message
+    assert "concept_ground tool done" in done.message
+    assert "duration_ms=" in done.message
+    for record in (start, done):
+        assert record.args[0] == "diabetes " + "x" * 108 + "..."
 
 
 def test_concept_ground_results_include_scoring_fields():

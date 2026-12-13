@@ -21,7 +21,7 @@ from omop_alchemy.cdm.model.vocabulary import (
     Relationship,
 )
 from omop_alchemy.cdm.query import ConceptFilter
-from sqlalchemy import Row, Select, func, select
+from sqlalchemy import Row, Select, func, or_, select
 from sqlalchemy import column as sa_col
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.exc import SQLAlchemyError
@@ -84,9 +84,8 @@ class VocabularyMatch:
 
 
 _ACTIVE_HAS_ANSWER = (
-    (Concept_Relationship.relationship_id == "Has Answer")
-    & Concept_Relationship.is_valid_expr()
-)
+    Concept_Relationship.relationship_id == "Has Answer"
+) & Concept_Relationship.is_valid_expr()
 
 _NORMALIZED_INDEX_CACHE: dict[tuple[object, str, str], tuple[bool, float]] = {}
 _NORMALIZED_INDEX_CACHE_LOCK = threading.Lock()
@@ -443,6 +442,7 @@ class VocabService:
         active_only: bool = False,
         include_synonyms: bool = True,
         parent_ids: list[int] | None = None,
+        map_to_descendants: bool = False,
         limit: int = 20,
     ) -> list[ConceptMatch]:
         """Case-insensitive exact match against concept_name and optionally concept_synonym_name.
@@ -483,6 +483,7 @@ class VocabService:
                     standard_only=standard_only,
                     active_only=active_only,
                     parent_ids=parent_ids,
+                    map_to_descendants=map_to_descendants,
                 ).limit(limit)
 
                 for row in session.execute(name_stmt).all():
@@ -529,6 +530,7 @@ class VocabService:
                             standard_only=standard_only,
                             active_only=active_only,
                             parent_ids=parent_ids,
+                            map_to_descendants=map_to_descendants,
                         )
 
                         if seen_ids:
@@ -567,8 +569,10 @@ class VocabService:
         standard_only: bool = False,
         active_only: bool = False,
         include_synonyms: bool = False,
-        normalization_profile: str | NormalizationProfile = NormalizationProfile.VERBATIM,
+        normalization_profile: str
+        | NormalizationProfile = NormalizationProfile.VERBATIM,
         parent_ids: list[int] | None = None,
+        map_to_descendants: bool = False,
         remove_stop_phrases: bool = True,
         limit: int = 20,
         allow_unindexed_scan: bool = False,
@@ -583,6 +587,7 @@ class VocabService:
             include_synonyms=include_synonyms,
             normalization_profile=normalization_profile,
             parent_ids=parent_ids,
+            map_to_descendants=map_to_descendants,
             remove_stop_phrases=remove_stop_phrases,
             limit=limit,
             allow_unindexed_scan=allow_unindexed_scan,
@@ -601,6 +606,7 @@ class VocabService:
         normalization_profile: str
         | NormalizationProfile = NormalizationProfile.VERBATIM,
         parent_ids: list[int] | None = None,
+        map_to_descendants: bool = False,
         remove_stop_phrases: bool = True,
         limit: int = 20,
         allow_unindexed_scan: bool = False,
@@ -676,6 +682,7 @@ class VocabService:
                     standard_only=standard_only,
                     active_only=active_only,
                     parent_ids=parent_ids,
+                    map_to_descendants=map_to_descendants,
                 ).limit(limit)
 
                 for row in session.execute(name_stmt).all():
@@ -717,6 +724,7 @@ class VocabService:
                             standard_only=standard_only,
                             active_only=active_only,
                             parent_ids=parent_ids,
+                            map_to_descendants=map_to_descendants,
                         ).limit(remaining)
 
                         if seen_ids:
@@ -834,6 +842,7 @@ class VocabService:
         active_only: bool = False,
         include_synonyms: bool = True,
         parent_ids: list[int] | None = None,
+        map_to_descendants: bool = False,
         min_rank: float = 0.0,
         limit: int = 20,
     ) -> tuple[list[ConceptMatch], bool]:
@@ -884,6 +893,7 @@ class VocabService:
                         standard_only=standard_only,
                         active_only=active_only,
                         parent_ids=parent_ids,
+                        map_to_descendants=map_to_descendants,
                     )
                     .order_by(name_rank.desc())
                     .limit(limit)
@@ -935,6 +945,7 @@ class VocabService:
                                 standard_only=standard_only,
                                 active_only=active_only,
                                 parent_ids=parent_ids,
+                                map_to_descendants=map_to_descendants,
                             )
                             .order_by(syn_rank.desc())
                             .limit(remaining)
@@ -1175,12 +1186,16 @@ class VocabService:
         Mirrors ``ConceptGroundingService._resolve_domain`` so the search tools
         and the grounding tools agree on what a domain is and fail the same way.
         """
-        if not domain:
+        if domain is None:
             return None
         canonical = self._domain_names.canonical(domain)
         if canonical is None:
             raise GroundworkersError(
-                "INVALID_INPUT", self._domain_names.describe_unknown(domain)
+                "INVALID_INPUT",
+                self._domain_names.describe_unknown(domain),
+                target="domain_id",
+                hint="Loaded domain IDs: "
+                + ", ".join(self._domain_names.known_domains()),
             )
         return canonical
 
@@ -1198,6 +1213,7 @@ class VocabService:
         include_classification: bool = False,
         active_only: bool = False,
         parent_ids: list[int] | None = None,
+        map_to_descendants: bool = False,
     ):
         """Apply optional vocabulary / standardness / validity / domain / parent filters.
 
@@ -1225,7 +1241,16 @@ class VocabService:
             require_active=active_only,
         ).apply(stmt)
         if parent_ids:
-            stmt = stmt.where(Concept.concept_id.in_(_descendants_of(parent_ids)))
+            descendants = _descendants_of(parent_ids)
+            within_scope = Concept.concept_id.in_(descendants)
+            if map_to_descendants:
+                source_ids = select(Concept_Relationship.concept_id_1).where(
+                    Concept_Relationship.relationship_id.in_(MAPS_TO_IDS),
+                    Concept_Relationship.is_valid_expr(),
+                    Concept_Relationship.concept_id_2.in_(descendants),
+                )
+                within_scope = or_(within_scope, Concept.concept_id.in_(source_ids))
+            stmt = stmt.where(within_scope)
         return stmt
 
     def _navigate_relationship(

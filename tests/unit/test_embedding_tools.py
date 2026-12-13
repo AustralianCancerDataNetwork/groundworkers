@@ -216,20 +216,23 @@ def test_embedding_neighbours_rejects_invalid_concept_id():
 
 def test_embedding_search_passes_bounded_limit_and_filters():
     adapter = StubEmbAdapter()
-    server = build_server(adapter)
+    server = build_server(
+        adapter, Mock(spec=VocabService, **{"resolve_domain.return_value": "Condition"})
+    )
 
     result = server.call(
         "embedding_search",
         query="hypertension",
         limit=50,
-        domain="Condition",
-        vocabulary="SNOMED",
+        domain_id="Condition",
+        vocabulary_id="SNOMED",
         standard_only=False,
         active_only=False,
     )
 
     assert result == {
         "query_text": "hypertension",
+        "status": "ok",
         "model_name": "demo-model",
         "requested": 50,
         "returned": 1,
@@ -269,20 +272,22 @@ def test_embedding_search_rejects_empty_query():
 
     assert result["error"] is True
     assert result["code"] == "INVALID_INPUT"
-    assert result["message"] == "query must be a non-empty string"
+    assert result["message"] == "query must be non-empty."
     assert result["retryable"] is False
     assert adapter.calls == []
 
 
 def test_embedding_search_batch_passes_bounded_limit_and_filters():
     adapter = StubEmbAdapter()
-    server = build_server(adapter)
+    server = build_server(
+        adapter, Mock(spec=VocabService, **{"resolve_domain.return_value": "Condition"})
+    )
 
     result = server.call(
         "embedding_search_batch",
         queries=["hypertension", "diabetes"],
         limit=50,
-        domain="Condition",
+        domain_id="Condition",
         standard_only=False,
         batch_size=16,
     )
@@ -290,11 +295,21 @@ def test_embedding_search_batch_passes_bounded_limit_and_filters():
     assert result == {
         "query_texts": ["hypertension", "diabetes"],
         "model_name": "demo-model",
-        "results": [[], []],
-        "result_counts": [{"requested": 50, "returned": 0, "dropped_not_in_vocabulary": 0}] * 2,
+        "status": "no_match",
+        "results": [
+            {
+                "status": "no_match",
+                "results": [],
+                "requested": 50,
+                "returned": 0,
+                "dropped_not_in_vocabulary": 0,
+                "error": None,
+            }
+        ]
+        * 2,
         "warnings": [
-            "query 1 ('hypertension') returned 0 of 50 requested results.",
-            "query 2 ('diabetes') returned 0 of 50 requested results.",
+            "Query 1 returned 0 of 50 requested results.",
+            "Query 2 returned 0 of 50 requested results.",
         ],
     }
     assert adapter.calls == [
@@ -317,6 +332,8 @@ def test_standard_embedding_search_keeps_cross_domain_targets_without_domain():
     adapter = StubEmbAdapter()
     adapter.async_search = AsyncMock(
         return_value={
+            "query_text": "source",
+            "model_name": "demo-model",
             "results": [
                 {
                     "concept_id": 123,
@@ -382,7 +399,7 @@ def test_standard_embedding_search_keeps_cross_domain_targets_without_domain():
         }
     ]
     assert (result["requested"], result["returned"]) == (2, 2)
-    assert result["warnings"] == []
+    assert "warnings" not in result
 
 
 def test_standard_embedding_batch_maps_once_and_aligns_each_query_warning():
@@ -404,7 +421,10 @@ def test_standard_embedding_batch_maps_once_and_aligns_each_query_warning():
     }
     adapter = StubEmbAdapter()
     adapter.async_search_batch = AsyncMock(
-        return_value={"results": [[first, direct], [second, first]]}
+        return_value={
+            "results": [[first, direct], [second, first]],
+            "model_name": "demo-model",
+        }
     )
     vocab = Mock(spec=VocabService)
     vocab.resolve_domain.return_value = "Condition"
@@ -434,7 +454,7 @@ def test_standard_embedding_batch_maps_once_and_aligns_each_query_warning():
     result = build_server(adapter, vocab).call(
         "embedding_search_batch",
         queries=["first", "second"],
-        domain="condition",
+        domain_id="condition",
         standard_only=True,
     )
 
@@ -442,18 +462,23 @@ def test_standard_embedding_batch_maps_once_and_aligns_each_query_warning():
     assert adapter.async_search_batch.call_args.kwargs["domain"] == "Condition"
     assert adapter.async_search_batch.call_args.kwargs[
         "limit"
-    ] == CandidateSearchLimits(valid=25, standard=10)
-    assert [[row["concept_id"] for row in group] for group in result["results"]] == [
+    ] == CandidateSearchLimits(valid=25, standard=25)
+    assert [
+        [row["concept_id"] for row in group["results"]] for group in result["results"]
+    ] == [
         [202],
         [202],
     ]
     assert result["warnings"] == [
         "query 2 ('second'): 1 matched concept(s) map to standard concepts outside the Condition domain, not listed above: "
         "Other target (301, Measurement) via 'Second source'",
-        "query 1 ('first') returned 1 of 10 requested results.",
-        "query 2 ('second') returned 1 of 10 requested results.",
+        "Query 1 returned 1 of 25 requested results.",
+        "Query 2 returned 1 of 25 requested results.",
     ]
-    assert result["result_counts"] == [{"requested": 10, "returned": 1, "dropped_not_in_vocabulary": 0}] * 2
+    assert [
+        (row["requested"], row["returned"], row["dropped_not_in_vocabulary"])
+        for row in result["results"]
+    ] == [(25, 1, 0)] * 2
 
 
 def test_embedding_batch_reports_result_counts_in_query_order():
@@ -463,6 +488,7 @@ def test_embedding_batch_reports_result_counts_in_query_order():
     adapter.async_search_batch = AsyncMock(
         return_value={
             "results": [[], [{"concept_id": 123, "standard_concept": True}]],
+            "model_name": "demo-model",
         }
     )
     result = build_server(adapter, vocab).call(
@@ -472,29 +498,24 @@ def test_embedding_batch_reports_result_counts_in_query_order():
         limit=1,
     )
 
-    assert result["result_counts"] == [
-        {"requested": 1, "returned": 0, "dropped_not_in_vocabulary": 0},
-        {"requested": 1, "returned": 1, "dropped_not_in_vocabulary": 0},
-    ]
-    assert result["warnings"] == [
-        "query 1 ('first') returned 0 of 1 requested results."
-    ]
+    assert [
+        (row["requested"], row["returned"], row["dropped_not_in_vocabulary"])
+        for row in result["results"]
+    ] == [(1, 0, 0), (1, 1, 0)]
+    assert result["warnings"] == ["Query 1 returned 0 of 1 requested results."]
     vocab.navigate_to_standard.assert_not_called()
 
 
-def test_embedding_search_batch_rejects_empty_query():
+def test_embedding_search_batch_reports_partially_invalid_queries():
     adapter = StubEmbAdapter()
     server = build_server(adapter)
 
     result = server.call("embedding_search_batch", queries=["", "diabetes"])
 
-    assert result == {
-        "error": True,
-        "code": "INVALID_INPUT",
-        "message": "queries must not contain empty strings",
-        "retryable": False,
-    }
-    assert adapter.calls == []
+    assert result["status"] == "partial"
+    assert [row["status"] for row in result["results"]] == ["error", "no_match"]
+    assert result["results"][0]["error"]["target"] == "queries.0"
+    assert adapter.calls[0][1]["queries"] == ["diabetes"]
 
 
 def test_embedding_search_returns_error_dict_for_cava_error():
@@ -519,6 +540,8 @@ def test_embedding_search_returns_error_dict_for_cava_error():
         "error": True,
         "code": "BACKEND_UNAVAIL",
         "message": "no client configured",
+        "target": None,
+        "hint": None,
         "retryable": True,
     }
 

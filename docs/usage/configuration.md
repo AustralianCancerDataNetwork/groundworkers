@@ -271,7 +271,7 @@ These settings control Groundworkers' grounding policy. Other graph traversal li
 | `grounding_min_fulltext_overlap` | `float` | `0.0` |
 | `grounding_max_depth` | `int` (1-10) | `5` |
 
-`grounding_min_fulltext_overlap` must be between `0.0` and `1.0`. It is the minimum proportion of query tokens that must appear in a matched concept name for a full-text hit to be accepted; below the threshold grounding falls through to the next tier.
+`grounding_min_fulltext_overlap` must be between `0.0` and `1.0`. It is the minimum proportion of query tokens that must appear in a matched concept name for a full-text hit to be accepted; hits below that value are omitted before the lexical and embedding lists are merged.
 
 `grounding_max_depth` bounds the hierarchy distance between a grounding candidate and a required parent concept, or the identity-hop count when grounding runs without `parent_ids`.
 
@@ -287,7 +287,7 @@ Grounding results carry strict OMOP flags:
 
 Grounding can legitimately land on a classification concept (an ATC or CPT4 hierarchy node). Those are valid hierarchy positions but **not** valid mapping targets for a CDM entity field, so check the flags rather than assuming every result is standard.
 
-`concept_ground` also accepts `standard_only` and `active_only` for each call; both default to `false`. They filter the candidates considered during resolution. In this resolver, `standard_only` admits both `S` and `C` candidates, so it does not guarantee that every returned concept has `standard_concept = true`.
+`concept_ground` defaults `active_only` to `true`. For open-vocabulary grounding, `vocabulary_id` restricts sources before standard mapping. With `question_concept_id`, `standard_only=true` restricts eligible answers to concepts flagged `S` or `C`.
 
 ### Source planning (`source_planning_*`)
 

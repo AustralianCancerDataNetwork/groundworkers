@@ -300,7 +300,12 @@ class StubGraphAdapter:
         return []
 
     def get_edges(
-        self, concept_id: int, *, limit: int, relationship_ids=None, predicate_kinds=None
+        self,
+        concept_id: int,
+        *,
+        limit: int,
+        relationship_ids=None,
+        predicate_kinds=None,
     ):
         return {
             "outbound": [
@@ -816,8 +821,9 @@ def test_candidate_bundle_without_standard_only_preserves_payload():
     concept = StubVocabAdapter().search_exact("diabetes")[0].concept
     assert result == {
         "query": "diabetes",
+        "status": "ok",
         "constraints": {
-            "domain": None,
+            "domain_id": None,
             "vocabulary_id": None,
             "standard_only": False,
             "active_only": True,
@@ -1083,7 +1089,11 @@ def test_concept_mapping_context_assembles_requested_context():
 
 def test_concept_mapping_context_keeps_internal_neighbor_fetch_floor():
     graph = Mock()
-    graph.get_concept.return_value = {"concept_id": 102, "vocabulary_id": "SNOMED", "concept_code": "x"}
+    graph.get_concept.return_value = {
+        "concept_id": 102,
+        "vocabulary_id": "SNOMED",
+        "concept_code": "x",
+    }
     graph.get_neighbors.return_value = {
         "neighbors": [{"concept_id": i} for i in range(10)]
     }
@@ -1269,7 +1279,9 @@ def test_active_only_false_propagated_to_all_lexical_channels():
 def test_parent_ids_propagated_to_all_lexical_channels():
     service, vocab = _service_with_recording_vocab()
 
-    service.concept_candidate_bundle("diabetes", parent_ids=[301], include_embedding=False)
+    service.concept_candidate_bundle(
+        "diabetes", parent_ids=[301], include_embedding=False
+    )
 
     assert vocab.received["exact"]["parent_ids"] == [301]
     assert vocab.received["normalized"]["parent_ids"] == [301]
@@ -1470,6 +1482,9 @@ def test_candidate_bundle_keeps_the_normalized_channel_when_a_vocabulary_bounds_
 
 def test_candidate_bundle_keeps_a_failed_timeout_channel_as_unavailable():
     class TimedOutVocab(StubVocabAdapter):
+        def resolve_domain(self, domain):
+            return domain
+
         def search_normalized_with_plan(self, _query, **_kwargs):
             raise GroundworkersError("QUERY_TIMEOUT", "normalized scan timed out")
 

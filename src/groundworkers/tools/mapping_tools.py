@@ -11,6 +11,7 @@ from groundworkers.base.ancestry import (
     AncestorOffset,
     ConceptIds,
     ConstraintIds,
+    PositiveConceptId,
     SharedAncestorResponse,
     validate_ancestor_depth,
 )
@@ -21,14 +22,33 @@ from groundworkers.base.params import (
     NeighborLimit,
     ResultLimit,
 )
+from groundworkers.base.replies import ToolReply, fit_search_reply
 from groundworkers.base.results import TOOL_RESPONSE_BUDGET_BYTES, trim_response_lists
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.base.sql import NormalizationProfile
 from groundworkers.services import MappingService
+from groundworkers.services.mapping import MAX_CANDIDATES_PER_CHANNEL
 from groundworkers.toolsets import Toolset
 
 # Exploratory sections give way before the hierarchy the review depends on.
 _CONTEXT_TRIM_ORDER = ("neighbors", "embedding_neighbors", "descendants", "ancestors")
+
+
+class NormalizedSearchReply(ToolReply):
+    query: str
+    normalized_query: str
+    normalization_profile: NormalizationProfile
+    normalization_steps: list[str]
+    plan: str
+    results: list[dict[str, Any]]
+
+
+class CandidateBundleReply(ToolReply):
+    query: str
+    constraints: dict[str, Any]
+    channels: dict[str, dict[str, Any]]
+    standardized_candidates: list[dict[str, Any]]
+    candidate_union: list[dict[str, Any]]
 
 
 def _mark_context_trimmed(original: dict[str, Any], candidate: dict[str, Any]) -> None:
@@ -73,22 +93,26 @@ def register_mapping_tools(
         required_backends=("omop_graph",),
         cost_class="scan",
         data_class="vocabulary",
+        result_model=NormalizedSearchReply,
     )
     def concept_search_normalized(
         query: Annotated[str, Field(description="Text to match after normalization.")],
-        domain: Annotated[
-            str | None, Field(description="OMOP domain_id filter.")
+        domain_id: Annotated[
+            str | None, Field(description="Filter by domain ID.")
         ] = None,
         vocabulary_id: Annotated[
             str | None, Field(description="Exact vocabulary_id filter.")
         ] = None,
         parent_ids: Annotated[
-            list[int] | None,
-            Field(description="Keep concepts below these IDs in stored ancestry; distinct zero-separation links count."),
+            list[PositiveConceptId] | None,
+            Field(description="Restrict to descendants of these IDs."),
         ] = None,
         standard_only: Annotated[
-            bool, Field(description="Only standard concepts.")
+            bool, Field(description="Replace non-standard hits with Maps to targets.")
         ] = False,
+        active_only: Annotated[
+            bool, Field(description="Exclude retired concepts.")
+        ] = True,
         include_synonyms: Annotated[
             bool, Field(description="Also match synonyms.")
         ] = False,
@@ -99,7 +123,7 @@ def register_mapping_tools(
         remove_stop_phrases: Annotated[
             bool, Field(description="Strip common stop phrases before matching.")
         ] = True,
-        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 20,
+        limit: Annotated[ResultLimit, Field(description="Maximum results.")] = 25,
         allow_unindexed_scan: Annotated[
             bool,
             Field(
@@ -107,18 +131,19 @@ def register_mapping_tools(
             ),
         ] = False,
     ) -> dict[str, Any]:
-        """Near-verbatim search after normalizing punctuation and whitespace; deterministic,
-        unranked. concept_candidate_bundle already runs this channel; call it directly only for
-        a strict near-exact check."""
-        # Without a normalized index, use a domain, vocabulary or parent scope for a
-        # time-limited scan; an unscoped scan requires explicit opt-in.
+        """Confirm a near-exact label when literal exact search misses punctuation or spacing.
+
+        Use a scope if no normalized index is available. Up to 50 results.
+        If cut to fit, see truncation.
+        With standard_only, vocabulary_id filters sources before mapping."""
         try:
-            return mapping_service.concept_search_normalized(
+            result = mapping_service.concept_search_normalized(
                 query,
-                domain=domain,
+                domain=domain_id,
                 vocabulary_id=vocabulary_id,
                 parent_ids=parent_ids,
                 standard_only=standard_only,
+                active_only=active_only,
                 include_synonyms=include_synonyms,
                 normalization_profile=normalization_profile,
                 remove_stop_phrases=remove_stop_phrases,
@@ -126,9 +151,8 @@ def register_mapping_tools(
                 allow_unindexed_scan=allow_unindexed_scan,
             )
         except ValueError as exc:
-            return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
-        except GroundworkersError as exc:
-            return exc.to_dict()
+            raise GroundworkersError("INVALID_INPUT", str(exc), target="query") from exc
+        return fit_search_reply(result, "results")
 
     @server.tool(
         "concept_candidate_bundle",
@@ -139,23 +163,19 @@ def register_mapping_tools(
         required_backends=("omop_graph",),
         cost_class="neighbourhood",
         data_class="vocabulary",
+        result_model=CandidateBundleReply,
     )
     async def concept_candidate_bundle(
         query: Annotated[str, Field(description="The source term text, as written.")],
-        domain: Annotated[
-            str | None,
-            Field(
-                description="OMOP domain_id to restrict to, for example Measurement, Drug or Condition. Use it when known."
-            ),
+        domain_id: Annotated[
+            str | None, Field(description="Filter by domain ID.")
         ] = None,
         vocabulary_id: Annotated[
             str | None, Field(description="Restrict to one exact vocabulary_id.")
         ] = None,
         standard_only: Annotated[
             bool,
-            Field(
-                description="true returns only standard concepts. The default false also returns non-standard hits (with their standard mapping when include_standard_mappings is true)."
-            ),
+            Field(description="Replace non-standard hits with Maps to targets."),
         ] = False,
         active_only: Annotated[
             bool, Field(description="Exclude retired (invalid) concepts. Default true.")
@@ -189,72 +209,74 @@ def register_mapping_tools(
             ),
         ] = False,
         parent_ids: Annotated[
-            list[int] | None,
-            Field(
-                description="Keep concepts below these IDs in stored ancestry; distinct zero-separation links count."
-            ),
+            list[PositiveConceptId] | None,
+            Field(description="Restrict to descendants of these IDs."),
         ] = None,
         per_channel_limit: Annotated[
-            ResultLimit, Field(description="Maximum results per channel.")
+            int,
+            Field(
+                ge=1, le=MAX_CANDIDATES_PER_CHANNEL, description="Maximum per channel."
+            ),
         ] = 10,
         overall_limit: Annotated[
             int,
             Field(ge=1, le=100, description="Maximum candidates in the merged list."),
         ] = 30,
     ) -> dict[str, Any]:
-        """Default first search for a source term. Runs exact, normalized, full-text and embedding
-        search together and returns one deduplicated candidate list; retrieved_by shows which
-        channels found each candidate. Pass domain when known. Candidates are leads: check
-        standard_concept and domain_id, then the hierarchy (concept_mapping_context,
-        concept_descendants) before choosing.
-        Compare the embedding channel's returned with requested before treating a short list as evidence that nothing fits."""
+        """Gather broader candidates than concept_ground by combining all search channels.
+
+        retrieved_by identifies the source channels. Verify candidates and ancestry before
+        choosing. Up to 20 per channel and 100 merged. If cut to fit, see truncation.
+        Compare the embedding channel's returned with requested before treating a short list as evidence that nothing fits.
+        With standard_only, vocabulary_id filters sources before mapping.
+        """
         # Keep channel results in the service response for in-process and REST callers.
         # Only the MCP boundary below replaces them with availability and counts.
-        try:
-            result = await mapping_service.async_concept_candidate_bundle(
-                query,
-                domain=domain,
-                vocabulary_id=vocabulary_id,
-                standard_only=standard_only,
-                active_only=active_only,
-                include_synonyms=include_synonyms,
-                include_normalized=include_normalized,
-                include_fulltext=include_fulltext,
-                include_embedding=include_embedding,
-                include_standard_mappings=include_standard_mappings,
-                include_hierarchy_context=include_hierarchy_context,
-                include_relationship_summary=include_relationship_summary,
-                parent_ids=parent_ids,
-                per_channel_limit=per_channel_limit,
-                overall_limit=overall_limit,
+        if not query.strip():
+            raise GroundworkersError(
+                "INVALID_INPUT", "query must be non-empty.", target="query"
             )
-            return {
-                **result,
-                "channels": {
-                    name: (
-                        {
-                            key: channel[key]
-                            for key in (
-                                "available",
-                                "requested",
-                                "returned",
-                                "dropped_not_in_vocabulary",
-                            )
-                            if key in channel
-                        }
-                        if name == "embedding"
-                        else {
-                            "available": channel["available"],
-                            "count": len(channel["results"]),
-                        }
-                    )
-                    for name, channel in result["channels"].items()
-                },
-            }
-        except ValueError as exc:
-            return {"error": True, "code": "INVALID_INPUT", "message": str(exc)}
-        except GroundworkersError as exc:
-            return exc.to_dict()
+        result = await mapping_service.async_concept_candidate_bundle(
+            query,
+            domain=domain_id,
+            vocabulary_id=vocabulary_id,
+            standard_only=standard_only,
+            active_only=active_only,
+            include_synonyms=include_synonyms,
+            include_normalized=include_normalized,
+            include_fulltext=include_fulltext,
+            include_embedding=include_embedding,
+            include_standard_mappings=include_standard_mappings,
+            include_hierarchy_context=include_hierarchy_context,
+            include_relationship_summary=include_relationship_summary,
+            parent_ids=parent_ids,
+            per_channel_limit=per_channel_limit,
+            overall_limit=overall_limit,
+        )
+        response = {
+            **result,
+            "channels": {
+                name: (
+                    {
+                        key: channel[key]
+                        for key in (
+                            "available",
+                            "requested",
+                            "returned",
+                            "dropped_not_in_vocabulary",
+                        )
+                        if key in channel
+                    }
+                    if name == "embedding"
+                    else {
+                        "available": channel["available"],
+                        "count": len(channel["results"]),
+                    }
+                )
+                for name, channel in result["channels"].items()
+            },
+        }
+        return fit_search_reply(response, "standardized_candidates", "candidate_union")
 
     @server.tool(
         "concept_shared_standard_ancestor",
