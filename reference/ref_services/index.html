@@ -2416,6 +2416,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#groundworkers.services.graph.GraphService.concept_set_members" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        concept_set_members
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groundworkers.services.graph.GraphService.concept_views" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4292,6 +4303,17 @@
     <span class="md-ellipsis">
       
         canonicalize_domain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groundworkers.services.graph.GraphService.concept_set_members" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        concept_set_members
       
     </span>
   </a>
@@ -6743,6 +6765,24 @@ adapter owns the backend and returns plain dicts/tuples.</p>
 <div class="doc doc-object doc-function">
 
 
+<h4 id="groundworkers.services.graph.GraphService.concept_set_members" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">concept_set_members</span><span class="p">(</span><span class="n">included</span><span class="p">,</span> <span class="n">excluded</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">domain_id</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Resolve a concept-set expression's members in the database.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h4 id="groundworkers.services.graph.GraphService.concept_views" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">concept_views</span><span class="p">(</span><span class="n">concept_ids</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
 
@@ -7132,7 +7172,7 @@ optional ancestry constraints, tier ordering, and response explanation.</p>
 
 
 <h4 id="groundworkers.services.mapping.MappingService.async_concept_nearest_standard_ancestor" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">async_concept_nearest_standard_ancestor</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">query</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">concept_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">domain</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_depth</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">candidate_limit</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">async_concept_nearest_standard_ancestor</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">query</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">concept_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">domain_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">vocabulary_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">parent_ids</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_depth</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">candidate_limit</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-async"><code>async</code></small>

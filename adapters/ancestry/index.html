@@ -2173,7 +2173,7 @@ each input at distance zero, then filters to active standard targets in the same
 domain and any requested classes/vocabularies. It minimizes the maximum stored
 distance from the inputs. A unique nearest target is selected; equal nearest
 targets remain ambiguous. Unknown input IDs are errors, and mixed input domains
-produce an incompatible-input result.</p>
+raise <code>INVALID_INPUT</code> with a hint naming the input domains.</p>
 <p><code>limit</code> (1–50) and <code>offset</code> paginate displayed common candidates. They do not
 affect selection: displaying one candidate cannot resolve a tie. The response
 reports selection completeness, total candidates and display truncation

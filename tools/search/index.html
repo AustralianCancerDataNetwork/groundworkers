@@ -2286,11 +2286,13 @@ first use.  No configuration is needed — if they are present they will be used
 <p>Given a list of <code>concept_id</code> values, returns their standard OMOP equivalents by following <code>"Maps to"</code> relationship edges. Batch version of <code>concept_map_to_standard</code>, intended to be called after <code>concept_search_exact</code>, <code>concept_search_fulltext</code>, or <code>embedding_search</code> to resolve non-standard candidates in one round-trip.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;concept_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">45542442</span><span class="p">,</span><span class="w"> </span><span class="mi">4119419</span><span class="p">]}</span>
 </code></pre></div>
-<p>At most 100 concept IDs per call.</p>
+<p>Supply 1 to 100 concept IDs. Results follow input order.</p>
 <p><strong>Response</strong>:
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ok&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;results&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ok&quot;</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;source_concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">45542442</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;source_concept_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Malignant neoplasm of bronchus and lung&quot;</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;source_standard_concept&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
@@ -2306,6 +2308,7 @@ first use.  No configuration is needed — if they are present they will be used
 <span class="w">      </span><span class="p">]</span>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ok&quot;</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;source_concept_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4119419</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;source_concept_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Malignant neoplasm of bronchus and lung&quot;</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">&quot;source_standard_concept&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
@@ -2323,7 +2326,7 @@ first use.  No configuration is needed — if they are present they will be used
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div></p>
-<p>For concepts that are already standard: <code>standard_concepts</code> contains the concept itself with <code>relationship_id = "self"</code>. For concepts with no <code>"Maps to"</code> edge: <code>standard_concepts</code> is <code>[]</code>. Concept IDs not found in the vocabulary are silently omitted from results.</p>
+<p>For concepts that are already standard: <code>standard_concepts</code> contains the concept itself with <code>relationship_id = "self"</code>. For concepts with no <code>"Maps to"</code> edge: <code>standard_concepts</code> is <code>[]</code>. Unknown IDs return a <code>NOT_FOUND</code> item error and make the batch <code>partial</code>. Known IDs without a standard target have <code>status: no_match</code>.</p>
 
 
 
