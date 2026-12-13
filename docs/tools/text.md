@@ -9,7 +9,7 @@ Use them only when the source text needs model-assisted interpretation. Exact, n
 | Input problem | Tool | Result |
 |---|---|---|
 | One abbreviation, misspelling, or lay phrase | `text_normalize` | One normalized phrase |
-| One source label containing several concepts | `text_mapping_cleanup` | One cleaned search phrase that preserves the source meaning |
+| One noisy data-dictionary label or value (score prefixes, codes, form boilerplate) | `text_mapping_cleanup` | One cleaned search phrase that preserves the source meaning |
 | A phrase containing several separate concepts | `text_decompose` | Multiple normalized terms with domain hints |
 | An abbreviation with several plausible meanings | `text_disambiguate` | Ranked interpretations and context clues |
 
@@ -50,6 +50,8 @@ Rewrites a source label into one search phrase while retaining meaning and remov
   "domain_hint": "Observation"
 }
 ```
+
+The prompt uses these `context` keys: `parent_label`, `sibling_values`, `child_values` and `source_code`. All are optional, and other keys are passed to the model as given.
 
 The response contains `replacement`, `original`, `changed`, `confidence`, and optional `notes`. Use this when the source item should remain one mapping target; use `text_decompose` when it contains several concepts.
 

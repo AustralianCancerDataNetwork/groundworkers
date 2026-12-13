@@ -121,6 +121,56 @@ class _MCPCallValidation:
         return await _health_call_error(name, self.server) if tool is not None else None
 
 
+_SUBSCHEMA_KEYS = frozenset({"items", "additionalProperties", "not"})
+_SUBSCHEMA_LIST_KEYS = frozenset({"anyOf", "oneOf", "allOf", "prefixItems"})
+
+
+def _without_generated_titles(schema: Any, generated: str | None = None) -> Any:
+    """Drop ``title`` where it only restates a name pydantic derived it from.
+
+    Pydantic titles each property after its name (``active_only`` becomes
+    ``"Active Only"``), each ``$defs`` entry after its key, and the argument model
+    ``<function>Arguments``. Those titles repeat what the schema already says and
+    cost model context. A title that differs from the generated form is kept.
+    """
+    if not isinstance(schema, dict):
+        return schema
+    result: dict[str, Any] = {}
+    for key, value in schema.items():
+        if key == "title" and isinstance(value, str) and value == generated:
+            continue
+        if key == "properties" and isinstance(value, dict):
+            result[key] = {
+                name: _without_generated_titles(
+                    sub, name.title().replace("_", " ")
+                )
+                for name, sub in value.items()
+            }
+        elif key == "$defs" and isinstance(value, dict):
+            result[key] = {
+                name: _without_generated_titles(sub, name) for name, sub in value.items()
+            }
+        elif key in _SUBSCHEMA_KEYS:
+            result[key] = _without_generated_titles(value)
+        elif key in _SUBSCHEMA_LIST_KEYS and isinstance(value, list):
+            result[key] = [_without_generated_titles(item) for item in value]
+        else:
+            result[key] = value
+    return result
+
+
+def _drop_generated_schema_titles(app: Any) -> None:
+    tool_manager = getattr(app, "_tool_manager", None)
+    if tool_manager is None:
+        return
+    for tool in tool_manager.list_tools():
+        root_title = tool.parameters.get("title")
+        tool.parameters = _without_generated_titles(
+            tool.parameters,
+            root_title if isinstance(root_title, str) and root_title.endswith("Arguments") else None,
+        )
+
+
 def _install_mcp_argument_validation(
     app: Any,
     *,
@@ -746,6 +796,7 @@ class GroundworkersMCPServer:
                 description=inspect.getdoc(func) or "",
                 annotations=self._tool_annotations.get(tool_name),
             )(_transport_tool(func, limiter))
+        _drop_generated_schema_titles(app)
         for prompt_name, prompt in self._prompts.items():
             if prompt.arguments is None:
                 app.prompt(

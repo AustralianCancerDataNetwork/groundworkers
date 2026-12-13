@@ -43,7 +43,7 @@ The `domain_hint` parameter guides the model toward a specific OMOP domain (e.g.
 text.mapping_cleanup(
     text: str,
     *,
-    context: dict[str, Any] | None = None,
+    context: Mapping[str, object] | None = None,
     domain_hint: str | None = None,
     model_name: str | None = None,
 ) -> MappingCleanupResult

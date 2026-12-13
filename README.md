@@ -88,7 +88,8 @@ Owned here
 | Contract | Where it is defined | Who consumes it |
 |---|---|---|
 | Source-planning roles and column review pack | [Models](src/groundworkers/services/source_planning/models.py); [pack manifest](src/groundworkers/prompt_packs/groundcrew-source-column-classification/manifest.yaml) | Groundcrew and source-planning clients |
-| Domain routing and classifier outputs | [omop_domains.py](src/groundworkers/omop_domains.py) | Groundcrew's domain review pack and the domain-routing knowledge pack |
+| Domain → CDM table routing | [domain-routing pack](src/groundworkers/knowledge/packs/core/domain-routing/rules.yaml) | Agents reading knowledge packs |
+| Domain classifier outputs | [services/domain.py](src/groundworkers/services/domain.py) | Groundcrew's ingester and domain review pack |
 | Mapping conventions | [Standard-concept guidance](src/groundworkers/knowledge/packs/core/standard-concept-preference/guidance.md), [drug guidance](src/groundworkers/knowledge/packs/core/drug-concept-granularity/guidance.md), [history-of guidance](src/groundworkers/knowledge/packs/core/history-of-event/guidance.md), [measurement guidance](src/groundworkers/knowledge/packs/core/measurement-concept-granularity/guidance.md) | Agents reading knowledge packs; guidance is advisory |
 | Knowledge pack discovery and structured slots | [Knowledge tools](docs/tools/knowledge.md) | Mapping agents and plugins |
 | Plugin interfaces | [plugins.py](src/groundworkers/plugins.py) | Registry and other Groundworkers plugins |

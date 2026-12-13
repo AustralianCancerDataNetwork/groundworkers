@@ -1,5 +1,5 @@
 {
-  "max_model_visible_tool_chars": 40300,
+  "max_model_visible_tool_chars": 35600,
   "max_instructions_chars": 1050,
   "history": [
     {
@@ -35,12 +35,20 @@
       "reason": "Document response size limiting on concept_path and concept_equivalency_path."
     },
     {
-      "date": "2026-12-10",
-      "model_visible_tool_chars": 40228,
+      "date": "2026-12-13",
+      "model_visible_tool_chars": 33080,
       "instructions_chars": 952,
-      "max_model_visible_tool_chars": 40300,
+      "max_model_visible_tool_chars": 34000,
       "max_instructions_chars": 1050,
-      "reason": "Add concept_list, which lists concepts by vocabulary, domain, class and standard flag without a search query."
+      "reason": "Drop pydantic-generated titles from MCP input schemas; ceiling lowered to keep the saving."
+    },
+    {
+      "date": "2026-12-13",
+      "model_visible_tool_chars": 34688,
+      "instructions_chars": 952,
+      "max_model_visible_tool_chars": 35600,
+      "max_instructions_chars": 1050,
+      "reason": "Add concept_list for listing concepts by vocabulary, domain and class without search text."
     }
   ]
 }

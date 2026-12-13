@@ -1,46 +1,86 @@
 """DomainService — LLM-assisted OMOP domain classification for data dictionary attributes.
 
 Accepts a batch of field labels and their example response values, and returns a
-mapping of label → OMOP domain string for any label that can be confidently
+mapping of label → domain string for any label that can be confidently
 classified.  Labels that yield null or an unrecognised domain are omitted so that
 callers fall through to the next resolution tier (keyword heuristics).
 
-Valid outputs are ``groundworkers.omop_domains.DOMAIN_CLASSIFY_OUTPUTS``: the
-clinical ``CLASSIFIABLE_DOMAINS`` plus the ``NON_CLINICAL`` labels "Metadata" and
-"Identifier". The non-clinical labels are not OMOP CDM domains; they mark fields
-that describe data collection or only link records. groundcrew's ingester treats
-them as skip signals and does not create SourceItems for those rows.
-
 The classifications are hints for choosing a target CDM table.
+
+This module publishes the classifier's output vocabulary; import it from here
+rather than copying the values.
+
+``CLASSIFIABLE_DOMAINS``
+    The clinical outputs. Each is an OMOP ``domain_id`` that the ``domain-routing``
+    knowledge pack routes to a CDM table.
+``NON_CLINICAL``
+    ``"Metadata"`` and ``"Identifier"``. These are *not* OMOP domains: they label
+    fields that describe how data was collected or that only link records.
+    Callers decide what to do with them; groundcrew, for example, skips such fields.
+``DOMAIN_CLASSIFY_OUTPUTS``
+    Both sets together: every value the classifier can return.
 """
 from __future__ import annotations
 
+from typing import Final
+
 from groundworkers.adapters.llm import LLMAdapter
-from groundworkers.omop_domains import DOMAIN_CLASSIFY_OUTPUTS
 
-_VALID_DOMAINS = DOMAIN_CLASSIFY_OUTPUTS
+# Each output with the lines that describe it in the system prompt.
+_CLINICAL_DESCRIPTIONS: Final[dict[str, tuple[str, ...]]] = {
+    "Measurement": (
+        "quantitative observations or test results (lab values, vitals, scores, indices)",
+    ),
+    "Condition": ("diagnoses, diseases, disorders, symptoms, or clinical findings",),
+    "Observation": (
+        "qualitative assessments, social history, behavioural, or lifestyle factors",
+    ),
+    "Procedure": (
+        "clinical interventions, surgeries, therapies, or diagnostic actions",
+    ),
+    "Drug": ("medications, substances, or pharmaceutical agents",),
+    "Device": ("medical devices, equipment, or implants",),
+}
+_NON_CLINICAL_DESCRIPTIONS: Final[dict[str, tuple[str, ...]]] = {
+    "Metadata": (
+        "administrative or operational data describing the data collection process",
+        "rather than the subject's clinical state: form completion fields, examiner",
+        "or staff initials or names, data entry timestamps, site or facility codes,",
+        "form version numbers, quality flags, or any field that tracks how or by",
+        "whom data was recorded",
+    ),
+    "Identifier": (
+        "fields whose sole purpose is to uniquely label a record or entity:",
+        "participant IDs, subject numbers, case numbers, medical record numbers,",
+        "study enrolment IDs, or any opaque token used only for linkage",
+    ),
+}
 
-_DOMAIN_SYSTEM = """\
+CLASSIFIABLE_DOMAINS: Final[tuple[str, ...]] = tuple(_CLINICAL_DESCRIPTIONS)
+NON_CLINICAL: Final[tuple[str, ...]] = tuple(_NON_CLINICAL_DESCRIPTIONS)
+DOMAIN_CLASSIFY_OUTPUTS: Final[frozenset[str]] = frozenset(
+    CLASSIFIABLE_DOMAINS + NON_CLINICAL
+)
+
+
+def _describe_outputs() -> str:
+    lines: list[str] = []
+    for name, (first, *rest) in (
+        _CLINICAL_DESCRIPTIONS | _NON_CLINICAL_DESCRIPTIONS
+    ).items():
+        lines.append(f"  {name:<12} — {first}")
+        lines.extend(f"{'':17}{line}" for line in rest)
+    return "\n".join(lines)
+
+
+_DOMAIN_SYSTEM = f"""\
 You are a clinical data analyst assigning domains to data dictionary fields.
 Given field labels and their possible response values, classify each label into the
 most appropriate domain.
 Respond with raw JSON only — no markdown fences, no prose.
 
 Valid domains:
-  Measurement  — quantitative observations or test results (lab values, vitals, scores, indices)
-  Condition    — diagnoses, diseases, disorders, symptoms, or clinical findings
-  Observation  — qualitative assessments, social history, behavioural, or lifestyle factors
-  Procedure    — clinical interventions, surgeries, therapies, or diagnostic actions
-  Drug         — medications, substances, or pharmaceutical agents
-  Device       — medical devices, equipment, or implants
-  Metadata     — administrative or operational data describing the data collection process
-                 rather than the subject's clinical state: form completion fields, examiner
-                 or staff initials or names, data entry timestamps, site or facility codes,
-                 form version numbers, quality flags, or any field that tracks how or by
-                 whom data was recorded
-  Identifier   — fields whose sole purpose is to uniquely label a record or entity:
-                 participant IDs, subject numbers, case numbers, medical record numbers,
-                 study enrolment IDs, or any opaque token used only for linkage
+{_describe_outputs()}
 
 Use null when a label cannot be confidently classified into a single domain.
 """
@@ -52,7 +92,7 @@ _DOMAIN_RESPONSE_SCHEMA: dict = {
         "oneOf": [
             {
                 "type": "string",
-                "enum": sorted(_VALID_DOMAINS),
+                "enum": sorted(DOMAIN_CLASSIFY_OUTPUTS),
             },
             {"type": "null"},
         ]
@@ -96,7 +136,7 @@ class DomainService:
         return {
             label: domain
             for label, domain in raw.items()
-            if isinstance(domain, str) and domain in _VALID_DOMAINS
+            if isinstance(domain, str) and domain in DOMAIN_CLASSIFY_OUTPUTS
         }
 
     async def async_classify_attributes(
@@ -117,7 +157,7 @@ class DomainService:
         return {
             label: domain
             for label, domain in raw.items()
-            if isinstance(domain, str) and domain in _VALID_DOMAINS
+            if isinstance(domain, str) and domain in DOMAIN_CLASSIFY_OUTPUTS
         }
 
 

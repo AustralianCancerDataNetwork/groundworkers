@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TypeVar
+from collections.abc import Mapping
 
 from pydantic import BaseModel, ValidationError
 
@@ -12,9 +12,19 @@ from groundworkers.services.text.models import (
     MappingCleanupResult,
     NormalizeResult,
 )
-from groundworkers.services.text.prompts import SYSTEM_PROMPTS, build_user_prompt
+from groundworkers.services.text.prompts import (
+    TextPrompt,
+    decompose_prompt,
+    disambiguate_prompt,
+    mapping_cleanup_prompt,
+    normalize_prompt,
+)
 
-_T = TypeVar("_T", bound=BaseModel)
+
+def _require_text(text: str) -> str:
+    if not text.strip():
+        raise ValueError("text must be a non-empty string")
+    return text
 
 
 class TextService:
@@ -40,11 +50,8 @@ class TextService:
         model_name: str | None = None,
     ) -> NormalizeResult:
         """Normalize a clinical term, abbreviation, lay phrase, or misspelling."""
-
-        if not text.strip():
-            raise ValueError("text must be a non-empty string")
-        prompt = build_user_prompt("normalize", text, domain_hint=domain_hint)
-        return self._call(prompt, NormalizeResult, "normalize", model_name)
+        prompt = normalize_prompt(_require_text(text), domain_hint=domain_hint)
+        return self._call(prompt, NormalizeResult, model_name)
 
     async def async_normalize(
         self,
@@ -53,43 +60,35 @@ class TextService:
         domain_hint: str | None = None,
         model_name: str | None = None,
     ) -> NormalizeResult:
-        if not text.strip():
-            raise ValueError("text must be a non-empty string")
-        prompt = build_user_prompt("normalize", text, domain_hint=domain_hint)
-        return await self._async_call(prompt, NormalizeResult, "normalize", model_name)
+        prompt = normalize_prompt(_require_text(text), domain_hint=domain_hint)
+        return await self._async_call(prompt, NormalizeResult, model_name)
 
     def mapping_cleanup(
         self,
         text: str,
         *,
-        context: dict[str, object] | None = None,
+        context: Mapping[str, object] | None = None,
         domain_hint: str | None = None,
         model_name: str | None = None,
     ) -> MappingCleanupResult:
         """Rewrite source text into a more mappable OMOP search phrase."""
-
-        if not text.strip():
-            raise ValueError("text must be a non-empty string")
-        prompt = build_user_prompt("mapping_cleanup", text, domain_hint=domain_hint, context=context or {})
-        return self._call(prompt, MappingCleanupResult, "mapping_cleanup", model_name)
+        prompt = mapping_cleanup_prompt(
+            _require_text(text), domain_hint=domain_hint, context=context
+        )
+        return self._call(prompt, MappingCleanupResult, model_name)
 
     async def async_mapping_cleanup(
         self,
         text: str,
         *,
-        context: dict[str, object] | None = None,
+        context: Mapping[str, object] | None = None,
         domain_hint: str | None = None,
         model_name: str | None = None,
     ) -> MappingCleanupResult:
-        if not text.strip():
-            raise ValueError("text must be a non-empty string")
-        prompt = build_user_prompt(
-            "mapping_cleanup",
-            text,
-            domain_hint=domain_hint,
-            context=context or {},
+        prompt = mapping_cleanup_prompt(
+            _require_text(text), domain_hint=domain_hint, context=context
         )
-        return await self._async_call(prompt, MappingCleanupResult, "mapping_cleanup", model_name)
+        return await self._async_call(prompt, MappingCleanupResult, model_name)
 
     def decompose(
         self,
@@ -100,11 +99,10 @@ class TextService:
         model_name: str | None = None,
     ) -> DecomposeResult:
         """Decompose a free-text clinical description into normalized search terms."""
-
-        if not text.strip():
-            raise ValueError("text must be a non-empty string")
-        prompt = build_user_prompt("decompose", text, domain_hint=domain_hint, max_terms=max_terms)
-        return self._call(prompt, DecomposeResult, "decompose", model_name)
+        prompt = decompose_prompt(
+            _require_text(text), domain_hint=domain_hint, max_terms=max_terms
+        )
+        return self._call(prompt, DecomposeResult, model_name)
 
     async def async_decompose(
         self,
@@ -114,10 +112,10 @@ class TextService:
         max_terms: int = 10,
         model_name: str | None = None,
     ) -> DecomposeResult:
-        if not text.strip():
-            raise ValueError("text must be a non-empty string")
-        prompt = build_user_prompt("decompose", text, domain_hint=domain_hint, max_terms=max_terms)
-        return await self._async_call(prompt, DecomposeResult, "decompose", model_name)
+        prompt = decompose_prompt(
+            _require_text(text), domain_hint=domain_hint, max_terms=max_terms
+        )
+        return await self._async_call(prompt, DecomposeResult, model_name)
 
     def disambiguate(
         self,
@@ -128,16 +126,12 @@ class TextService:
         model_name: str | None = None,
     ) -> DisambiguateResult:
         """List all plausible clinical interpretations of an ambiguous term."""
-
-        if not text.strip():
-            raise ValueError("text must be a non-empty string")
-        prompt = build_user_prompt(
-            "disambiguate",
-            text,
+        prompt = disambiguate_prompt(
+            _require_text(text),
             domain_hint=domain_hint,
             max_interpretations=max_interpretations,
         )
-        return self._call(prompt, DisambiguateResult, "disambiguate", model_name)
+        return self._call(prompt, DisambiguateResult, model_name)
 
     async def async_disambiguate(
         self,
@@ -147,48 +141,41 @@ class TextService:
         max_interpretations: int = 5,
         model_name: str | None = None,
     ) -> DisambiguateResult:
-        if not text.strip():
-            raise ValueError("text must be a non-empty string")
-        prompt = build_user_prompt(
-            "disambiguate",
-            text,
+        prompt = disambiguate_prompt(
+            _require_text(text),
             domain_hint=domain_hint,
             max_interpretations=max_interpretations,
         )
-        return await self._async_call(prompt, DisambiguateResult, "disambiguate", model_name)
+        return await self._async_call(prompt, DisambiguateResult, model_name)
 
-    def _call(self, prompt: str, model_cls: type[_T], prompt_key: str, model_name: str | None) -> _T:
+    def _call[T: BaseModel](
+        self, prompt: TextPrompt, model_cls: type[T], model_name: str | None
+    ) -> T:
         raw = self._llm.complete_structured(
-            prompt,
+            prompt.user,
             model_cls.model_json_schema(),
-            system_prompt=SYSTEM_PROMPTS[prompt_key],
+            system_prompt=prompt.system,
             model_name=model_name,
         )
-        try:
-            return model_cls.model_validate(raw)
-        except ValidationError as exc:
-            raise GroundworkersError(
-                "QUERY_ERROR",
-                "LLM response did not match the expected structure.",
-            ) from exc
+        return _validate(raw, model_cls)
 
-    async def _async_call(
-        self,
-        prompt: str,
-        model_cls: type[_T],
-        prompt_key: str,
-        model_name: str | None,
-    ) -> _T:
+    async def _async_call[T: BaseModel](
+        self, prompt: TextPrompt, model_cls: type[T], model_name: str | None
+    ) -> T:
         raw = await self._llm.async_complete_structured(
-            prompt,
+            prompt.user,
             model_cls.model_json_schema(),
-            system_prompt=SYSTEM_PROMPTS[prompt_key],
+            system_prompt=prompt.system,
             model_name=model_name,
         )
-        try:
-            return model_cls.model_validate(raw)
-        except ValidationError as exc:
-            raise GroundworkersError(
-                "QUERY_ERROR",
-                "LLM response did not match the expected structure.",
-            ) from exc
+        return _validate(raw, model_cls)
+
+
+def _validate[T: BaseModel](raw: object, model_cls: type[T]) -> T:
+    try:
+        return model_cls.model_validate(raw)
+    except ValidationError as exc:
+        raise GroundworkersError(
+            "QUERY_ERROR",
+            "LLM response did not match the expected structure.",
+        ) from exc
