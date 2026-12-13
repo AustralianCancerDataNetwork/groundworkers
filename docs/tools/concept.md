@@ -462,7 +462,7 @@ Each row has the same nested full concept shape shown for `concept_associations`
 
 ## `concept_map_to_standard`
 
-Resolves a vocabulary/code pair into three lists: `standard_concepts` contains standard `Maps to` targets; `value_concepts` contains standard `Maps to value` and `Maps to unit` targets, each with its `relationship_id`; `other_links` contains other relationships still classified as IDENTITY, each with its `relationship_id` and target concept. Value mappings, brand names, ATC lateral rows, and cross-vocabulary rows that are not equivalences are classified outside IDENTITY. Other links are not mappings. For concept IDs, use `concept_navigate_to_standard`; for the value part alone, use `concept_map_to_value`.
+Resolves a vocabulary/code pair and reports `status`. A known code with no mapping returns `no_match`; an unknown code returns `NOT_FOUND`. The reply has three lists: `standard_concepts` contains standard `Maps to` targets; `value_concepts` contains standard `Maps to value` and `Maps to unit` targets, each with its `relationship_id`; `other_links` contains other relationships still classified as IDENTITY, each with its `relationship_id` and target concept. Value mappings, brand names, ATC lateral rows, and cross-vocabulary rows that are not equivalences are classified outside IDENTITY. Other links are not mappings. For concept IDs, use `concept_navigate_to_standard`; for the value part alone, use `concept_map_to_value`.
 
 ```json
 {"vocabulary_id": "ICD10CM", "concept_code": "C34.1"}

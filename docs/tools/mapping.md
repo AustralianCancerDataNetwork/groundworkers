@@ -118,12 +118,14 @@ Finds the nearest active standard ancestor using stored OMOP separation, abstain
 ```json
 {
   "query": "left lower lobe lung adenocarcinoma",
-  "domain": "Condition",
+  "domain_id": "Condition",
   "max_depth": 5
 }
 ```
 
 In query mode, `vocabulary_id` and `parent_ids` constrain grounded seeds; they do not filter ancestor targets. `candidate_limit` bounds the retrieved seed list, and only its first candidate is used for ancestor selection.
+
+Check `status` before using a selected parent.
 
 Useful response fields:
 
@@ -161,7 +163,7 @@ Possible sections include:
 
 Set `include_descendants=true` to include up to `descendant_limit` rows (default 10, range 1..10) from three stored hierarchy levels. `descendant_scope` reports `max_depth`, `limit`, the full `total`, and whether more rows remain in `truncated`. The row limit does not change which descendants qualify.
 
-A response that would exceed 64 KB (65,536 bytes) is cut in this order: `neighbors`, then `embedding_neighbors`, then `descendants`, then `ancestors`. A later section is cut only after the earlier ones are empty, and rows are removed from the end of each list. The response then has `size_limited=true` and a warning naming how many rows each cut section kept; a cut ancestor or descendant list also sets `truncated` in its scope. Otherwise `size_limited` is false.
+A response that would exceed 64 KB (65,536 bytes) is cut in this order: `neighbors`, then `embedding_neighbors`, then `descendants`, then `ancestors`. A later section is cut only after the earlier ones are empty, and rows are removed from the end of each list. The response then has `truncation.reason: response_size`, `size_limited=true` and a warning naming how many rows each cut section kept; a cut ancestor or descendant list also sets `truncated` in its scope. Otherwise `size_limited` is false.
 
 ```json
 {
@@ -194,6 +196,8 @@ Expands a simple list of concept items with support for:
 - `include_descendants`
 - `exclude`
 
+The tool accepts 1 to 100 items, expands all stored descendants of included seeds, and always subtracts exclusions. Check `expression_items` for each input outcome. An unknown ID carries a `NOT_FOUND` item error and makes the reply `partial`. A domain filter omits other-domain concepts and issues a warning. Response-size cuts are reported in `truncation`.
+
 ```json
 {
   "items": [
@@ -201,8 +205,7 @@ Expands a simple list of concept items with support for:
     {"concept_id": 443392, "include_descendants": true},
     {"concept_id": 320128, "exclude": true}
   ],
-  "domain": "Condition",
-  "deduplicate": true,
+  "domain_id": "Condition",
   "resolve_to_standard": true
 }
 ```
@@ -265,7 +268,7 @@ Supply `concept_ids` (2..200 positive strict integers, at least two distinct), `
 {"concept_ids": [40166038, 41038881], "concept_class_ids": ["Clinical Drug"], "vocabulary_ids": ["RxNorm", "RxNorm Extension"], "max_depth": 5}
 ```
 
-The success response has a top-level `data` object. `data.status` is `selected`, `ambiguous`, `no_match`, or `incompatible_inputs`. `found` indicates a unique selection, so it is false for an ancestry tie. Eligible targets must be active standard concepts in the same domain as every input. The response echoes constraints, complete-set counts and per-input distances for any selected target.
+The reply has a top-level `status` of `ok` for a unique selection, `ambiguous` for a tie, or `no_match`. Mixed input domains return `INVALID_INPUT` with a hint giving the domains. Eligible targets must be active standard concepts in the same domain as every input. The response echoes constraints, complete-set counts and per-input distances for any selected target.
 
 Distances are stored minimum separation from `CONCEPT_ANCESTOR`. Include each seed itself at zero; retain distinct zero-separation ancestors. Such a connection does not prove clinical interchangeability. Nearest means the lowest maximum distance across all inputs. Equal nearest distances abstain. Display pagination never changes that computation; `limit=1` cannot force a selection. A selected concept is returned independently of the candidate display page.
 

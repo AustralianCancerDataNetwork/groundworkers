@@ -4,9 +4,11 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from pydantic import ValidationError
 
+from groundworkers.adapters._concept_set_queries import ConceptSetMembers
 from groundworkers.adapters.omop_emb import CandidateSearchLimits
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.services import MappingService
+from groundworkers.services.mapping import EXPRESSION_ROW_LIMIT, MappingExpressionItem
 from groundworkers.services.vocab import (
     ConceptMappingResult,
     ConceptMatch,
@@ -16,6 +18,9 @@ from groundworkers.services.vocab import (
 
 
 class StubVocabAdapter:
+    def resolve_domain(self, domain):
+        return domain
+
     def search_exact(
         self,
         query: str,
@@ -394,7 +399,7 @@ class StubGraphAdapter:
             }
         return {"source": self.get_concept(555), "standard_concepts": []}
 
-    def concept_views(self, concept_ids):
+    def concept_views(self, concept_ids, *, strict=False):
         # Concept 104 is surfaced only by the embedding channel (StubEmbAdapter),
         # so it is not in get_concept(); expose it here so backfill can enrich it.
         embedding_only = {
@@ -921,10 +926,10 @@ def test_concept_nearest_standard_ancestor_selects_nearest_standard_ancestor():
     service = build_service()
 
     result = service.concept_nearest_standard_ancestor(
-        query="type 2 diabetes", domain="Condition"
+        query="type 2 diabetes", domain_id="Condition"
     )
 
-    assert result["found"] is True
+    assert result["status"] == "ok"
     assert result["selected_parent"]["concept_id"] == 301
     assert result["selection_reason"] == "nearest_standard_ancestor"
 
@@ -934,9 +939,20 @@ def test_concept_nearest_standard_ancestor_by_concept_id():
 
     result = service.concept_nearest_standard_ancestor(concept_id=102)
 
-    assert result["found"] is True
+    assert result["status"] == "ok"
     assert result["selected_parent"]["concept_id"] == 301
     assert result["selection_reason"] == "direct_concept_input"
+
+
+def test_concept_nearest_standard_ancestor_warns_when_seed_is_outside_domain():
+    service = build_service()
+
+    result = service.concept_nearest_standard_ancestor(
+        concept_id=102, domain_id="Measurement"
+    )
+
+    assert result["status"] != "ok"
+    assert any("outside domain_id Measurement" in w for w in result["warnings"])
 
 
 def test_concept_nearest_standard_ancestor_raises_when_no_graph():
@@ -985,7 +1001,7 @@ def test_concept_shared_standard_ancestor_selects_unique_nearest_common_parent()
         ]
     )
     result = build_service(graph).concept_shared_standard_ancestor([801, 802])
-    assert result["found"] is True
+    assert result["status"] == "ok"
     assert result["selected_ancestor"]["concept_id"] == 803
     assert result["selected_ancestor"]["depth"] == 1
     graph.get_stored_ancestor_maps.assert_called_once_with([801, 802], 5)
@@ -1004,7 +1020,7 @@ def test_concept_shared_standard_ancestor_leaves_equal_depth_tie_unresolved():
         ]
     )
     result = build_service(graph).concept_shared_standard_ancestor([801, 802])
-    assert result["found"] is False
+    assert result["status"] != "ok"
     assert result["selection_reason"] == "multiple_nearest_shared_ancestors"
     assert result["selected_ancestor"] is None
     assert [row["concept_id"] for row in result["common_ancestors"]] == [803, 804]
@@ -1148,19 +1164,46 @@ def test_concept_map_to_value_returns_related_concepts():
     assert result["maps_to_value"][0]["concept_id"] == 777
 
 
-def test_concept_resolve_mapping_expression_applies_exclude_and_descendants():
-    service = build_service()
+def test_concept_resolve_mapping_expression_resolves_members_in_the_database():
+    graph = StubGraphAdapter()
+    service = build_service(graph)
+    graph.concept_set_members = Mock(
+        return_value=ConceptSetMembers(
+            resolved_ids=[301],
+            resolved_total=1200,
+            excluded_ids=[401],
+            excluded_total=1,
+            outside_domain=[],
+            outside_domain_total=0,
+            kept_bases=frozenset({301, 401}),
+        )
+    )
 
     result = service.concept_resolve_mapping_expression(
         items=[
-            {"concept_id": 301, "include_descendants": True},
-            {"concept_id": 401, "exclude": True},
+            MappingExpressionItem(concept_id=301, include_descendants=True),
+            MappingExpressionItem(concept_id=401, exclude=True),
+            MappingExpressionItem(concept_id=301),
+            MappingExpressionItem(concept_id=999999999),
         ],
     )
 
-    assert 301 in result["resolved_concept_ids"]
-    assert 401 not in result["resolved_concept_ids"]
-    assert result["counts"]["excluded"] == 1
+    graph.concept_set_members.assert_called_once_with(
+        [(301, True), (301, False)],
+        [(401, False)],
+        domain_id=None,
+        limit=EXPRESSION_ROW_LIMIT,
+    )
+    assert result["resolved_concept_ids"] == [301]
+    assert result["counts"] == {"resolved": 1200, "excluded": 1}
+    assert result["status"] == "partial"
+    assert [item["status"] for item in result["expression_items"]] == [
+        "ok",
+        "ok",
+        "ok",
+        "error",
+    ]
+    assert result["expression_items"][3]["error"]["code"] == "NOT_FOUND"
 
 
 def test_mapping_evaluate_candidates_computes_summary_metrics():
@@ -1333,7 +1376,7 @@ def test_concept_nearest_standard_ancestor_navigates_ancestors_for_exact_non_sta
     )
     result = service.concept_nearest_standard_ancestor(query="Type 2 diabetes mellitus")
 
-    assert result["found"] is True
+    assert result["status"] == "ok"
     assert result["selection_reason"] == "nearest_standard_ancestor", (
         "EXACT match on a non-standard concept must not short-circuit to exact_standard_match"
     )
@@ -1408,7 +1451,7 @@ def test_nearest_standard_ancestor_reports_failure_when_none_exists():
 
     result = service.concept_nearest_standard_ancestor(concept_id=555)
 
-    assert result["found"] is False
+    assert result["status"] != "ok"
     assert result["selected_parent"] is None
     assert result["selection_reason"] == "no_standard_ancestor"
     assert result["warnings"], "a degraded result must say why"
@@ -1420,7 +1463,7 @@ def test_nearest_standard_ancestor_never_returns_a_non_standard_parent():
 
     result = service.concept_nearest_standard_ancestor(concept_id=555)
 
-    if result["found"]:
+    if result["status"] == "ok":
         assert result["selected_parent"]["standard_concept"] is True
     else:
         assert result["selected_parent"] is None
@@ -1441,7 +1484,7 @@ def test_nearest_standard_ancestor_falls_back_to_maps_to():
 
     result = service.concept_nearest_standard_ancestor(concept_id=102)
 
-    assert result["found"] is True
+    assert result["status"] == "ok"
     assert result["selection_reason"] == "maps_to_standard"
     assert result["selected_parent"]["concept_id"] == 201
     assert result["warnings"] == []
@@ -1453,7 +1496,7 @@ def test_nearest_standard_ancestor_still_succeeds_through_ancestry():
 
     result = service.concept_nearest_standard_ancestor(concept_id=102)
 
-    assert result["found"] is True
+    assert result["status"] == "ok"
     assert result["selected_parent"]["concept_id"] == 301
     assert result["warnings"] == []
 
@@ -1683,3 +1726,27 @@ def test_exact_edge_budget_with_no_further_edges_is_not_truncated():
         (call.args[0], call.args[2])
         for call in graph.get_relationship_edges.call_args_list
     ] == [(1, 3), (2, 1), (3, 1)]
+
+
+def test_concept_resolve_mapping_expression_is_no_match_when_exclusions_remove_everything():
+    graph = StubGraphAdapter()
+    service = build_service(graph)
+    graph.concept_set_members = Mock(
+        return_value=ConceptSetMembers(
+            resolved_ids=[],
+            resolved_total=0,
+            excluded_ids=[301],
+            excluded_total=1,
+            outside_domain=[],
+            outside_domain_total=0,
+            kept_bases=frozenset({301}),
+        )
+    )
+    result = service.concept_resolve_mapping_expression(
+        [
+            MappingExpressionItem(concept_id=301),
+            MappingExpressionItem(concept_id=301, exclude=True),
+        ]
+    )
+    assert result["status"] == "no_match"
+    assert result["counts"] == {"resolved": 0, "excluded": 1}

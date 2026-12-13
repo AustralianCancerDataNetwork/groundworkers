@@ -103,7 +103,9 @@ def test_native_discovery_advertises_bounds_typed_envelope_and_annotations(stack
             assert props["max_depth"]["minimum"] == 0
             assert props["max_depth"]["maximum"] == 20
             assert props["limit"]["maximum"] == 50
-            assert "data" in tool.outputSchema["properties"]
+            assert "data" not in tool.outputSchema["properties"]
+            assert "common_ancestors" in tool.outputSchema["properties"]
+            assert props["offset"]["maximum"] == MAX_OMOP_CONCEPT_ID
             assert "result" not in tool.outputSchema["properties"]
             assert tool.annotations.readOnlyHint
             assert tool.annotations.idempotentHint
@@ -125,7 +127,7 @@ def test_native_round_trip_preserves_tie_when_page_hides_alternatives(stack):
             def call(args):
                 return client.call_tool("concept_shared_standard_ancestor", args)
 
-            data = _payload(await call({"concept_ids": [1, 2], "limit": 1}))["data"]
+            data = _payload(await call({"concept_ids": [1, 2], "limit": 1}))
             assert data["status"] == "ambiguous"
             assert data["selected_ancestor"] is None
             assert data["nearest_candidate_count"] == 2
@@ -141,8 +143,8 @@ def test_native_round_trip_preserves_tie_when_page_hides_alternatives(stack):
                         "offset": 50,
                     }
                 )
-            )["data"]
-            assert data["status"] == "selected"
+            )
+            assert data["status"] == "ok"
             assert data["selected_ancestor"]["concept_id"] == 10
             assert data["selected_distances_by_input"] == {"1": 0, "2": 1}
             assert data["common_ancestors"] == []
@@ -189,14 +191,12 @@ def test_native_schema_and_service_validation_use_shared_error_channel(stack):
 def test_no_match_mixed_domains_unknown_seed_and_backend_failure(stack, monkeypatch):
     server, _, mapping, graph = stack
     tool = "concept_shared_standard_ancestor"
-    assert (
-        server.call(tool, concept_ids=[1, 2], max_depth=0)["data"]["status"]
-        == "no_match"
-    )
+    assert server.call(tool, concept_ids=[1, 2], max_depth=0)["status"] == "no_match"
     graph._adapter.views[2]["domain_id"] = "Condition"
-    assert (
-        server.call(tool, concept_ids=[1, 2])["data"]["status"] == "incompatible_inputs"
-    )
+    mixed = server.call(tool, concept_ids=[1, 2])
+    assert mixed["code"] == "INVALID_INPUT"
+    assert mixed["target"] == "concept_ids"
+    assert "1: Drug" in mixed["hint"] and "2: Condition" in mixed["hint"]
     assert server.call(tool, concept_ids=[1, 99])["code"] == "NOT_FOUND"
 
     def timeout(*args, **kwargs):
@@ -280,19 +280,19 @@ def test_database_cancel_is_classified_as_timeout():
 
 
 def test_async_guard_normalizes_typed_service_errors_and_success(stack):
-    from groundworkers.base.ancestry import SharedAncestorResponse
+    from groundworkers.base.ancestry import SharedAncestorReply
 
     server, _, mapping, _ = stack
 
-    @server.tool("async_ancestry_contract", result_model=SharedAncestorResponse)
+    @server.tool("async_ancestry_contract", result_model=SharedAncestorReply)
     async def async_ancestry_contract(fail: bool = False):
         if fail:
             raise GroundworkersError("QUERY_TIMEOUT", "query cancelled")
-        return {"data": mapping.concept_shared_standard_ancestor([1, 2])}
+        return mapping.concept_shared_standard_ancestor([1, 2])
 
     async def run():
         success = await server.call_async("async_ancestry_contract")
-        assert success["data"]["status"] == "ambiguous"
+        assert success["status"] == "ambiguous"
         failure = await server.call_async("async_ancestry_contract", fail=True)
         assert failure["code"] == "QUERY_TIMEOUT"
         assert failure["retryable"] is True

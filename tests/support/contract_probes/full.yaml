@@ -240,3 +240,37 @@ probes:
     checks:
       - rejected: false
       - max_bytes: 65536
+
+  - id: navigation-keeps-input-outcomes
+    description: Navigation reports mapped, unmapped and unknown concepts in input order.
+    tool: concept_navigate_to_standard
+    args: {concept_ids: [201826, 725535, 2147483647]}
+    checks:
+      - equals: {path: status, value: partial}
+      - equals: {path: "results[].source_concept_id", value: [201826, 725535, 2147483647]}
+      - equals: {path: "results[].status", value: [ok, no_match, error]}
+      - row: {path: results, where: {status: error}, any_of_fields: {error.code: [NOT_FOUND], error.target: ["concept_ids.2"]}}
+
+  - id: mapping-expression-reports-unknown-and-filtered-inputs
+    description: Expression resolution reports unknown concepts and warns about omitted domains.
+    tool: concept_resolve_mapping_expression
+    args:
+      domain_id: Condition
+      items: [{concept_id: 201826}, {concept_id: 3010896}, {concept_id: 2147483647}]
+    checks:
+      - equals: {path: status, value: partial}
+      - equals: {path: "expression_items[].status", value: [ok, no_match, error]}
+      - equals: {path: resolved_concept_ids, value: [201826]}
+      - row: {path: expression_items, where: {status: error}, any_of_fields: {error.code: [NOT_FOUND]}}
+      - equals:
+          path: warnings
+          value: ["Concepts outside domain_id Condition were dropped: FEV 25%-75% measured/predicted (3010896, Measurement)."]
+
+  - id: shared-ancestor-rejects-mixed-domains
+    description: A shared ancestor requires concepts in the same domain.
+    tool: concept_shared_standard_ancestor
+    args: {concept_ids: [201826, 3010896]}
+    checks:
+      - rejected: true
+      - message_contains: INVALID_INPUT
+      - message_contains: '"target": "concept_ids"'

@@ -1,7 +1,7 @@
 """Transport-neutral constrained selection over complete stored ancestry."""
 
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass, field, replace
+from typing import Any, Literal
 
 from groundworkers.base.ancestry import SharedAncestorRequest
 from groundworkers.base.errors import GroundworkersError
@@ -36,41 +36,45 @@ def resolve_shared_ancestor(
     ancestry = graph.get_stored_ancestor_maps(ids, request.max_depth)
     domains = {str(cid): ancestry[cid][cid].get("domain_id") for cid in ids}
     domain_set = set(domains.values())
-    common = []
-    maps = []
-    status, reason = "incompatible_inputs", "incompatible_domains"
-    if None not in domain_set and len(domain_set) == 1:
-        domain = next(iter(domain_set))
-        maps = [
-            {
-                aid: row
-                for aid, row in ancestry[cid].items()
-                if _eligible(row, domain, request)
-            }
-            for cid in ids
-        ]
-        shared_ids = set.intersection(*(set(m) for m in maps))
-        common = sorted(
-            (
-                {**maps[0][aid], "depth": max(m[aid]["depth"] for m in maps)}
-                for aid in shared_ids
-            ),
-            key=lambda row: (row["depth"], row["concept_id"]),
+    if None in domain_set or len(domain_set) != 1:
+        names = ", ".join(
+            f"{cid}: {domain or 'unknown'}" for cid, domain in domains.items()
         )
-        status, reason = "no_match", "no_shared_standard_ancestor"
+        raise GroundworkersError(
+            "INVALID_INPUT",
+            "Inputs must be in the same domain.",
+            target="concept_ids",
+            hint=f"Input domains: {names}. Choose concepts from one domain.",
+        )
+    domain = next(iter(domain_set))
+    maps = [
+        {
+            aid: row
+            for aid, row in ancestry[cid].items()
+            if _eligible(row, domain, request)
+        }
+        for cid in ids
+    ]
+    shared_ids = set.intersection(*(set(m) for m in maps))
+    common = sorted(
+        (
+            {**maps[0][aid], "depth": max(m[aid]["depth"] for m in maps)}
+            for aid in shared_ids
+        ),
+        key=lambda row: (row["depth"], row["concept_id"]),
+    )
+    status, reason = "no_match", "no_shared_standard_ancestor"
     nearest = (
         [row for row in common if row["depth"] == common[0]["depth"]] if common else []
     )
     selected = nearest[0] if len(nearest) == 1 else None
     if selected:
-        status, reason = "selected", "nearest_shared_standard_ancestor"
+        status, reason = "ok", "nearest_shared_standard_ancestor"
     elif nearest:
         status, reason = "ambiguous", "multiple_nearest_shared_ancestors"
     page = common[request.offset : request.offset + request.limit]
     return {
         "status": status,
-        "found": selected is not None,
-        "concept_ids": ids,
         "input_concept_ids": ids,
         "input_domains": domains,
         "constraints": {
@@ -114,9 +118,9 @@ class NearestAncestorDecision:
     warnings: list[str] = field(default_factory=list)
 
     @property
-    def status(self) -> str:
+    def status(self) -> Literal["ok", "ambiguous", "no_match"]:
         if self.selected is not None:
-            return "selected"
+            return "ok"
         return "ambiguous" if self.nearest_count > 1 else "no_match"
 
     @property
@@ -139,7 +143,7 @@ def _nearest_decision(
 
 
 def _mapped_decision(
-    graph: GraphService, seed: dict[str, Any]
+    graph: GraphService, seed: dict[str, Any], domain_id: str | None
 ) -> NearestAncestorDecision:
     mapped = graph.map_to_standard(seed["vocabulary_id"], seed["concept_code"])
     targets = {
@@ -147,12 +151,25 @@ def _mapped_decision(
         for row in mapped.get("standard_concepts", [])
         if row.get("standard_concept") and row.get("is_active", True)
     }
-    ordered = [targets[cid] for cid in sorted(targets)]
+    outside = [
+        row
+        for row in targets.values()
+        if domain_id is not None and row.get("domain_id") != domain_id
+    ]
+    warnings = [
+        f"Maps to target {row.get('concept_name', row['concept_id'])} "
+        f"({row['concept_id']}, {row.get('domain_id')}) is outside domain_id {domain_id}."
+        for row in outside
+    ]
+    ordered = [
+        targets[cid]
+        for cid in sorted(targets.keys() - {row["concept_id"] for row in outside})
+    ]
     if len(ordered) == 1:
-        return NearestAncestorDecision(ordered[0], [], "maps_to_standard", 1)
+        return NearestAncestorDecision(ordered[0], [], "maps_to_standard", 1, warnings)
     if ordered:
         return NearestAncestorDecision(
-            None, ordered[:5], "multiple_maps_to_targets", len(ordered)
+            None, ordered[:5], "multiple_maps_to_targets", len(ordered), warnings
         )
     return NearestAncestorDecision(
         None,
@@ -160,7 +177,8 @@ def _mapped_decision(
         "no_standard_ancestor",
         0,
         [
-            "No active standard ancestor within max_depth and no eligible Maps-to target."
+            *warnings,
+            "No active standard ancestor within max_depth and no eligible Maps-to target.",
         ],
     )
 
@@ -170,8 +188,11 @@ def resolve_nearest_target(
     seed: dict[str, Any],
     max_depth: int,
     reason: str,
+    *,
+    domain_id: str | None = None,
 ) -> NearestAncestorDecision:
-    if seed.get("standard_concept") and seed.get("is_active", True):
+    seed_in_domain = domain_id is None or seed.get("domain_id") == domain_id
+    if seed_in_domain and seed.get("standard_concept") and seed.get("is_active", True):
         return NearestAncestorDecision({**seed, "depth": 0}, [], reason, 1)
     ancestors = graph.get_ancestors(seed["concept_id"], max_depth)
     eligible = [
@@ -179,11 +200,21 @@ def resolve_nearest_target(
         for row in ancestors
         if row.get("standard_concept")
         and row.get("is_active", True)
-        and row.get("domain_id") == seed.get("domain_id")
+        and row.get("domain_id") == (domain_id or seed.get("domain_id"))
     ]
-    if eligible:
-        return _nearest_decision(eligible, reason)
-    return _mapped_decision(graph, seed)
+    decision = (
+        _nearest_decision(eligible, reason)
+        if eligible
+        else _mapped_decision(graph, seed, domain_id)
+    )
+    if seed_in_domain:
+        return decision
+    note = (
+        f"Seed {seed.get('concept_name', seed['concept_id'])} ({seed['concept_id']}) "
+        f"is in domain {seed.get('domain_id')}, outside domain_id {domain_id}; "
+        "only targets in domain_id were considered."
+    )
+    return replace(decision, warnings=[note, *decision.warnings])
 
 
 def ancestor_path_evidence(

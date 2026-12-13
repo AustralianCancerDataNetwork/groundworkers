@@ -21,6 +21,8 @@ from tests.support.mcp_test_utils import mcp_request as _call
 
 
 class ProbeReply(ToolReply):
+    item_fields = ("items",)
+
     value: str | None = None
     selected_parent: int | None = None
     answer: str | None = None
@@ -62,6 +64,7 @@ def _probe_server() -> GroundworkersMCPServer:
             return {
                 "status": "partial",
                 "items": [{"status": "ok"}, {"status": "no_match"}],
+                "other_items": [{"id": 1}],
                 "untyped_rows": [{"id": 1}],
             }
         if case == "partial_invalid":
@@ -236,7 +239,7 @@ def test_reply_fields_and_result_schema_over_real_mcp_session():
     )
     assert partial["status"] == "partial"
     assert [item["status"] for item in partial["items"]] == ["ok", "no_match"]
-    assert partial["other_items"] is None
+    assert partial["other_items"] == [{"id": 1}]
 
     warning = json.loads(
         asyncio.run(_call(app, "reply_probe", {"case": "warning"})).content[0].text
@@ -249,6 +252,20 @@ def test_missing_or_invalid_status_and_partial_items_are_output_errors():
     for case in ("missing_status", "invalid_status", "partial_invalid"):
         body = _body(asyncio.run(_call(app, "reply_probe", {"case": case})))
         assert body["code"] == "INTERNAL_ERROR"
+
+
+def test_partial_reply_requires_an_explicit_item_field():
+    class UndeclaredReply(ToolReply):
+        items: list[dict[str, str]]
+
+    server = GroundworkersMCPServer("reply-test")
+
+    @server.tool("batch", result_model=UndeclaredReply)
+    def batch() -> dict[str, Any]:
+        return {"status": "partial", "items": [{"status": "ok"}]}
+
+    result = asyncio.run(_call(_mcp_app(server), "batch", {}))
+    assert _body(result)["code"] == "INTERNAL_ERROR"
 
 
 def test_limit_helpers_clamp_before_query_and_describe_the_cut():
@@ -377,3 +394,19 @@ def test_tool_failures_and_undeclared_arguments_use_mcp_error_channel():
     assert undeclared["hint"] == "Check the tool's argument names and bounds."
     assert "unlisted" in undeclared["message"]
     assert server.call("failure_probe")["retryable"] is True
+
+
+def test_batch_status_follows_the_items_left_after_trimming():
+    from groundworkers.base.replies import fit_batch_reply
+
+    ok_items = [{"status": "ok", "payload": "x" * 2000} for _ in range(60)]
+    failed = {"status": "error", "error": {"code": "NOT_FOUND", "message": "missing"}}
+    reply = fit_batch_reply({"status": "ok", "results": [*ok_items, failed]}, "results")
+
+    assert reply["truncation"]["total"] == 61
+    assert reply["truncation"]["returned"] < 61
+    assert reply["status"] == "ok"
+
+    small = fit_batch_reply({"status": "ok", "results": [ok_items[0], failed]}, "results")
+    assert small["status"] == "partial"
+    assert "truncation" not in small

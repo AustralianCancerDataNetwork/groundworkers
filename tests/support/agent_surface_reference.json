@@ -117,17 +117,17 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 8683,
+    "approx_model_visible_tokens": 8737,
     "instructions_chars": 961,
-    "model_visible_tool_chars": 34732,
+    "model_visible_tool_chars": 34951,
     "prompts": 4,
     "resources": 7,
     "tools": 40,
     "tools_exposing_model_name": 0,
     "tools_with_annotations": 40,
-    "tools_with_typed_output_schema": 9,
-    "total_tool_chars": 61256,
-    "unbounded_numeric_params": 18
+    "tools_with_typed_output_schema": 15,
+    "total_tool_chars": 73298,
+    "unbounded_numeric_params": 15
   },
   "tool_metrics": {
     "concept_ancestors": {
@@ -263,68 +263,64 @@
       "unbounded_numeric_params": []
     },
     "concept_map_to_standard": {
-      "chars": 772,
-      "description_chars": 269,
+      "chars": 2171,
+      "description_chars": 157,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 225,
-      "model_visible_chars": 517,
-      "output_schema_chars": 89,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 252,
+      "model_visible_chars": 432,
+      "output_schema_chars": 1574,
       "params": 2,
       "unbounded_numeric_params": []
     },
     "concept_map_to_value": {
-      "chars": 486,
-      "description_chars": 72,
+      "chars": 1888,
+      "description_chars": 119,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 143,
-      "model_visible_chars": 235,
-      "output_schema_chars": 86,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 252,
+      "model_visible_chars": 391,
+      "output_schema_chars": 1332,
       "params": 2,
       "unbounded_numeric_params": []
     },
     "concept_mapping_context": {
-      "chars": 1842,
-      "description_chars": 193,
+      "chars": 4243,
+      "description_chars": 228,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 1372,
-      "model_visible_chars": 1588,
-      "output_schema_chars": 89,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 1414,
+      "model_visible_chars": 1665,
+      "output_schema_chars": 2412,
       "params": 12,
-      "unbounded_numeric_params": [
-        "concept_id"
-      ]
+      "unbounded_numeric_params": []
     },
     "concept_navigate_to_standard": {
-      "chars": 657,
-      "description_chars": 205,
+      "chars": 2741,
+      "description_chars": 169,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 165,
-      "model_visible_chars": 398,
-      "output_schema_chars": 94,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 226,
+      "model_visible_chars": 423,
+      "output_schema_chars": 2153,
       "params": 1,
       "unbounded_numeric_params": []
     },
     "concept_nearest_standard_ancestor": {
-      "chars": 1521,
-      "description_chars": 195,
+      "chars": 3109,
+      "description_chars": 188,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 1029,
-      "model_visible_chars": 1257,
-      "output_schema_chars": 99,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 974,
+      "model_visible_chars": 1195,
+      "output_schema_chars": 1748,
       "params": 7,
-      "unbounded_numeric_params": [
-        "concept_id"
-      ]
+      "unbounded_numeric_params": []
     },
     "concept_neighbors": {
       "chars": 1343,
@@ -370,15 +366,15 @@
       ]
     },
     "concept_resolve_mapping_expression": {
-      "chars": 854,
-      "description_chars": 247,
+      "chars": 3707,
+      "description_chars": 229,
       "exposes_model_name": false,
       "has_annotations": true,
-      "has_typed_output_schema": false,
-      "input_schema_chars": 306,
-      "model_visible_chars": 587,
-      "output_schema_chars": 100,
-      "params": 4,
+      "has_typed_output_schema": true,
+      "input_schema_chars": 815,
+      "model_visible_chars": 1078,
+      "output_schema_chars": 2463,
+      "params": 3,
       "unbounded_numeric_params": []
     },
     "concept_search_exact": {
@@ -418,18 +414,16 @@
       "unbounded_numeric_params": []
     },
     "concept_shared_standard_ancestor": {
-      "chars": 5690,
-      "description_chars": 994,
+      "chars": 6005,
+      "description_chars": 292,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": true,
-      "input_schema_chars": 607,
-      "model_visible_chars": 1633,
-      "output_schema_chars": 3878,
+      "input_schema_chars": 926,
+      "model_visible_chars": 1250,
+      "output_schema_chars": 4588,
       "params": 6,
-      "unbounded_numeric_params": [
-        "offset"
-      ]
+      "unbounded_numeric_params": []
     },
     "domain_classify": {
       "chars": 864,
@@ -1786,15 +1780,17 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Resolve a vocabulary/code pair into `standard_concepts` (`Maps to`),\n`value_concepts` (`Maps to value`/`Maps to unit`) and `other_links` (other identity\nedges, not mappings). For concept IDs, use concept_navigate_to_standard; for values\nalone, use concept_map_to_value.",
+      "description": "Map a source vocabulary code to standard concepts and associated values or units.\n\nUse concept_navigate_to_standard for IDs. When cut to fit, see truncation.",
       "inputSchema": {
         "properties": {
           "concept_code": {
-            "description": "The source code.",
+            "description": "Source concept code.",
+            "minLength": 1,
             "type": "string"
           },
           "vocabulary_id": {
-            "description": "Exact vocabulary_id of the code.",
+            "description": "Exact source vocabulary ID.",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1806,8 +1802,153 @@
       },
       "name": "concept_map_to_standard",
       "outputSchema": {
+        "$defs": {
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_map_to_standardDictOutput",
+        "properties": {
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "other_links": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Other Links",
+            "type": "array"
+          },
+          "source": {
+            "additionalProperties": true,
+            "title": "Source",
+            "type": "object"
+          },
+          "standard_concepts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Standard Concepts",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "value_concepts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Value Concepts",
+            "type": "array"
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "source",
+          "standard_concepts",
+          "value_concepts",
+          "other_links"
+        ],
+        "title": "MapToStandardReply",
         "type": "object"
       }
     },
@@ -1818,13 +1959,17 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Return \"Maps to value\" target concepts for a given vocabulary/code pair.",
+      "description": "Look up value or unit mappings for a source code when those are the targets you need.\n\nWhen cut to fit, see truncation.",
       "inputSchema": {
         "properties": {
           "concept_code": {
+            "description": "Source concept code.",
+            "minLength": 1,
             "type": "string"
           },
           "vocabulary_id": {
+            "description": "Exact source vocabulary ID.",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1836,8 +1981,135 @@
       },
       "name": "concept_map_to_value",
       "outputSchema": {
+        "$defs": {
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_map_to_valueDictOutput",
+        "properties": {
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "maps_to_value": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Maps To Value",
+            "type": "array"
+          },
+          "source_concept": {
+            "additionalProperties": true,
+            "title": "Source Concept",
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "source_concept",
+          "maps_to_value"
+        ],
+        "title": "MapToValueReply",
         "type": "object"
       }
     },
@@ -1848,7 +2120,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "One-call review of a candidate before committing to it: standard mapping, ancestors,\nrelationship summary and graph neighbours. Set include_descendants=true to also list\nmore specific concepts.",
+      "description": "Review one candidate's mappings and hierarchy before choosing it.\n\nInclude the sections needed. Max rows: ancestors 50, descendants 10, neighbors 100,\nembedding neighbors 20. When cut to fit, see truncation and section warnings.",
       "inputSchema": {
         "properties": {
           "ancestor_limit": {
@@ -1867,6 +2139,8 @@
           },
           "concept_id": {
             "description": "The candidate to review.",
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647,
             "type": "integer"
           },
           "descendant_limit": {
@@ -1928,8 +2202,247 @@
       },
       "name": "concept_mapping_context",
       "outputSchema": {
+        "$defs": {
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_mapping_contextDictOutput",
+        "properties": {
+          "ancestor_scope": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ancestor Scope"
+          },
+          "ancestors": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ancestors"
+          },
+          "concept": {
+            "additionalProperties": true,
+            "title": "Concept",
+            "type": "object"
+          },
+          "descendant_scope": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Descendant Scope"
+          },
+          "descendants": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Descendants"
+          },
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "embedding_neighbors": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Embedding Neighbors"
+          },
+          "neighbors": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Neighbors"
+          },
+          "relationship_summary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Relationship Summary"
+          },
+          "size_limited": {
+            "title": "Size Limited",
+            "type": "boolean"
+          },
+          "standard_mapping": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Standard Mapping"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "concept",
+          "size_limited"
+        ],
+        "title": "MappingContextReply",
         "type": "object"
       }
     },
@@ -1940,14 +2453,18 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Resolve concept_ids (for example non-standard search hits) to their standard equivalents\nvia Maps to, in one call. Standard concepts return themselves; unmapped concepts return\n[]; unknown ids are omitted.",
+      "description": "Resolve known concept IDs to standard targets via Maps to, in input order.\n\nA standard concept returns itself. Check each item's status. When cut to fit, see truncation.",
       "inputSchema": {
         "properties": {
           "concept_ids": {
-            "description": "List of concept_ids to resolve.",
+            "description": "Up to 100 concept IDs.",
             "items": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
               "type": "integer"
             },
+            "maxItems": 100,
+            "minItems": 1,
             "type": "array"
           }
         },
@@ -1958,8 +2475,211 @@
       },
       "name": "concept_navigate_to_standard",
       "outputSchema": {
+        "$defs": {
+          "NavigateToStandardItem": {
+            "properties": {
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "source_classification_concept": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Classification Concept"
+              },
+              "source_concept_id": {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "title": "Source Concept Id",
+                "type": "integer"
+              },
+              "source_concept_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Concept Name"
+              },
+              "source_standard_concept": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Standard Concept"
+              },
+              "standard_concepts": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Standard Concepts",
+                "type": "array"
+              },
+              "status": {
+                "enum": [
+                  "ok",
+                  "no_match",
+                  "error"
+                ],
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source_concept_id",
+              "standard_concepts",
+              "status"
+            ],
+            "title": "NavigateToStandardItem",
+            "type": "object"
+          },
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_navigate_to_standardDictOutput",
+        "properties": {
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/$defs/NavigateToStandardItem"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "results"
+        ],
+        "title": "NavigateToStandardReply",
         "type": "object"
       }
     },
@@ -1970,12 +2690,12 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "When no standard concept matches the source at its precision, find the closest broader\nstandard concept, from a concept_id or a free-text query. Equally near candidates are\nreported as ambiguous.",
+      "description": "Find the nearest broader standard concept when no equally precise target fits.\n\nQuery mode uses the first grounded seed. Equal-distance ties are ambiguous.\nWhen cut to fit, see truncation.",
       "inputSchema": {
         "properties": {
           "candidate_limit": {
             "default": 10,
-            "description": "Maximum grounded seeds retrieved in query mode.",
+            "description": "Up to 20 query-mode seeds.",
             "maximum": 20,
             "minimum": 1,
             "type": "integer"
@@ -1983,6 +2703,8 @@
           "concept_id": {
             "anyOf": [
               {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
                 "type": "integer"
               },
               {
@@ -1990,9 +2712,9 @@
               }
             ],
             "default": null,
-            "description": "Start concept (use this or query)."
+            "description": "Seed ID, or supply query."
           },
-          "domain": {
+          "domain_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2002,7 +2724,7 @@
               }
             ],
             "default": null,
-            "description": "OMOP domain_id filter."
+            "description": "Filter by domain ID."
           },
           "max_depth": {
             "default": 5,
@@ -2015,6 +2737,8 @@
             "anyOf": [
               {
                 "items": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 2147483647,
                   "type": "integer"
                 },
                 "type": "array"
@@ -2024,7 +2748,7 @@
               }
             ],
             "default": null,
-            "description": "Keep grounded seeds below these IDs in stored ancestry; distinct zero-separation links count."
+            "description": "Ancestor IDs of query-mode seeds."
           },
           "query": {
             "anyOf": [
@@ -2036,7 +2760,7 @@
               }
             ],
             "default": null,
-            "description": "Free text to ground first (use this or concept_id)."
+            "description": "Free text, or supply concept_id."
           },
           "vocabulary_id": {
             "anyOf": [
@@ -2048,15 +2772,178 @@
               }
             ],
             "default": null,
-            "description": "Restrict grounded seeds in query mode to one exact vocabulary_id."
+            "description": "Vocabulary ID of query-mode seeds."
           }
         },
         "type": "object"
       },
       "name": "concept_nearest_standard_ancestor",
       "outputSchema": {
+        "$defs": {
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_nearest_standard_ancestorDictOutput",
+        "properties": {
+          "alternative_parents": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Alternative Parents",
+            "type": "array"
+          },
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "path_to_parent": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Path To Parent"
+          },
+          "seed_candidates": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Seed Candidates",
+            "type": "array"
+          },
+          "selected_parent": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Parent"
+          },
+          "selection_reason": {
+            "title": "Selection Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "seed_candidates",
+          "selected_parent",
+          "selection_reason",
+          "alternative_parents"
+        ],
+        "title": "NearestAncestorReply",
         "type": "object"
       }
     },
@@ -2229,14 +3116,36 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Resolve a structured mapping expression to standard OMOP concepts.\n\nEach item must specify a concept_id and can set include_descendants or exclude.\nResolves each to its standard equivalent(s) by default and can deduplicate the\ncombined result set.",
+      "description": "Resolve a concept set with descendant expansion and exclusions.\n\nExclusions always subtract from the deduplicated set. Check each input's status.\ncounts are exact; a broad set lists only its first concepts by ID (see truncation).",
       "inputSchema": {
+        "$defs": {
+          "MappingExpressionItem": {
+            "additionalProperties": false,
+            "properties": {
+              "concept_id": {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "type": "integer"
+              },
+              "exclude": {
+                "default": false,
+                "description": "Subtract the expanded item.",
+                "type": "boolean"
+              },
+              "include_descendants": {
+                "default": false,
+                "description": "Include all stored descendants.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "concept_id"
+            ],
+            "type": "object"
+          }
+        },
         "properties": {
-          "deduplicate": {
-            "default": true,
-            "type": "boolean"
-          },
-          "domain": {
+          "domain_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2245,17 +3154,21 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Filter by domain ID."
           },
           "items": {
+            "description": "Up to 100 ordered expression items.",
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/$defs/MappingExpressionItem"
             },
+            "maxItems": 100,
+            "minItems": 1,
             "type": "array"
           },
           "resolve_to_standard": {
             "default": true,
+            "description": "Use Maps to targets when available.",
             "type": "boolean"
           }
         },
@@ -2266,8 +3179,215 @@
       },
       "name": "concept_resolve_mapping_expression",
       "outputSchema": {
+        "$defs": {
+          "MappingExpressionOutcome": {
+            "additionalProperties": false,
+            "properties": {
+              "concept_id": {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "title": "Concept Id",
+                "type": "integer"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "exclude": {
+                "default": false,
+                "description": "Subtract the expanded item.",
+                "title": "Exclude",
+                "type": "boolean"
+              },
+              "include_descendants": {
+                "default": false,
+                "description": "Include all stored descendants.",
+                "title": "Include Descendants",
+                "type": "boolean"
+              },
+              "status": {
+                "enum": [
+                  "ok",
+                  "no_match",
+                  "error"
+                ],
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "concept_id",
+              "status"
+            ],
+            "title": "MappingExpressionOutcome",
+            "type": "object"
+          },
+          "Truncation": {
+            "additionalProperties": false,
+            "properties": {
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
+              },
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
+                "const": true,
+                "default": true,
+                "title": "Truncated",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reason",
+              "returned"
+            ],
+            "title": "Truncation",
+            "type": "object"
+          }
+        },
         "additionalProperties": true,
-        "title": "concept_resolve_mapping_expressionDictOutput",
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "excluded_concepts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Excluded Concepts",
+            "type": "array"
+          },
+          "expression_items": {
+            "items": {
+              "$ref": "#/$defs/MappingExpressionOutcome"
+            },
+            "title": "Expression Items",
+            "type": "array"
+          },
+          "resolved_concept_ids": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            "title": "Resolved Concept Ids",
+            "type": "array"
+          },
+          "resolved_concepts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Resolved Concepts",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "status",
+          "expression_items",
+          "resolved_concept_ids",
+          "resolved_concepts",
+          "excluded_concepts",
+          "counts"
+        ],
+        "title": "MappingExpressionReply",
         "type": "object"
       }
     },
@@ -2962,7 +4082,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Find common active standard ancestors of alternative candidates for one source.\n\nSupply 2..200 positive concept IDs in the same domain (at least two distinct).\nClass/vocabulary filters apply before selection; null means unrestricted;\nempty or unknown filters are invalid. Exact vocabulary IDs are required:\nRxNorm does not include RxNorm Extension. Use system_vocabulary_catalogue\nto discover available identifiers.\n\nmax_depth=0..20 measures stored minimum separation, not parent hops.\nDistinct zero-distance ancestors count, and each seed counts as itself.\nReturns selected, ambiguous, no_match or incompatible_inputs. found means\na unique selection, not simply the existence of common ancestry.\nlimit/offset page the complete common set and never change selection.\n\nA shared ancestor is a generalization, not proof of equivalence or clinical\ncorrectness. Do not merge separate combination-drug ingredients with this\noperation. Deterministic for a fixed vocabulary; no LLM/embeddings required.",
+      "description": "Find a shared active standard ancestor for alternatives to the same source.\n\nExclude separate ingredients from a combination. Distinct zero-distance ancestors count,\nincluding each seed itself. A distance tie is ambiguous. Page size does not affect\nselection. When cut to fit, see truncation.",
       "inputSchema": {
         "properties": {
           "concept_class_ids": {
@@ -2978,9 +4098,11 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Exact concept class IDs."
           },
           "concept_ids": {
+            "description": "2-200 IDs from one domain, at least two distinct.",
             "items": {
               "exclusiveMinimum": 0,
               "maximum": 2147483647,
@@ -2992,18 +4114,22 @@
           },
           "limit": {
             "default": 10,
+            "description": "Up to 50 common ancestors per page.",
             "maximum": 50,
             "minimum": 1,
             "type": "integer"
           },
           "max_depth": {
             "default": 5,
+            "description": "Maximum stored separation, 0-20.",
             "maximum": 20,
             "minimum": 0,
             "type": "integer"
           },
           "offset": {
             "default": 0,
+            "description": "Number of common ancestors to skip.",
+            "maximum": 2147483647,
             "minimum": 0,
             "type": "integer"
           },
@@ -3020,7 +4146,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Exact vocabulary IDs."
           }
         },
         "required": [
@@ -3165,6 +4292,7 @@
                 "type": "integer"
               },
               "offset": {
+                "maximum": 2147483647,
                 "minimum": 0,
                 "title": "Offset",
                 "type": "integer"
@@ -3184,151 +4312,229 @@
             "title": "AncestorPage",
             "type": "object"
           },
-          "SharedAncestorData": {
+          "Truncation": {
+            "additionalProperties": false,
             "properties": {
-              "ancestry_source": {
-                "const": "concept_ancestor",
-                "default": "concept_ancestor",
-                "title": "Ancestry Source",
-                "type": "string"
-              },
-              "common_ancestors": {
-                "items": {
-                  "$ref": "#/$defs/AncestorConcept"
-                },
-                "title": "Common Ancestors",
-                "type": "array"
-              },
-              "common_candidate_count": {
-                "minimum": 0,
-                "title": "Common Candidate Count",
-                "type": "integer"
-              },
-              "constraints": {
-                "$ref": "#/$defs/AncestorConstraints"
-              },
-              "distance_metric": {
-                "const": "min_levels_of_separation",
-                "default": "min_levels_of_separation",
-                "title": "Distance Metric",
-                "type": "string"
-              },
-              "found": {
-                "title": "Found",
-                "type": "boolean"
-              },
-              "include_self": {
-                "const": true,
-                "default": true,
-                "title": "Include Self",
-                "type": "boolean"
-              },
-              "input_concept_ids": {
-                "items": {
-                  "exclusiveMinimum": 0,
-                  "maximum": 2147483647,
-                  "type": "integer"
-                },
-                "maxItems": 200,
-                "minItems": 2,
-                "title": "Input Concept Ids",
-                "type": "array"
-              },
-              "input_domains": {
-                "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "title": "Input Domains",
-                "type": "object"
-              },
-              "max_depth": {
-                "maximum": 20,
-                "minimum": 0,
-                "title": "Max Depth",
-                "type": "integer"
-              },
-              "nearest_candidate_count": {
-                "minimum": 0,
-                "title": "Nearest Candidate Count",
-                "type": "integer"
-              },
-              "page": {
-                "$ref": "#/$defs/AncestorPage"
-              },
-              "selected_ancestor": {
+              "next_offset": {
                 "anyOf": [
                   {
-                    "$ref": "#/$defs/AncestorConcept"
+                    "minimum": 0,
+                    "type": "integer"
                   },
                   {
                     "type": "null"
                   }
-                ]
+                ],
+                "default": null,
+                "title": "Next Offset"
               },
-              "selected_distances_by_input": {
-                "additionalProperties": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "title": "Selected Distances By Input",
-                "type": "object"
+              "reason": {
+                "enum": [
+                  "limit",
+                  "response_size"
+                ],
+                "title": "Reason",
+                "type": "string"
               },
-              "selection_complete": {
+              "returned": {
+                "minimum": 0,
+                "title": "Returned",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "truncated": {
                 "const": true,
                 "default": true,
-                "title": "Selection Complete",
+                "title": "Truncated",
                 "type": "boolean"
-              },
-              "selection_reason": {
-                "title": "Selection Reason",
-                "type": "string"
-              },
-              "status": {
-                "enum": [
-                  "selected",
-                  "ambiguous",
-                  "no_match",
-                  "incompatible_inputs"
-                ],
-                "title": "Status",
-                "type": "string"
               }
             },
             "required": [
-              "status",
-              "found",
-              "input_concept_ids",
-              "input_domains",
-              "constraints",
-              "max_depth",
-              "selection_reason",
-              "selected_ancestor",
-              "selected_distances_by_input",
-              "common_ancestors",
-              "common_candidate_count",
-              "nearest_candidate_count",
-              "page"
+              "reason",
+              "returned"
             ],
-            "title": "SharedAncestorData",
+            "title": "Truncation",
             "type": "object"
           }
         },
+        "additionalProperties": true,
         "properties": {
-          "data": {
-            "$ref": "#/$defs/SharedAncestorData"
+          "ancestry_source": {
+            "const": "concept_ancestor",
+            "default": "concept_ancestor",
+            "title": "Ancestry Source",
+            "type": "string"
+          },
+          "common_ancestors": {
+            "items": {
+              "$ref": "#/$defs/AncestorConcept"
+            },
+            "title": "Common Ancestors",
+            "type": "array"
+          },
+          "common_candidate_count": {
+            "minimum": 0,
+            "title": "Common Candidate Count",
+            "type": "integer"
+          },
+          "constraints": {
+            "$ref": "#/$defs/AncestorConstraints"
+          },
+          "distance_metric": {
+            "const": "min_levels_of_separation",
+            "default": "min_levels_of_separation",
+            "title": "Distance Metric",
+            "type": "string"
+          },
+          "effective_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective Params"
+          },
+          "include_self": {
+            "const": true,
+            "default": true,
+            "title": "Include Self",
+            "type": "boolean"
+          },
+          "input_concept_ids": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            "maxItems": 200,
+            "minItems": 2,
+            "title": "Input Concept Ids",
+            "type": "array"
+          },
+          "input_domains": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Input Domains",
+            "type": "object"
+          },
+          "max_depth": {
+            "maximum": 20,
+            "minimum": 0,
+            "title": "Max Depth",
+            "type": "integer"
+          },
+          "nearest_candidate_count": {
+            "minimum": 0,
+            "title": "Nearest Candidate Count",
+            "type": "integer"
+          },
+          "page": {
+            "$ref": "#/$defs/AncestorPage"
+          },
+          "selected_ancestor": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AncestorConcept"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_distances_by_input": {
+            "additionalProperties": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": "Selected Distances By Input",
+            "type": "object"
+          },
+          "selection_complete": {
+            "const": true,
+            "default": true,
+            "title": "Selection Complete",
+            "type": "boolean"
+          },
+          "selection_reason": {
+            "title": "Selection Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ambiguous",
+              "no_match"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Truncation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warnings"
           }
         },
         "required": [
-          "data"
+          "status",
+          "input_concept_ids",
+          "input_domains",
+          "constraints",
+          "max_depth",
+          "selection_reason",
+          "selected_ancestor",
+          "selected_distances_by_input",
+          "common_ancestors",
+          "common_candidate_count",
+          "nearest_candidate_count",
+          "page"
         ],
-        "title": "SharedAncestorResponse",
+        "title": "SharedAncestorReply",
         "type": "object"
       }
     },

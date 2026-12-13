@@ -12,12 +12,13 @@ from pydantic import (
 )
 
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
+from groundworkers.base.replies import ToolReply
 
 PositiveConceptId = Annotated[int, Field(strict=True, gt=0, le=MAX_OMOP_CONCEPT_ID)]
 ConceptIds = Annotated[list[PositiveConceptId], Field(min_length=2, max_length=200)]
 AncestorDepth = Annotated[int, Field(strict=True, ge=0, le=20)]
 AncestorLimit = Annotated[int, Field(strict=True, ge=1, le=50)]
-AncestorOffset = Annotated[int, Field(strict=True, ge=0)]
+AncestorOffset = Annotated[int, Field(strict=True, ge=0, le=MAX_OMOP_CONCEPT_ID)]
 ConstraintIds = Annotated[list[Annotated[str, Field(strict=True)]], Field(min_length=1)]
 
 
@@ -82,9 +83,8 @@ class AncestorPage(BaseModel):
     has_more: bool
 
 
-class SharedAncestorData(BaseModel):
-    status: Literal["selected", "ambiguous", "no_match", "incompatible_inputs"]
-    found: bool
+class SharedAncestorReply(ToolReply):
+    status: Literal["ok", "ambiguous", "no_match"]
     input_concept_ids: ConceptIds
     input_domains: dict[str, str | None]
     constraints: AncestorConstraints
@@ -103,17 +103,14 @@ class SharedAncestorData(BaseModel):
 
     @model_validator(mode="after")
     def consistent_selection(self):
-        selected = self.status == "selected"
-        if self.found != selected or (self.selected_ancestor is not None) != selected:
-            raise ValueError("status, found and selected_ancestor disagree")
+        selected = self.status == "ok"
+        if (self.selected_ancestor is not None) != selected:
+            raise ValueError("status and selected_ancestor disagree")
         if selected and self.nearest_candidate_count != 1:
             raise ValueError("selected outcome must have one nearest candidate")
         if self.status == "ambiguous" and self.nearest_candidate_count < 2:
             raise ValueError("ambiguous outcome must retain a nearest-distance tie")
-        if (
-            self.status in ("no_match", "incompatible_inputs")
-            and self.common_candidate_count
-        ):
+        if self.status == "no_match" and self.common_candidate_count:
             raise ValueError("nonmatching outcome cannot contain common candidates")
         if (
             self.page.returned != len(self.common_ancestors)
@@ -138,7 +135,3 @@ class SharedAncestorData(BaseModel):
         elif self.selected_distances_by_input:
             raise ValueError("unselected outcome must not carry selected distances")
         return self
-
-
-class SharedAncestorResponse(BaseModel):
-    data: SharedAncestorData

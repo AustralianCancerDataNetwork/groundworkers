@@ -43,18 +43,6 @@
   },
   {
     "rule": "bounded-numeric",
-    "tool": "concept_mapping_context",
-    "parameter": "concept_id",
-    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
-  },
-  {
-    "rule": "bounded-numeric",
-    "tool": "concept_nearest_standard_ancestor",
-    "parameter": "concept_id",
-    "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
-  },
-  {
-    "rule": "bounded-numeric",
     "tool": "concept_neighbors",
     "parameter": "concept_id",
     "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
@@ -76,12 +64,6 @@
     "tool": "concept_relationships",
     "parameter": "concept_id",
     "reason": "gap: OMOP concept identifier, range 1 to 2147483647"
-  },
-  {
-    "rule": "bounded-numeric",
-    "tool": "concept_shared_standard_ancestor",
-    "parameter": "offset",
-    "reason": "gap: number of candidates to skip"
   },
   {
     "rule": "bounded-numeric",
@@ -120,18 +102,6 @@
     "reason": "Default is true and needs to be false."
   },
   {
-    "rule": "canonical-name",
-    "tool": "concept_nearest_standard_ancestor",
-    "parameter": "domain",
-    "reason": "Schema uses domain in place of domain_id."
-  },
-  {
-    "rule": "canonical-name",
-    "tool": "concept_resolve_mapping_expression",
-    "parameter": "domain",
-    "reason": "Schema uses domain in place of domain_id."
-  },
-  {
     "rule": "closed-set-enum",
     "tool": "concept_associations",
     "parameter": "direction",
@@ -151,12 +121,6 @@
   },
   {
     "rule": "closed-set-enum",
-    "tool": "concept_nearest_standard_ancestor",
-    "parameter": "domain",
-    "reason": "Input schema does not list the accepted OMOP domain values."
-  },
-  {
-    "rule": "closed-set-enum",
     "tool": "concept_neighbors",
     "parameter": "predicate_kinds",
     "reason": "Array items do not list the supported predicate kinds."
@@ -166,12 +130,6 @@
     "tool": "concept_relationships",
     "parameter": "predicate_kinds",
     "reason": "Array items do not list the supported predicate kinds."
-  },
-  {
-    "rule": "closed-set-enum",
-    "tool": "concept_resolve_mapping_expression",
-    "parameter": "domain",
-    "reason": "Input schema does not list the accepted OMOP domain values."
   },
   {
     "rule": "closed-set-enum",
@@ -253,36 +211,6 @@
   },
   {
     "rule": "output-schema",
-    "tool": "concept_map_to_standard",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "concept_map_to_value",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "concept_mapping_context",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "concept_navigate_to_standard",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "concept_nearest_standard_ancestor",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
     "tool": "concept_neighbors",
     "parameter": null,
     "reason": "Output schema does not name reply fields."
@@ -296,12 +224,6 @@
   {
     "rule": "output-schema",
     "tool": "concept_relationships",
-    "parameter": null,
-    "reason": "Output schema does not name reply fields."
-  },
-  {
-    "rule": "output-schema",
-    "tool": "concept_resolve_mapping_expression",
     "parameter": null,
     "reason": "Output schema does not name reply fields."
   },

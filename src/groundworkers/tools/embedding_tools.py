@@ -10,7 +10,7 @@ from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapte
 from groundworkers.base.concept_ids import MAX_OMOP_CONCEPT_ID
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.base.params import ResultLimit
-from groundworkers.base.replies import ToolReply, fit_search_reply
+from groundworkers.base.replies import ToolReply, fit_batch_reply, fit_search_reply
 from groundworkers.base.results import embedding_result_count
 from groundworkers.base.server import GroundworkersMCPServer
 from groundworkers.base.workers import run_blocking, run_in_worker
@@ -41,6 +41,8 @@ class EmbeddingBatchItem(BaseModel):
 
 
 class EmbeddingBatchReply(ToolReply):
+    item_fields = ("results",)
+
     query_texts: list[str]
     model_name: str
     results: list[EmbeddingBatchItem]
@@ -367,13 +369,8 @@ def register_embedding_tools(
             )
         result["query_texts"] = queries
         result["results"] = items
-        if len(valid_queries) < len(queries):
-            result["status"] = "partial"
-        else:
-            result["status"] = (
-                "ok" if any(item["results"] for item in items) else "no_match"
-            )
-        return fit_search_reply(result, "results")
+        result["status"] = "ok"
+        return fit_batch_reply(result, "results")
 
     @server.tool(
         "embedding_encode",

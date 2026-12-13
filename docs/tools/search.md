@@ -139,13 +139,15 @@ Given a list of `concept_id` values, returns their standard OMOP equivalents by 
 {"concept_ids": [45542442, 4119419]}
 ```
 
-At most 100 concept IDs per call.
+Supply 1 to 100 concept IDs. Results follow input order.
 
 **Response**:
 ```json
 {
+  "status": "ok",
   "results": [
     {
+      "status": "ok",
       "source_concept_id": 45542442,
       "source_concept_name": "Malignant neoplasm of bronchus and lung",
       "source_standard_concept": false,
@@ -161,6 +163,7 @@ At most 100 concept IDs per call.
       ]
     },
     {
+      "status": "ok",
       "source_concept_id": 4119419,
       "source_concept_name": "Malignant neoplasm of bronchus and lung",
       "source_standard_concept": true,
@@ -179,4 +182,4 @@ At most 100 concept IDs per call.
 }
 ```
 
-For concepts that are already standard: `standard_concepts` contains the concept itself with `relationship_id = "self"`. For concepts with no `"Maps to"` edge: `standard_concepts` is `[]`. Concept IDs not found in the vocabulary are silently omitted from results.
+For concepts that are already standard: `standard_concepts` contains the concept itself with `relationship_id = "self"`. For concepts with no `"Maps to"` edge: `standard_concepts` is `[]`. Unknown IDs return a `NOT_FOUND` item error and make the batch `partial`. Known IDs without a standard target have `status: no_match`.

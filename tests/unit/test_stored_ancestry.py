@@ -296,12 +296,18 @@ def test_shared_ancestor_preserves_zero_distances_and_cross_class_ties(
     )
     assert constrained["selected_ancestor"]["concept_id"] == 10
     assert constrained["selected_ancestor"]["depth"] == 1
-    assert not mapping.concept_shared_standard_ancestor([1, 2], max_depth=0)["found"]
+    assert (
+        mapping.concept_shared_standard_ancestor([1, 2], max_depth=0)["status"]
+        == "no_match"
+    )
     with pytest.raises(ValueError):
         mapping.concept_shared_standard_ancestor([1, 2], concept_class_ids=[])
-    assert not mapping.concept_shared_standard_ancestor(
-        [1, 2], vocabulary_ids=["SNOMED"]
-    )["found"]
+    assert (
+        mapping.concept_shared_standard_ancestor([1, 2], vocabulary_ids=["SNOMED"])[
+            "status"
+        ]
+        == "no_match"
+    )
 
 
 def test_stored_maps_add_self_even_without_stored_self_row(adapter, monkeypatch):
@@ -357,9 +363,11 @@ def test_shared_ancestor_rejects_mixed_input_domains(adapter, monkeypatch):
         return result
 
     monkeypatch.setattr(adapter, "concept_views", mixed_views)
-    result = mapping.concept_shared_standard_ancestor([1, 2])
-    assert result["selection_reason"] == "incompatible_domains"
-    assert result["selected_ancestor"] is None
+    with pytest.raises(GroundworkersError) as error:
+        mapping.concept_shared_standard_ancestor([1, 2])
+    assert error.value.code == "INVALID_INPUT"
+    assert error.value.target == "concept_ids"
+    assert "1: Drug" in error.value.hint and "2: Condition" in error.value.hint
 
 
 def test_shared_ancestor_can_select_an_input_itself_at_zero_distance(
@@ -379,3 +387,104 @@ def test_shared_ancestor_can_select_an_input_itself_at_zero_distance(
     result = mapping.concept_shared_standard_ancestor([1, 2], max_depth=0)
     assert result["selected_ancestor"]["concept_id"] == 1
     assert result["selected_ancestor"]["depth"] == 0
+
+
+def test_concept_set_members_subtracts_exclusions_in_sql(adapter):
+    members = adapter.concept_set_members(
+        [(20, True)], [(2, False)], domain_id=None, limit=10
+    )
+    assert members.resolved_ids == [1, 3, 20]
+    assert members.resolved_total == 3
+    assert members.excluded_ids == [2]
+    assert members.excluded_total == 1
+    assert members.kept_bases == frozenset({20, 2})
+
+
+def test_concept_set_members_keep_exact_totals_beyond_the_row_limit(adapter):
+    members = adapter.concept_set_members([(20, True)], [], domain_id=None, limit=2)
+    assert members.resolved_ids == [1, 2]
+    assert members.resolved_total == 4
+
+
+def test_concept_set_members_report_concepts_outside_the_domain(adapter):
+    with adapter.engine.begin() as conn:
+        conn.execute(
+            Concept.__table__.insert(),
+            {
+                "concept_id": 40,
+                "concept_name": "Lab test",
+                "domain_id": "Measurement",
+                "vocabulary_id": "RxNorm",
+                "concept_class_id": "Clinical Drug",
+                "standard_concept": "S",
+                "concept_code": "40",
+                "valid_start_date": date(2000, 1, 1),
+                "valid_end_date": date(2099, 12, 31),
+            },
+        )
+        conn.execute(
+            Concept_Ancestor.__table__.insert(),
+            {
+                "descendant_concept_id": 40,
+                "ancestor_concept_id": 30,
+                "min_levels_of_separation": 1,
+                "max_levels_of_separation": 1,
+            },
+        )
+    members = adapter.concept_set_members(
+        [(30, True), (40, False)], [], domain_id="Drug", limit=10
+    )
+    assert members.resolved_ids == [1, 2, 30]
+    assert members.outside_domain == [(40, "Lab test", "Measurement")]
+    assert members.outside_domain_total == 1
+    assert members.kept_bases == frozenset({30})
+
+
+def test_concept_set_members_include_deep_descendants_present_in_concept(adapter):
+    with adapter.engine.begin() as conn:
+        conn.execute(
+            Concept_Ancestor.__table__.insert(),
+            [
+                {
+                    "descendant_concept_id": 3,
+                    "ancestor_concept_id": 30,
+                    "min_levels_of_separation": 12,
+                    "max_levels_of_separation": 12,
+                },
+                {
+                    "descendant_concept_id": 999,
+                    "ancestor_concept_id": 30,
+                    "min_levels_of_separation": 1,
+                    "max_levels_of_separation": 1,
+                },
+            ],
+        )
+    members = adapter.concept_set_members([(30, True)], [], domain_id=None, limit=10)
+    assert 3 in members.resolved_ids
+    assert 999 not in members.resolved_ids
+    assert members.resolved_total == len(members.resolved_ids)
+
+
+def test_concept_set_members_report_only_included_concepts_outside_the_domain(
+    adapter,
+):
+    with adapter.engine.begin() as conn:
+        conn.execute(
+            Concept.__table__.insert(),
+            {
+                "concept_id": 40,
+                "concept_name": "Lab test",
+                "domain_id": "Measurement",
+                "vocabulary_id": "RxNorm",
+                "concept_class_id": "Clinical Drug",
+                "standard_concept": "S",
+                "concept_code": "40",
+                "valid_start_date": date(2000, 1, 1),
+                "valid_end_date": date(2099, 12, 31),
+            },
+        )
+    members = adapter.concept_set_members(
+        [(30, True)], [(40, False)], domain_id="Drug", limit=10
+    )
+    assert members.outside_domain == []
+    assert members.outside_domain_total == 0

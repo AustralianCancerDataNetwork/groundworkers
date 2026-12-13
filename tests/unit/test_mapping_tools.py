@@ -58,7 +58,13 @@ class StubMappingService:
 
     def concept_nearest_standard_ancestor(self, **kwargs):
         self.calls.append(("concept_nearest_standard_ancestor", kwargs))
-        return {"found": True, "selected_parent": {"concept_id": 1}}
+        return {
+            "status": "ok",
+            "selected_parent": {"concept_id": 1},
+            "seed_candidates": [],
+            "selection_reason": "test",
+            "alternative_parents": [],
+        }
 
     async def async_concept_nearest_standard_ancestor(self, **kwargs):
         return self.concept_nearest_standard_ancestor(**kwargs)
@@ -82,7 +88,14 @@ class StubMappingService:
         self.calls.append(
             ("concept_resolve_mapping_expression", {"items": items, **kwargs})
         )
-        return {"resolved_concept_ids": []}
+        return {
+            "status": "no_match",
+            "expression_items": [],
+            "resolved_concept_ids": [],
+            "resolved_concepts": [],
+            "excluded_concepts": [],
+            "counts": {"resolved": 0, "excluded": 0},
+        }
 
     def mapping_evaluate_candidates(
         self, predicted_mappings, reference_mappings, **kwargs
@@ -178,7 +191,11 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
     assert forwarded["domain"] == CANDIDATE_OPTIONAL_ARGS["domain_id"]
     assert {
         name: forwarded[name] for name in CANDIDATE_OPTIONAL_ARGS if name != "domain_id"
-    } == {name: value for name, value in CANDIDATE_OPTIONAL_ARGS.items() if name != "domain_id"}
+    } == {
+        name: value
+        for name, value in CANDIDATE_OPTIONAL_ARGS.items()
+        if name != "domain_id"
+    }
 
 
 def test_concept_search_normalized_passes_bounded_limit_to_service():
@@ -249,6 +266,8 @@ def test_concept_nearest_standard_ancestor_returns_groundworkers_error_dict():
         "error": True,
         "code": "NOT_FOUND",
         "message": "missing",
+        "target": "concept_id",
+        "hint": None,
         "retryable": False,
     }
 
@@ -342,7 +361,8 @@ def test_tool_parameter_bounds_are_advertised_and_enforced_over_mcp(
             assert not result.isError
             if tool_name == "concept_search_fulltext":
                 assert (
-                    vocab_service.search_fulltext.call_args.kwargs["limit"] == default + 1
+                    vocab_service.search_fulltext.call_args.kwargs["limit"]
+                    == default + 1
                 )
             else:
                 assert mapping_service.calls[-1][1][parameter] == default
@@ -393,6 +413,7 @@ def test_concept_mapping_context_size_limit_trims_neighbors_before_hierarchy():
 
     assert len(to_json(result, fallback=str, indent=2)) <= TOOL_RESPONSE_BUDGET_BYTES
     assert result["size_limited"] is True
+    assert result["truncation"]["reason"] == "response_size"
     assert result["ancestors"] == context["ancestors"]
     assert result["ancestor_scope"]["truncated"] is False
     assert result["embedding_neighbors"] == context["embedding_neighbors"]
@@ -411,4 +432,81 @@ def test_concept_mapping_context_within_budget_is_unchanged_apart_from_flag():
 
     result = build_server(service).call("concept_mapping_context", concept_id=123)
 
-    assert result == {"concept": {"concept_id": 123}, "size_limited": False}
+    assert result == {
+        "status": "ok",
+        "concept": {"concept_id": 123},
+        "size_limited": False,
+    }
+
+
+def test_expression_truncates_aggregate_rows_without_losing_input_outcomes():
+    service = StubMappingService()
+    rows = [{"concept_id": i, "concept_name": "é" * 300} for i in range(1, 200)]
+    service.concept_resolve_mapping_expression = Mock(
+        return_value={
+            "status": "partial",
+            "expression_items": [
+                {"concept_id": 1, "status": "ok"},
+                {"concept_id": 999, "status": "error", "error": {"code": "NOT_FOUND"}},
+            ],
+            "resolved_concept_ids": [row["concept_id"] for row in rows],
+            "resolved_concepts": rows,
+            "excluded_concepts": [],
+            "counts": {"resolved": len(rows), "excluded": 0},
+        }
+    )
+    reply = build_server(service).call(
+        "concept_resolve_mapping_expression",
+        items=[{"concept_id": 1}, {"concept_id": 999}],
+    )
+
+    assert reply["status"] == "partial"
+    assert [item["status"] for item in reply["expression_items"]] == ["ok", "error"]
+    assert reply["counts"]["resolved"] == len(rows)
+    assert 0 < len(reply["resolved_concepts"]) < len(rows)
+    assert reply["truncation"]["reason"] == "response_size"
+    assert len(to_json(reply, indent=2)) <= TOOL_RESPONSE_BUDGET_BYTES
+    assert reply["resolved_concept_ids"] == [
+        row["concept_id"] for row in reply["resolved_concepts"]
+    ]
+
+
+def test_expression_marks_truncation_when_the_database_total_exceeds_the_rows():
+    service = StubMappingService()
+    service.concept_resolve_mapping_expression = Mock(
+        return_value={
+            "status": "ok",
+            "expression_items": [{"concept_id": 1, "status": "ok"}],
+            "resolved_concept_ids": [1, 2],
+            "resolved_concepts": [{"concept_id": 1}, {"concept_id": 2}],
+            "excluded_concepts": [],
+            "counts": {"resolved": 198029, "excluded": 0},
+        }
+    )
+    reply = build_server(service).call(
+        "concept_resolve_mapping_expression", items=[{"concept_id": 1}]
+    )
+
+    assert reply["resolved_concept_ids"] == [1, 2]
+    assert reply["truncation"]["returned"] == 2
+    assert reply["truncation"]["total"] == 198029
+    assert reply["truncation"]["reason"] == "limit"
+
+
+def test_shared_ancestor_error_targets_the_invalid_constraint():
+    from groundworkers.base.ancestry import SharedAncestorRequest
+
+    service = StubMappingService()
+
+    def build(concept_ids, **kwargs):
+        SharedAncestorRequest(concept_ids=concept_ids, **kwargs)
+        raise AssertionError("request should be invalid")
+
+    service.concept_shared_standard_ancestor = build
+    result = build_server(service).call(
+        "concept_shared_standard_ancestor",
+        concept_ids=[1, 2],
+        vocabulary_ids=["  "],
+    )
+    assert result["code"] == "INVALID_INPUT"
+    assert result["target"] == "vocabulary_ids"
