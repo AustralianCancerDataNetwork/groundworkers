@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 8270,
+    "approx_model_visible_tokens": 8672,
     "instructions_chars": 952,
-    "model_visible_tool_chars": 33080,
+    "model_visible_tool_chars": 34688,
     "prompts": 4,
     "resources": 7,
     "tools": 40,
     "tools_exposing_model_name": 0,
-    "tools_with_annotations": 39,
-    "tools_with_typed_output_schema": 1,
-    "total_tool_chars": 46730,
+    "tools_with_annotations": 40,
+    "tools_with_typed_output_schema": 2,
+    "total_tool_chars": 50440,
     "unbounded_numeric_params": 20
   },
   "tool_metrics": {
@@ -251,13 +251,13 @@
       "unbounded_numeric_params": []
     },
     "concept_list": {
-      "chars": 3898,
+      "chars": 3710,
       "description_chars": 418,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": true,
-      "input_schema_chars": 1366,
-      "model_visible_chars": 1796,
+      "input_schema_chars": 1178,
+      "model_visible_chars": 1608,
       "output_schema_chars": 1935,
       "params": 7,
       "unbounded_numeric_params": []
@@ -1199,7 +1199,6 @@
           "active_only": {
             "default": true,
             "description": "Only concepts with no invalid_reason.",
-            "title": "Active Only",
             "type": "boolean"
           },
           "concept_class_ids": {
@@ -1218,8 +1217,7 @@
               }
             ],
             "default": null,
-            "description": "Exact concept_class_id values, for example ['Clinical Finding'].",
-            "title": "Concept Class Ids"
+            "description": "Exact concept_class_id values, for example ['Clinical Finding']."
           },
           "domain_ids": {
             "anyOf": [
@@ -1237,15 +1235,13 @@
               }
             ],
             "default": null,
-            "description": "OMOP domain_id values, for example ['Measurement'].",
-            "title": "Domain Ids"
+            "description": "OMOP domain_id values, for example ['Measurement']."
           },
           "limit": {
             "default": 100,
             "description": "Maximum concepts to return.",
             "maximum": 500,
             "minimum": 1,
-            "title": "Limit",
             "type": "integer"
           },
           "offset": {
@@ -1253,7 +1249,6 @@
             "description": "Number of concepts to skip.",
             "maximum": 2147483647,
             "minimum": 0,
-            "title": "Offset",
             "type": "integer"
           },
           "standard_concept": {
@@ -1265,7 +1260,6 @@
               "non_standard",
               "any"
             ],
-            "title": "Standard Concept",
             "type": "string"
           },
           "vocabulary_ids": {
@@ -1284,11 +1278,9 @@
               }
             ],
             "default": null,
-            "description": "Exact vocabulary_id values, for example ['SNOMED'].",
-            "title": "Vocabulary Ids"
+            "description": "Exact vocabulary_id values, for example ['SNOMED']."
           }
         },
-        "title": "concept_listArguments",
         "type": "object"
       },
       "name": "concept_list",
