@@ -67,7 +67,7 @@ probes:
   - id: slow-traversal-keeps-server-responsive
     description: concept_get responds promptly during a long concept_equivalency_path call.
     kind: concurrent
-    heavy: {tool: concept_equivalency_path, args: {source_id: 443392, target_id: 1503297, allow_hierarchical_traversal: true, max_depth: 15}}  # Malignant neoplastic disease to metformin
+    heavy: {tool: concept_equivalency_path, args: {source_id: 443392, target_id: 1308216, allow_hierarchical_traversal: true, max_depth: 15}}  # Malignant neoplastic disease to lisinopril
     fast: {tool: concept_get, args: {concept_id: 4116071}}
     checks:
       - fast_max_seconds: 2
