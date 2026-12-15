@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: groundworkers
+abstract: "Groundworkers MCP server: read-only agentive access to OMOP vocabularies, concept graphs and embeddings."
+authors:
+  - family-names: Kennedy
+    given-names: Georgie
+    orcid: "https://orcid.org/0000-0003-2331-0530"
+contact:
+  - family-names: Kennedy
+    given-names: Georgie
+    orcid: "https://orcid.org/0000-0003-2331-0530"
+doi: 10.5281/zenodo.25237866
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25237866
+    description: "All versions on Zenodo; resolves to the latest archived release."
+  - type: doi
+    value: 10.5281/zenodo.25237867
+    description: "Release v0.19.1 on Zenodo."
+repository-code: "https://github.com/AustralianCancerDataNetwork/groundworkers"
+license: Apache-2.0
+keywords:
+  - OMOP
+  - OHDSI
+  - clinical-data
+  - health-informatics
+  - vocabulary
+  - Model Context Protocol
+  - knowledge-graph
+  - LLM-grounding

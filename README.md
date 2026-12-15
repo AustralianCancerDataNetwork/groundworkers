@@ -1,5 +1,7 @@
 # groundworkers
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25237866.svg)](https://doi.org/10.5281/zenodo.25237866)
+
 Groundworkers is the reusable, read-only capability layer for OMOP vocabulary lookup, concept mapping, source planning, and related analysis. It combines deterministic services with optional embeddings and model-assisted operations.
 
 It does not own patient-level writes, session state, or job lifecycle. Those concerns belong to the calling application; `groundcrew` is the usual stateful orchestrator.
@@ -106,3 +108,7 @@ Consumed from elsewhere
 - [groundcrew](https://github.com/AustralianCancerDataNetwork/groundcrew) owns session state and orchestration.
 - [omop-graph](https://australiancancerdatanetwork.github.io/omop-graph/) provides graph-backed OMOP traversal.
 - [omop-emb](https://australiancancerdatanetwork.github.io/omop-emb/) provides embedding stores and indexes.
+
+## Citation
+
+If you use groundworkers, please cite it using the metadata in [`CITATION.cff`](CITATION.cff). GitHub's **Cite this repository** button gives the citation in APA and BibTeX formats. Releases are archived on Zenodo: [10.5281/zenodo.25237866](https://doi.org/10.5281/zenodo.25237866) refers to all versions, and each archived release also has its own DOI.
