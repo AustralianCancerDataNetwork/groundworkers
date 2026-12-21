@@ -2,17 +2,20 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, TypedDict
 
 from omop_alchemy.cdm.model import normalised_flag
 from omop_alchemy.cdm.model.vocabulary import (
     Concept,
     Concept_Class,
-    Concept_Relationship,
     Domain,
     Vocabulary,
 )
+from omop_alchemy.cdm.query import ConceptFilter
+from omop_alchemy.toolkit.core.concepts import ConceptSetItem
 from omop_graph.extensions.relationship_classification import (
+    HierarchyDirection,
     PredicateKind,
     RelationshipMapping,
 )
@@ -34,25 +37,6 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DBAPIError, NoResultFound
 from sqlalchemy.orm import Session, sessionmaker
 
-from groundworkers.adapters._concept_set_queries import (
-    ConceptSetEntry,
-    ConceptSetMembers,
-    q_count,
-    q_first_ids,
-    q_kept_bases,
-    q_outside_domain,
-    q_resolved_ids,
-    q_scoped_member_ids,
-)
-from groundworkers.adapters._omop_graph_ancestry import (
-    AncestorRow,
-    DescendantRow,
-    q_ancestor_rows,
-    q_descendant_count,
-    q_descendant_rows,
-    q_has_ancestor,
-)
-from groundworkers.adapters._omop_graph_embedding import VocabularyEmbeddingResolver
 from groundworkers.base.concept_payload import serialise_concept_view
 from groundworkers.base.domain_names import DomainNameResolver
 from groundworkers.base.errors import (
@@ -70,6 +54,30 @@ if TYPE_CHECKING:
     from omop_llm import ModelBackend
 
 logger = logging.getLogger(__name__)
+
+
+class AncestorRow(TypedDict):
+    descendant_concept_id: int
+    ancestor_concept_id: int
+    min_levels_of_separation: int
+    max_levels_of_separation: int
+
+
+class DescendantRow(TypedDict):
+    descendant_concept_id: int
+    min_levels_of_separation: int
+
+
+@dataclass(frozen=True)
+class ConceptSetMembers:
+    """Exact totals and the first concept_ids of a resolved concept set."""
+
+    resolved_ids: list[int]
+    resolved_total: int
+    excluded_ids: list[int]
+    excluded_total: int
+    outside_domain: list[tuple[int, str, str | None]]
+    outside_domain_total: int
 
 
 def parse_predicate_kinds(
@@ -128,6 +136,9 @@ class OmopGraphAdapter:
     selection, neighbourhood shaping) lives in ``GraphService``, which composes
     these primitives. Keep this class dependency-shaped: no caller-facing policy.
     """
+
+    OUTSIDE_DOMAIN_LIMIT: ClassVar[int] = 10
+    """The most concepts outside the domain a concept set resolution names."""
 
     def __init__(
         self,
@@ -190,14 +201,8 @@ class OmopGraphAdapter:
         return self._embedding_configuration_error
 
     def embedding_resolver(self) -> EmbeddingResolver:
-        """The resolver for the embedding grounding tier.
-
-        It skips stored vectors for concepts the CDM lacks and searches on
-        until it has k concepts that exist, which omop-graph's own resolver
-        does not do yet.
-        """
-
-        return VocabularyEmbeddingResolver()
+        """The resolver for the embedding grounding tier."""
+        return EmbeddingResolver()
 
     def is_available(self) -> bool:
         try:
@@ -274,45 +279,33 @@ class OmopGraphAdapter:
     # ------------------------------------------------------------------
 
     def has_ancestor(self, concept_id: int, ancestor_id: int) -> bool:
-        """Check a single pair in the vocabulary's stored ancestry."""
+        """Check a single pair in the stored ancestry, counting a stored self row."""
         try:
-            with self._cdm_session_factory() as session:
-                return bool(session.scalar(q_has_ancestor(concept_id, ancestor_id)))
+            match = self._get_kg().get_potential_ancestor(
+                concept_id, ancestor_id, include_self=True
+            )
         except Exception as exc:
             raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
+        return match is not None
 
     def validate_ancestor_constraints(
         self,
         concept_class_ids: list[str] | None,
         vocabulary_ids: list[str] | None,
     ) -> None:
-        """Validate exact catalogue IDs without scanning concept counts."""
-        if concept_class_ids is None and vocabulary_ids is None:
-            return
-        requested = [
-            (concept_class_ids, Concept_Class.concept_class_id, "concept classes"),
-            (vocabulary_ids, Vocabulary.vocabulary_id, "vocabularies"),
-        ]
-        unknown = []
-        try:
-            with self._cdm_session_factory() as session:
-                for values, column, label in requested:
-                    if values is None:
-                        continue
-                    known = set(
-                        session.execute(
-                            select(column).where(column.in_(values))
-                        ).scalars()
-                    )
-                    missing = set(values) - known
-                    if missing:
-                        unknown.append(f"{label}: {sorted(missing)}")
-        except Exception as exc:
-            raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
-        if unknown:
-            raise ValueError(
-                "Unknown ancestry constraints (" + "; ".join(unknown) + ")"
+        """Check that the concept classes and vocabularies exist.
+
+        Raises
+        ------
+        ValueError
+            If a concept class or vocabulary is not in its vocabulary table.
+        """
+        self._check_concept_filter(
+            ConceptFilter(
+                concept_classes=self._optional_tuple(concept_class_ids),
+                vocabularies=self._optional_tuple(vocabulary_ids),
             )
+        )
 
     def ancestor_rows(
         self,
@@ -321,25 +314,36 @@ class OmopGraphAdapter:
         max_separation: int | None = None,
         include_self: bool = False,
     ) -> list[AncestorRow]:
-        """Read stored ancestry through the temporary upstream-compatible query."""
-        statement = q_ancestor_rows(
-            descendant_ids, max_separation=max_separation, include_self=include_self
-        )
+        """Read stored ancestors, ordered by descendant, level and ancestor."""
         if not descendant_ids:
             return []
         try:
-            with self._cdm_session_factory() as session:
-                return [
-                    AncestorRow(
-                        descendant_concept_id=row["descendant_concept_id"],
-                        ancestor_concept_id=row["ancestor_concept_id"],
-                        min_levels_of_separation=row["min_levels_of_separation"],
-                        max_levels_of_separation=row["max_levels_of_separation"],
-                    )
-                    for row in session.execute(statement).mappings()
-                ]
+            ancestry = self._get_kg().ohdsi_ancestry(
+                descendant_ids,
+                HierarchyDirection.UP,
+                max_levels=max_separation,
+                include_self=include_self,
+            )
         except Exception as exc:
             raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
+        rows = [
+            AncestorRow(
+                descendant_concept_id=descendant_id,
+                ancestor_concept_id=ancestor_id,
+                min_levels_of_separation=levels.min_levels,
+                max_levels_of_separation=levels.max_levels,
+            )
+            for descendant_id, ancestors in ancestry.items()
+            for ancestor_id, levels in ancestors.items()
+        ]
+        return sorted(
+            rows,
+            key=lambda row: (
+                row["descendant_concept_id"],
+                row["min_levels_of_separation"],
+                row["ancestor_concept_id"],
+            ),
+        )
 
     def descendant_rows(
         self,
@@ -350,101 +354,97 @@ class OmopGraphAdapter:
         offset: int = 0,
         concept_class_ids: Sequence[str] | None = None,
     ) -> tuple[list[DescendantRow], int]:
-        """Read stored descendants and their exact count, optionally filtered or paged."""
-        count_statement = q_descendant_count(
-            ancestor_id, max_separation, concept_class_ids=concept_class_ids
-        )
-        rows_statement = q_descendant_rows(
-            ancestor_id,
-            max_separation,
-            limit=limit,
-            offset=offset,
-            concept_class_ids=concept_class_ids,
-        )
+        """Read stored descendants and their exact count, ordered by level and concept.
+
+        Raises
+        ------
+        GroundworkersError
+            ``INVALID_INPUT`` for an unknown concept class.
+        """
+        concept_filter = ConceptFilter(concept_classes=self._optional_tuple(concept_class_ids))
         try:
-            with self._cdm_session_factory() as session:
-                if concept_class_ids is not None:
-                    known_classes = set(
-                        session.scalars(
-                            select(Concept_Class.concept_class_id).where(
-                                Concept_Class.concept_class_id.in_(concept_class_ids)
-                            )
-                        )
-                    )
-                    unknown_classes = [
-                        name for name in concept_class_ids if name not in known_classes
-                    ]
-                    if unknown_classes:
-                        raise GroundworkersError(
-                            "INVALID_INPUT",
-                            "Unknown concept_class_ids: " + ", ".join(unknown_classes),
-                        )
-                total = int(session.scalar(count_statement) or 0)
-                rows = [
-                    DescendantRow(
-                        descendant_concept_id=row["descendant_concept_id"],
-                        min_levels_of_separation=row["min_levels_of_separation"],
-                    )
-                    for row in session.execute(rows_statement).mappings()
-                ]
-            return rows, total
-        except GroundworkersError:
-            raise
+            self._check_concept_filter(concept_filter)
+        except ValueError as exc:
+            raise GroundworkersError("INVALID_INPUT", str(exc)) from exc
+        try:
+            kg = self._get_kg()
+            if limit is None:
+                found = kg.ohdsi_ancestry(
+                    [ancestor_id],
+                    HierarchyDirection.DOWN,
+                    concept_filter=concept_filter,
+                    max_levels=max_separation,
+                )[ancestor_id]
+                descendants = sorted(
+                    found.items(), key=lambda item: (item[1].min_levels, item[0])
+                )
+                total = len(descendants)
+            else:
+                page = kg.ancestry_page(
+                    ancestor_id,
+                    HierarchyDirection.DOWN,
+                    limit=limit,
+                    offset=offset,
+                    concept_filter=concept_filter,
+                    max_levels=max_separation,
+                )
+                descendants, total = page.rows, page.total
         except Exception as exc:
             raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
+        rows = [
+            DescendantRow(
+                descendant_concept_id=descendant_id,
+                min_levels_of_separation=levels.min_levels,
+            )
+            for descendant_id, levels in descendants
+        ]
+        return rows, total
 
     def concept_set_members(
         self,
-        included: Sequence[ConceptSetEntry],
-        excluded: Sequence[ConceptSetEntry],
+        items: Sequence[ConceptSetItem],
         *,
         domain_id: str | None,
         limit: int,
     ) -> ConceptSetMembers:
-        """Resolve a concept-set expression in SQL: exact totals, first IDs by concept_id."""
+        """Resolve a concept set expression to exact totals and the first concept_ids.
+
+        The members are ``(expanded(included) - expanded(excluded)) | listed`` in the
+        domain. The excluded report holds the expansion of the excluded items in the
+        domain, and the outside-domain report the first ``OUTSIDE_DOMAIN_LIMIT``
+        concepts of the included items that are in another domain.
+        """
+        included = [item for item in items if not item.is_excluded]
+        excluded = [replace(item, is_excluded=False) for item in items if item.is_excluded]
+        in_domain = None if domain_id is None else ConceptFilter(domains=(domain_id,))
         try:
-            with self._cdm_session_factory() as session:
-                resolved_ids: list[int] = []
-                resolved_total = 0
-                if included:
-                    resolved = q_resolved_ids(included, excluded, domain_id)
-                    resolved_total = int(session.scalar(q_count(resolved)) or 0)
-                    resolved_ids = list(session.scalars(q_first_ids(resolved, limit)))
-                excluded_ids: list[int] = []
-                excluded_total = 0
-                if excluded:
-                    removed = q_scoped_member_ids(excluded, domain_id)
-                    excluded_total = int(session.scalar(q_count(removed)) or 0)
-                    excluded_ids = list(session.scalars(q_first_ids(removed, limit)))
-                entries = [*included, *excluded]
-                bases = frozenset(cid for cid, _ in entries)
-                outside: list[tuple[int, str, str | None]] = []
-                outside_total = 0
-                kept_bases = bases
-                if domain_id is not None and included:
-                    others = q_outside_domain(included, domain_id)
-                    outside_total = int(session.scalar(q_count(others)) or 0)
-                    outside = [
-                        (int(cid), name, domain)
-                        for cid, name, domain in session.execute(
-                            others.order_by(Concept.concept_id).limit(10)
-                        )
-                    ]
-                if domain_id is not None and entries:
-                    kept_bases = frozenset(
-                        session.scalars(q_kept_bases(entries, domain_id))
-                    )
-            return ConceptSetMembers(
-                resolved_ids=resolved_ids,
-                resolved_total=resolved_total,
-                excluded_ids=excluded_ids,
-                excluded_total=excluded_total,
-                outside_domain=outside,
-                outside_domain_total=outside_total,
-                kept_bases=kept_bases,
-            )
+            kg = self._get_kg()
+            resolved = kg.concept_set_page(items, limit=limit, concept_filter=in_domain)
+            removed = kg.concept_set_page(excluded, limit=limit, concept_filter=in_domain)
+            outside: list[tuple[int, str, str | None]] = []
+            outside_total = 0
+            if domain_id is not None and included:
+                others = kg.concept_set_page(
+                    included,
+                    limit=self.OUTSIDE_DOMAIN_LIMIT,
+                    concept_filter=ConceptFilter(excluded_domains=(domain_id,)),
+                )
+                views = self.concept_views(others.rows, strict=True)
+                outside = [
+                    (cid, views[cid]["concept_name"], views[cid].get("domain_id"))
+                    for cid in others.rows
+                ]
+                outside_total = others.total
         except Exception as exc:
             raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
+        return ConceptSetMembers(
+            resolved_ids=resolved.rows,
+            resolved_total=resolved.total,
+            excluded_ids=removed.rows,
+            excluded_total=removed.total,
+            outside_domain=outside,
+            outside_domain_total=outside_total,
+        )
 
     def parents(self, concept_id: int) -> tuple[int, ...]:
         try:
@@ -459,29 +459,21 @@ class OmopGraphAdapter:
     def relationship_edges(
         self, concept_id: int, relationship_ids: list[str], limit: int
     ) -> list[dict[str, Any]]:
-        """Bounded active outbound rows; upstream target is omop-graph query API."""
-        statement = (
-            select(
-                Concept_Relationship.concept_id_2, Concept_Relationship.relationship_id
-            )
-            .where(
-                Concept_Relationship.concept_id_1 == concept_id,
-                Concept_Relationship.relationship_id.in_(relationship_ids),
-                func.coalesce(func.trim(Concept_Relationship.invalid_reason), "") == "",
-            )
-            .order_by(
-                Concept_Relationship.concept_id_2, Concept_Relationship.relationship_id
-            )
-            .limit(limit)
-        )
+        """Return up to ``limit`` active outbound relationships, ordered by target and relationship."""
+        edge_filter = EdgeFilter(predicate_ids=frozenset(relationship_ids))
         try:
-            with self._cdm_session_factory() as session:
-                return [
-                    {"target_concept_id": cid, "relationship_id": rid, "valid": True}
-                    for cid, rid in session.execute(statement)
-                ]
+            triples = sorted(
+                (target_id, relationship_id)
+                for _, relationship_id, target_id in self._get_kg().relationships(
+                    [concept_id], edge_filter=edge_filter
+                )
+            )
         except Exception as exc:
             raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
+        return [
+            {"target_concept_id": target_id, "relationship_id": relationship_id, "valid": True}
+            for target_id, relationship_id in triples[:limit]
+        ]
 
     def edges(
         self,
@@ -868,6 +860,25 @@ class OmopGraphAdapter:
 
     def _get_kg(self) -> KnowledgeGraph:
         return self._kg.get()
+
+    def _check_concept_filter(self, concept_filter: ConceptFilter) -> None:
+        """Check the filter's values against the vocabulary tables.
+
+        Raises
+        ------
+        ValueError
+            If a domain, vocabulary or concept class does not exist.
+        """
+        try:
+            self._get_kg().check_concept_filter(concept_filter)
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise self._wrap_graph_error(exc, default_code="QUERY_ERROR") from exc
+
+    @staticmethod
+    def _optional_tuple(values: Sequence[str] | None) -> tuple[str, ...] | None:
+        return None if values is None else tuple(values)
 
     def _build_kg(self) -> KnowledgeGraph:
         # Fail fast with a clear message if the database is unreachable before

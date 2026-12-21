@@ -91,11 +91,10 @@ def test_real_neighbours_skip_vectors_for_concepts_missing_from_the_cdm(embeddin
     neighbours = adapter.get_neighbours(201826, limit=1, model_name=GHOST_MODEL_NAME)
 
     assert [item["concept_id"] for item in neighbours["results"]] == [201827]
-    assert neighbours["dropped_not_in_vocabulary"] == 2
 
 
 @pytest.mark.required_integration
-def test_real_text_search_backfills_past_vectors_missing_from_the_cdm(embedding_contract):
+def test_real_text_search_skips_vectors_for_concepts_missing_from_the_cdm(embedding_contract):
     config, _adapter = embedding_contract
     adapter = OmopEmbAdapter(
         backend_factory=lambda: open_vector_store_reader(config.vector_store),
@@ -118,7 +117,6 @@ def test_real_text_search_backfills_past_vectors_missing_from_the_cdm(embedding_
 
     assert [item["concept_id"] for item in result["results"]] == [201826, 201827]
     assert all(item["concept_name"] for item in result["results"])
-    assert result["dropped_not_in_vocabulary"] == 2
 
 
 @pytest.mark.required_integration

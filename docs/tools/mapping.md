@@ -96,7 +96,7 @@ Representative response sections:
 - `warnings`
 
 In MCP, a lexical channel looks like `{"available": true, "count": 2}`. The embedding channel
-looks like `{"available": true, "requested": 5, "returned": 2, "dropped_not_in_vocabulary": 0}` when it finds two of five requested candidates. An available embedding channel adds a warning when it returns fewer candidates than requested. A short list can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. An unavailable channel reports zero returned candidates and a warning with the reason it could not run. `dropped_not_in_vocabulary` counts embedding hits removed because the CDM has no `concept` row for them; see [Concepts missing from the CDM](embedding.md#concepts-missing-from-the-cdm). With `standard_only=true` or `parent_ids`, the channel searches a wider neighbour window before filtering, and the count covers that window, so it can exceed `requested`.
+looks like `{"available": true, "requested": 5, "returned": 2}` when it finds two of five requested candidates. An available embedding channel adds a warning when it returns fewer candidates than requested. A short list can mean fewer concepts match, the index scan stopped early, or standard-only filtering removed results. An unavailable channel reports zero returned candidates and a warning with the reason it could not run. The channel returns only concepts the CDM holds; see [Concepts missing from the CDM](embedding.md#concepts-missing-from-the-cdm). With `standard_only=true` or `parent_ids`, the channel searches a wider neighbour window before filtering, and the count covers that window, so it can exceed `requested`.
 
 Channel counts apply before the merged-list limit. With `standard_only=true`, they reflect
 post-filtering, deduplication within each channel, and `per_channel_limit`. The direct Python
@@ -195,8 +195,9 @@ Expands a simple list of concept items with support for:
 - `concept_id`
 - `include_descendants`
 - `exclude`
+- `include_mapped`
 
-The tool accepts 1 to 100 items, expands all stored descendants of included seeds, and always subtracts exclusions. Check `expression_items` for each input outcome. An unknown ID carries a `NOT_FOUND` item error and makes the reply `partial`. A domain filter omits other-domain concepts and issues a warning. Response-size cuts are reported in `truncation`.
+The tool accepts 1 to 100 items. An item expands to its concept, its stored descendants with `include_descendants`, and the concepts that map to those with `include_mapped`. The members are the expansion of the included items minus the expansion of the excluded items, plus every concept an included item lists itself. An exclusion therefore never removes a concept that an included item lists; ATLAS removes it. Deprecated descendants and IDs without a `concept` row are not members. Check `expression_items` for each input outcome: `ok`, or `error` for an unknown ID, which carries a `NOT_FOUND` item error and makes the reply `partial`. A domain filter omits other-domain concepts and a warning names them. Response-size cuts are reported in `truncation`.
 
 ```json
 {

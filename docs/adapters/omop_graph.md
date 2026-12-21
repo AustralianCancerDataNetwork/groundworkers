@@ -69,7 +69,7 @@ The underlying `KnowledgeGraph` is built lazily on first use rather than at serv
 
 ## omop-graph behavior
 
-Groundworkers uses `omop-graph` 5.x. After a major-version upgrade, reload its
+Groundworkers uses `omop-graph` 6.x. After a major-version upgrade, reload its
 relationship classification with `omop-graph relationship-classification`;
 the classification tables have a versioned schema.
 
@@ -77,17 +77,20 @@ The adapter's `parents()` primitive delegates to `kg.parents()`, which reads
 `concept_ancestor` one level at a time by default. It includes distinct concepts
 stored at zero separation, such as a branded drug and its clinical drug. A
 non-standard concept has no table ancestry by default unless it is standardised.
-Unknown concept IDs become `NOT_FOUND` errors. Groundworkers' batched ancestry
-methods retain their stored minimum and maximum separation values, including
-distinct zero-distance rows.
+Unknown concept IDs become `NOT_FOUND` errors.
 
-omop-graph's `EmbeddingResolver` takes the k nearest stored vectors and then
-keeps only the concepts its CDM holds. Vectors for concepts the CDM lacks, such
-as a delta vocabulary that this site does not install, use up k and can leave
-the embedding tier empty. Until omop-graph searches past them itself,
-`embedding_resolver()` returns a temporary subclass in
-`adapters/_omop_graph_embedding.py` that drops them and searches again, using
-the same helper as the embedding tools (`adapters/_vocabulary_search.py`).
+Stored ancestry is read through omop-graph. `ancestor_rows()` calls
+`kg.ohdsi_ancestry()` and keeps the stored minimum and maximum separation,
+including distinct zero-distance rows; `max_separation=0` reads only those.
+`has_ancestor()` calls `kg.get_potential_ancestor()` with `include_self=True`,
+so a stored self row counts. `descendant_rows()` pages through
+`kg.ancestry_page()` with an exact total and filters concept classes with
+`ConceptFilter.concept_classes`. Unknown concept class and vocabulary names are
+rejected by `kg.check_concept_filter()`. Concept sets resolve through
+`kg.concept_set_page()`.
+
+`embedding_resolver()` returns omop-graph's `EmbeddingResolver`, which searches
+only concepts the CDM holds.
 
 The graph's default edge filter omits METADATA relationships. An explicit kind
 filter can request them. Path depth bounds the whole path, and deprecated

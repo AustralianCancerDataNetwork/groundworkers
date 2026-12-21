@@ -1,5 +1,7 @@
 import pytest
+from oa_configurator import Role
 from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.adapters.omop_graph import OmopGraphAdapter
@@ -15,9 +17,10 @@ def vocabulary(vocabulary_cdm):
             (1, 'Observation', 'S', NULL), (2, 'Observation', NULL, ''),
             (3, 'Condition', 'S', 'D')""",
         """create table terms.concept_ancestor (
-            ancestor_concept_id integer, descendant_concept_id integer
+            ancestor_concept_id integer, descendant_concept_id integer,
+            min_levels_of_separation integer, max_levels_of_separation integer
         )""",
-        "insert into terms.concept_ancestor values (1, 1), (1, 2)",
+        "insert into terms.concept_ancestor values (1, 1, 0, 0), (1, 2, 1, 1)",
         """insert into terms.concept_relationship values
             (1, 2, 'Has Answer', NULL), (1, 4, 'Has Answer', ''),
             (1, 3, 'Has Answer', 'D'), (1, 6, 'Maps to', NULL)""",
@@ -28,6 +31,19 @@ def vocabulary(vocabulary_cdm):
         """insert into terms.relationship values
             ('Due to of', 'Has due to', 44818878),
             ('Has due to', 'Due to of', 44818780)""",
+        """create table terms.relationship_class (
+            predicate_kind text, predicate_subkind text, description text,
+            semantics text, inference text
+        )""",
+        """insert into terms.relationship_class values
+            ('Identity', 'Exact equivalence', 'Exact mapping',
+             'Interchangeable', 'Cross-vocabulary linking')""",
+        """create table terms.relationship_mapping (
+            relationship_id text, predicate_kind text, predicate_subkind text,
+            direction text, generalises boolean, companion_of text
+        )""",
+        """insert into terms.relationship_mapping values
+            ('Maps to', 'Identity', 'Exact equivalence', NULL, false, NULL)""",
         "create table terms.domain (domain_id varchar, domain_concept_id integer)",
         "insert into terms.domain values ('Condition', 19)",
     )
@@ -35,7 +51,10 @@ def vocabulary(vocabulary_cdm):
     with cdm.engine.begin() as connection:
         for statement in statements:
             connection.exec_driver_sql(statement)
-    return VocabService(cdm), GraphService(OmopGraphAdapter(cdm.session_factory))
+    routed = cdm.engine.execution_options(
+        schema_translate_map={Role.VOCAB.value: "terms", Role.PRIMARY.value: "terms"}
+    )
+    return VocabService(cdm), GraphService(OmopGraphAdapter(sessionmaker(bind=routed)))
 
 
 def test_concept_facts_keep_active_and_standard_independent(vocabulary):

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -343,6 +344,20 @@ def test_real_knowledge_graph_constructs_with_split_sqlite_databases(
 
         Concept_Ancestor.__table__.create(vocab_engine)
         with vocab_engine.begin() as connection:
+            connection.execute(
+                Concept.__table__.insert(),
+                {
+                    "concept_id": 101,
+                    "concept_name": "Drug",
+                    "domain_id": "Drug",
+                    "vocabulary_id": "RxNorm",
+                    "concept_class_id": "Clinical Drug",
+                    "standard_concept": "S",
+                    "concept_code": "101",
+                    "valid_start_date": date(2000, 1, 1),
+                    "valid_end_date": date(2099, 12, 31),
+                },
+            )
             connection.execute(
                 Concept_Ancestor.__table__.insert(),
                 {

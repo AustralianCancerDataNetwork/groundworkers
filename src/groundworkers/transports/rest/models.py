@@ -61,7 +61,6 @@ class CandidateBundleChannel(BaseModel):
 class CandidateBundleEmbeddingChannel(CandidateBundleChannel):
     requested: int
     returned: int
-    dropped_not_in_vocabulary: int = 0
 
 
 class CandidateBundleNormalizedChannel(CandidateBundleChannel):

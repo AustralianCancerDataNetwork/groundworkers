@@ -135,7 +135,6 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
             "retrieval_notes": [],
             "requested": 5,
             "returned": 0,
-            "dropped_not_in_vocabulary": 3,
         },
     }
     full_result = {
@@ -181,7 +180,6 @@ def test_candidate_bundle_mcp_counts_channels_without_changing_service_output(
             "available": False,
             "requested": 5,
             "returned": 0,
-            "dropped_not_in_vocabulary": 3,
         }
     assert result.pop("effective_params")["active_only"] is True
     assert result == expected

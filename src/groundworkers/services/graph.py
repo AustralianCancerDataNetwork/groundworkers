@@ -11,6 +11,7 @@ from typing import Any, Literal, overload
 
 from omop_alchemy.cdm.model import normalised_flag
 from omop_alchemy.cdm.model.vocabulary import Concept, Concept_Relationship
+from omop_alchemy.toolkit.core.concepts import ConceptSetItem
 from omop_graph.extensions.relationship_classification import (
     PredicateKind,
     RelationshipMapping,
@@ -26,12 +27,9 @@ from omop_graph.reasoning.resolvers.resolvers import (
 )
 from sqlalchemy import Text, cast, select
 
-from groundworkers.adapters._concept_set_queries import (
-    ConceptSetEntry,
-    ConceptSetMembers,
-)
 from groundworkers.adapters.cdm import CDMAdapter
 from groundworkers.adapters.omop_graph import (
+    ConceptSetMembers,
     EmbeddingTierUnavailable,
     OmopGraphAdapter,
     parse_predicate_kinds,
@@ -195,16 +193,13 @@ class GraphService:
 
     def concept_set_members(
         self,
-        included: Sequence[ConceptSetEntry],
-        excluded: Sequence[ConceptSetEntry],
+        items: Sequence[ConceptSetItem],
         *,
         domain_id: str | None,
         limit: int,
     ) -> ConceptSetMembers:
-        """Resolve a concept-set expression's members in the database."""
-        return self._adapter.concept_set_members(
-            included, excluded, domain_id=domain_id, limit=limit
-        )
+        """Resolve a concept set expression's members in the database."""
+        return self._adapter.concept_set_members(items, domain_id=domain_id, limit=limit)
 
     def canonicalize_domain(self, domain: str | None) -> str | None:
         """Canonical ``domain_id``, or ``None`` if the domain is unrecognised."""

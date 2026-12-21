@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
+from omop_alchemy.toolkit.core.concepts import ConceptSetItem
 from pydantic import BaseModel, ConfigDict, Field
 
 from groundworkers.adapters.omop_emb import CandidateSearchLimits, OmopEmbAdapter
@@ -61,6 +62,10 @@ class MappingExpressionItem(BaseModel):
         default=False, description="Include all stored descendants."
     )
     exclude: bool = Field(default=False, description="Subtract the expanded item.")
+    include_mapped: bool = Field(
+        default=False,
+        description="Include the concepts that map to the item and its expansion.",
+    )
 
 
 def _bundle_embedding_limit(
@@ -91,7 +96,6 @@ def _describe_bundle_embedding(
             returned,
             warnings if available and not parent_scoped else None,
             label="Embedding channel",
-            dropped_not_in_vocabulary=channel.pop("dropped_not_in_vocabulary", 0),
         )
     )
     if not parent_scoped or not available:
@@ -543,9 +547,6 @@ class MappingService:
                         "available": True,
                         "results": embedding_rows,
                         "retrieval_notes": ["semantic retrieval from omop-emb"],
-                        "dropped_not_in_vocabulary": embedding_result.get(
-                            "dropped_not_in_vocabulary", 0
-                        ),
                     }
                 except GroundworkersError as exc:
                     channels["embedding"] = {
@@ -1178,10 +1179,8 @@ class MappingService:
         domain = (
             self._vocab.resolve_domain(domain_id) if domain_id is not None else None
         )
-        included: list[tuple[int, bool]] = []
-        excluded: list[tuple[int, bool]] = []
+        set_items: list[ConceptSetItem] = []
         outcomes: list[dict[str, Any]] = []
-        item_bases: list[list[int] | None] = []
         for index, item in enumerate(items):
             concept = self._graph.get_concept(item.concept_id)
             outcome = item.model_dump()
@@ -1195,7 +1194,6 @@ class MappingService:
                 outcomes.append(
                     {**outcome, "status": "error", "error": error.to_dict()}
                 )
-                item_bases.append(None)
                 continue
             concepts = [concept]
             if resolve_to_standard and not concept.get("standard_concept"):
@@ -1203,19 +1201,20 @@ class MappingService:
                     concept["vocabulary_id"], concept["concept_code"]
                 )
                 concepts = mapped.get("standard_concepts") or concepts
-            bases = [int(base["concept_id"]) for base in concepts]
-            target = excluded if item.exclude else included
-            target.extend((base, item.include_descendants) for base in bases)
-            item_bases.append(bases)
-            outcomes.append(outcome)
+            set_items.extend(
+                ConceptSetItem(
+                    int(base["concept_id"]),
+                    include_descendants=item.include_descendants,
+                    is_excluded=item.exclude,
+                    include_mapped=item.include_mapped,
+                )
+                for base in concepts
+            )
+            outcomes.append({**outcome, "status": "ok"})
 
         members = self._graph.concept_set_members(
-            included, excluded, domain_id=domain, limit=EXPRESSION_ROW_LIMIT
+            set_items, domain_id=domain, limit=EXPRESSION_ROW_LIMIT
         )
-        for outcome, bases in zip(outcomes, item_bases, strict=True):
-            if bases is not None:
-                kept = any(base in members.kept_bases for base in bases)
-                outcome["status"] = "ok" if kept else "no_match"
 
         views = self._graph.concept_views(
             [*members.resolved_ids, *members.excluded_ids], strict=True

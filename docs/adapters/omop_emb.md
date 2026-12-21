@@ -79,4 +79,4 @@ Representative `index_status()` shape:
 - optional embedding-tier support inside graph grounding when an embedding client
   is successfully wired into `OmopGraphAdapter`
 
-Every search drops hits for concepts the CDM `concept` table lacks and searches again with a larger k, through `nearest_in_vocabulary` in `adapters/_vocabulary_search.py`. The grounding tier uses the same helper. See [Concepts missing from the CDM](../tools/embedding.md#concepts-missing-from-the-cdm).
+With a CDM session factory, every search passes `cdm_concepts_only=True` to omop-emb, which returns only concepts the CDM `concept` table holds. See [Concepts missing from the CDM](../tools/embedding.md#concepts-missing-from-the-cdm).

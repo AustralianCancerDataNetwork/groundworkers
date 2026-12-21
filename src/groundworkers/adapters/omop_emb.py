@@ -4,31 +4,22 @@ import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from functools import partial
 from typing import Any
 
 import numpy as np
+from omop_alchemy.cdm.query import ConceptFilter
 from omop_emb import (
-    EmbeddingConceptFilter,
     EmbeddingModelRecord,
     EmbeddingReaderInterface,
     EmbeddingRole,
     IndexConfig,
     MetricType,
+    NearestConceptMatch,
 )
 from omop_emb.backends import EmbeddingStoreReader
 from omop_llm import ModelBackend
 from sqlalchemy.orm import Session
 
-from groundworkers.adapters._vocabulary_search import (
-    KnownConceptIds,
-    MatchRows,
-    NearestSearch,
-    VocabularySearch,
-    concept_ids_in_vocabulary,
-    log_dropped_hits,
-    nearest_in_vocabulary,
-)
 from groundworkers.base.concept_payload import serialise_nearest_match
 from groundworkers.base.errors import GroundworkersError, embedding_store_error
 from groundworkers.base.lazy import LazyValue
@@ -36,6 +27,8 @@ from groundworkers.base.results import enum_value
 from groundworkers.base.workers import run_blocking, run_in_worker
 
 logger = logging.getLogger(__name__)
+
+MatchRows = tuple[tuple[NearestConceptMatch, ...], ...]
 
 
 @dataclass(frozen=True)
@@ -251,13 +244,9 @@ class OmopEmbAdapter:
             ),
             limit=limit + 1,
             faiss_index_config=record.index_config,
-            known_concept_ids=self._vocabulary_check(),
+            cdm_concepts_only=self._cdm_concepts_only,
         )
-        matches = found.rows[0] if found.rows else ()
-        dropped = tuple(
-            hit for hit in found.dropped[0] if hit.concept_id != concept_id
-        )
-        log_dropped_hits("embedding_neighbours", (dropped,))
+        matches = found[0] if found else ()
         results = [
             self._serialise_nearest_match(match)
             for match in matches
@@ -267,7 +256,6 @@ class OmopEmbAdapter:
             "query_concept_id": concept_id,
             "model_name": record.model_name,
             "results": results,
-            "dropped_not_in_vocabulary": len(dropped),
         }
 
     def search(
@@ -300,7 +288,7 @@ class OmopEmbAdapter:
                 concept_filter=concept_filter,
                 limit=limit,
                 faiss_index_config=record.index_config,
-                known_concept_ids=self._vocabulary_check(),
+                cdm_concepts_only=self._cdm_concepts_only,
             )
         except GroundworkersError:
             raise
@@ -387,7 +375,7 @@ class OmopEmbAdapter:
                 concept_filter=concept_filter,
                 limit=limit,
                 faiss_index_config=record.index_config,
-                known_concept_ids=self._vocabulary_check(),
+                cdm_concepts_only=self._cdm_concepts_only,
             )
         except GroundworkersError:
             raise
@@ -454,7 +442,7 @@ class OmopEmbAdapter:
                 concept_filter=concept_filter,
                 limit=limit,
                 faiss_index_config=record.index_config,
-                known_concept_ids=self._vocabulary_check(),
+                cdm_concepts_only=self._cdm_concepts_only,
             )
         except GroundworkersError:
             raise
@@ -469,21 +457,13 @@ class OmopEmbAdapter:
                 "The configured embedding model could not search the batch.",
             ) from exc
 
-        if len(found.rows) != len(queries):
-            raise GroundworkersError(
-                "BACKEND_UNAVAIL",
-                "The embedding index returned misaligned batch results.",
-            )
-
-        log_dropped_hits("embedding_search_batch", found.dropped)
         return {
             "query_texts": queries,
             "model_name": record.model_name,
             "results": [
                 [self._serialise_nearest_match(match) for match in matches]
-                for matches in found.rows
+                for matches in found
             ],
-            "dropped_not_in_vocabulary": [len(row) for row in found.dropped],
         }
 
     async def async_encode(
@@ -581,24 +561,19 @@ class OmopEmbAdapter:
                     scores[concept_id] = score
         return scores
 
-    def _vocabulary_check(self) -> KnownConceptIds | None:
-        """CDM membership check for embedding hits; ``None`` without a CDM."""
-
-        factory = self._cdm_session_factory
-        if factory is None:
-            return None
-        return partial(concept_ids_in_vocabulary, factory)
+    @property
+    def _cdm_concepts_only(self) -> bool:
+        """Whether searches return only concepts the CDM holds, which needs a CDM."""
+        return self._cdm_session_factory is not None
 
     def _single_search_payload(
-        self, query: str, model_name: str, found: VocabularySearch
+        self, query: str, model_name: str, found: MatchRows
     ) -> dict[str, Any]:
-        log_dropped_hits("embedding_search", found.dropped)
-        matches = found.rows[0] if found.rows else ()
+        matches = found[0] if found else ()
         return {
             "query_text": query,
             "model_name": model_name,
             "results": [self._serialise_nearest_match(match) for match in matches],
-            "dropped_not_in_vocabulary": len(found.dropped[0]),
         }
 
     def _get_backend(self) -> EmbeddingStoreReader:
@@ -700,8 +675,8 @@ class OmopEmbAdapter:
         vocabulary: str | None = None,
         standard_only: bool = False,
         active_only: bool = False,
-    ) -> EmbeddingConceptFilter:
-        return EmbeddingConceptFilter(
+    ) -> ConceptFilter:
+        return ConceptFilter(
             domains=(domain,) if domain else None,
             vocabularies=(vocabulary,) if vocabulary else None,
             require_standard=standard_only,
@@ -727,44 +702,46 @@ def _embedding_array(vectors: object, *, expected_rows: int) -> np.ndarray:
     return result
 
 
+def _aligned(rows: MatchRows | None, count: int) -> MatchRows:
+    """Return one row per query, empty rows for an empty result."""
+    if not rows:
+        return ((),) * count
+    if len(rows) != count:
+        raise GroundworkersError(
+            "BACKEND_UNAVAIL", "The embedding index returned misaligned batch results."
+        )
+    return rows
+
+
 def _search_embeddings(
     reader: EmbeddingReaderInterface,
     *,
     query_embedding: np.ndarray,
-    concept_filter: EmbeddingConceptFilter,
+    concept_filter: ConceptFilter,
     limit: int | CandidateSearchLimits,
     faiss_index_config: IndexConfig | None,
-    known_concept_ids: KnownConceptIds | None = None,
-) -> VocabularySearch:
-    def nearest(filter_: EmbeddingConceptFilter) -> NearestSearch:
-        def search(vectors: np.ndarray, k: int) -> MatchRows:
-            return reader.get_nearest_concepts(
+    cdm_concepts_only: bool,
+) -> MatchRows:
+    """Search the nearest concepts, backfilling standard concepts for ``CandidateSearchLimits``."""
+
+    def nearest(filter_: ConceptFilter, vectors: np.ndarray, k: int) -> MatchRows:
+        return _aligned(
+            reader.get_nearest_concepts(
                 query_embedding=vectors,
                 concept_filter=filter_,
                 k=k,
                 faiss_index_config=faiss_index_config,
-            )
-
-        return search
+                cdm_concepts_only=cdm_concepts_only,
+            ),
+            len(vectors),
+        )
 
     if isinstance(limit, int):
-        return nearest_in_vocabulary(
-            nearest(concept_filter), query_embedding, limit, known_concept_ids
-        )
+        return nearest(concept_filter, query_embedding, limit)
 
-    empty = ((),) * len(query_embedding)
-    valid = nearest_in_vocabulary(
-        nearest(replace(concept_filter, require_standard=False)),
-        query_embedding,
-        limit.valid,
-        known_concept_ids,
+    candidates = nearest(
+        replace(concept_filter, require_standard=False), query_embedding, limit.valid
     )
-    candidates = valid.rows or empty
-    if len(candidates) != len(query_embedding):
-        raise GroundworkersError(
-            "BACKEND_UNAVAIL", "The embedding index returned misaligned batch results."
-        )
-
     # A filtered approximate search can exhaust its scan before filling k.
     domains = {domain.casefold() for domain in concept_filter.domains or ()}
     backfill_indices = [
@@ -780,38 +757,23 @@ def _search_embeddings(
         )
         < limit.standard
     ]
-    backfill_by_index = {}
-    dropped_by_index = {}
+    backfill_by_index: dict[int, tuple[NearestConceptMatch, ...]] = {}
     if backfill_indices:
         vectors = (
             query_embedding
             if len(backfill_indices) == len(query_embedding)
             else query_embedding[backfill_indices]
         )
-        backfill = nearest_in_vocabulary(
-            nearest(concept_filter), vectors, limit.standard, known_concept_ids
-        )
-        if backfill.rows:
-            if len(backfill.rows) != len(backfill_indices):
-                raise GroundworkersError(
-                    "BACKEND_UNAVAIL",
-                    "The embedding index returned misaligned batch results.",
-                )
-            backfill_by_index = dict(zip(backfill_indices, backfill.rows, strict=True))
-        dropped_by_index = dict(zip(backfill_indices, backfill.dropped, strict=True))
+        backfill = nearest(concept_filter, vectors, limit.standard)
+        backfill_by_index = dict(zip(backfill_indices, backfill, strict=True))
 
     merged = []
-    dropped = []
     for index, hits in enumerate(candidates):
         rows = {hit.concept_id: hit for hit in hits}
         for hit in backfill_by_index.get(index, ()):
             rows.setdefault(hit.concept_id, hit)
         merged.append(tuple(rows.values()))
-        ghosts = {hit.concept_id: hit for hit in valid.dropped[index]}
-        for hit in dropped_by_index.get(index, ()):
-            ghosts.setdefault(hit.concept_id, hit)
-        dropped.append(tuple(ghosts.values()))
-    return VocabularySearch(tuple(merged), tuple(dropped))
+    return tuple(merged)
 
 
 def _raise_embedding_store_error(exc: BaseException) -> None:
