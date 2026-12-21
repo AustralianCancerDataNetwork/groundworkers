@@ -2,10 +2,11 @@ import asyncio
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from omop_alchemy.toolkit.core.concepts import ConceptSetItem
 from pydantic import ValidationError
 
-from groundworkers.adapters._concept_set_queries import ConceptSetMembers
 from groundworkers.adapters.omop_emb import CandidateSearchLimits
+from groundworkers.adapters.omop_graph import ConceptSetMembers
 from groundworkers.base.errors import GroundworkersError
 from groundworkers.services import MappingService
 from groundworkers.services.mapping import EXPRESSION_ROW_LIMIT, MappingExpressionItem
@@ -447,8 +448,6 @@ class StubEmbAdapter:
                     "is_active": True,
                 }
             ],
-            # Hits the store held for concepts this CDM lacks.
-            "dropped_not_in_vocabulary": 2,
         }
 
     def get_neighbours(self, concept_id: int, limit: int, model_name: str | None):
@@ -534,10 +533,8 @@ def test_concept_candidate_bundle_combines_channels_and_standard_mappings():
         "retrieval_notes",
         "requested",
         "returned",
-        "dropped_not_in_vocabulary",
     }
     assert (embedding["requested"], embedding["returned"]) == (10, 1)
-    assert embedding["dropped_not_in_vocabulary"] == 2
     assert "Embedding channel returned 1 of 10 requested results." in result["warnings"]
     for channel in result["channels"].values():
         assert isinstance(channel["results"], list)
@@ -1175,7 +1172,6 @@ def test_concept_resolve_mapping_expression_resolves_members_in_the_database():
             excluded_total=1,
             outside_domain=[],
             outside_domain_total=0,
-            kept_bases=frozenset({301, 401}),
         )
     )
 
@@ -1189,8 +1185,11 @@ def test_concept_resolve_mapping_expression_resolves_members_in_the_database():
     )
 
     graph.concept_set_members.assert_called_once_with(
-        [(301, True), (301, False)],
-        [(401, False)],
+        [
+            ConceptSetItem(301, include_descendants=True),
+            ConceptSetItem(401, is_excluded=True),
+            ConceptSetItem(301),
+        ],
         domain_id=None,
         limit=EXPRESSION_ROW_LIMIT,
     )
@@ -1739,7 +1738,6 @@ def test_concept_resolve_mapping_expression_is_no_match_when_exclusions_remove_e
             excluded_total=1,
             outside_domain=[],
             outside_domain_total=0,
-            kept_bases=frozenset({301}),
         )
     )
     result = service.concept_resolve_mapping_expression(

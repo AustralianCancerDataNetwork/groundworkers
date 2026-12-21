@@ -7,11 +7,11 @@ import pytest
 from omop_alchemy.cdm.query import ConceptFilter
 from omop_graph.reasoning.grounding import GroundingConstraints
 from omop_graph.reasoning.resolvers.resolvers import (
+    EmbeddingResolver,
     ExactLabelResolver,
     FullTextResolver,
 )
 
-from groundworkers.adapters._omop_graph_embedding import VocabularyEmbeddingResolver
 from groundworkers.services.graph import GraphService, GroundingPlan
 from groundworkers.services.grounding import ConceptGroundingService
 
@@ -69,7 +69,7 @@ def test_grounding_interleaves_ranked_channels_and_preserves_standard_targets(
         (
             (ExactLabelResolver(),),
             (FullTextResolver(),),
-            (VocabularyEmbeddingResolver(),),
+            (EmbeddingResolver(),),
         ),
     )
 
@@ -112,8 +112,8 @@ class StubOmopGraphAdapter:
         self._embedding_resolver_active = embedding_resolver_active
         self.calls: list[tuple[str, object]] = []
 
-    def embedding_resolver(self) -> VocabularyEmbeddingResolver:
-        return VocabularyEmbeddingResolver()
+    def embedding_resolver(self) -> EmbeddingResolver:
+        return EmbeddingResolver()
 
     def canonicalize_domain(self, domain: str | None) -> str | None:
         self.calls.append(("canonicalize_domain", domain))
@@ -165,8 +165,8 @@ class StubGraphAdapter:
         self.embedding_resolver_active = embedding_resolver_active
         self.calls: list[tuple[str, object]] = []
 
-    def embedding_resolver(self) -> VocabularyEmbeddingResolver:
-        return VocabularyEmbeddingResolver()
+    def embedding_resolver(self) -> EmbeddingResolver:
+        return EmbeddingResolver()
 
     def canonicalize_domain(self, domain: str | None) -> str | None:
         self.calls.append(("canonicalize_domain", domain))
@@ -256,7 +256,7 @@ def test_grounding_service_includes_embedding_tier_when_adapter_is_embedding_act
     ] == [
         ("ExactLabelResolver", "ExactSynonymResolver"),
         ("FullTextResolver", "FullTextSynonymResolver"),
-        ("VocabularyEmbeddingResolver",),
+        ("EmbeddingResolver",),
         ("PartialLabelResolver", "PartialSynonymResolver"),
     ]
 

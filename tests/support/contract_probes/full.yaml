@@ -259,7 +259,7 @@ probes:
       items: [{concept_id: 201826}, {concept_id: 3010896}, {concept_id: 2147483647}]
     checks:
       - equals: {path: status, value: partial}
-      - equals: {path: "expression_items[].status", value: [ok, no_match, error]}
+      - equals: {path: "expression_items[].status", value: [ok, ok, error]}
       - equals: {path: resolved_concept_ids, value: [201826]}
       - row: {path: expression_items, where: {status: error}, any_of_fields: {error.code: [NOT_FOUND]}}
       - equals:

@@ -46,12 +46,11 @@ By default `standard_only` and `active_only` are both `true`, matching the parti
   "model_name": "qwen3-embedding:0.6b",
   "results": [
     {"concept_id": ..., "concept_name": "...", "similarity": 0.943, "is_standard": true, "is_active": true}
-  ],
-  "dropped_not_in_vocabulary": 0
+  ]
 }
 ```
 
-Returns `NOT_FOUND` if the concept is not present in the embedding index. `dropped_not_in_vocabulary` is described in [Concepts missing from the CDM](#concepts-missing-from-the-cdm); the query concept itself is never counted.
+Returns `NOT_FOUND` if the concept is not present in the embedding index. Neighbours are concepts the CDM holds; see [Concepts missing from the CDM](#concepts-missing-from-the-cdm).
 
 ## `embedding_search`
 
@@ -102,11 +101,9 @@ With `standard_only=true`, each query uses the same post-filter as `embedding_se
 
 ## Concepts missing from the CDM
 
-The vector store is a separate database from the CDM. It can hold vectors for concepts that the served CDM has no `concept` row for, for example when the store was built with a delta vocabulary that this site does not install. The search tools drop those hits and search again with a larger k, up to 1,000, until the requested number of concepts in the CDM is found or the store has no more matches. The order and scores of the remaining hits are unchanged.
+The vector store is a separate database from the CDM. It can hold vectors for concepts that the served CDM has no `concept` row for, for example when the store was built with a delta vocabulary that this site does not install. With a CDM configured, every search returns only concepts the CDM holds: omop-emb leaves the others out before it takes the k nearest, so a result list still holds k concepts when k exist. omop-emb logs a warning when the store holds concepts the CDM lacks.
 
-`dropped_not_in_vocabulary` is the number of dropped hits that ranked ahead of the last returned result. Each one would otherwise have taken a result slot. A non-zero count means the store and the CDM were built from different vocabulary releases. The server also logs the count and the dropped hits' vocabulary IDs at INFO level.
-
-The `concept_candidate_bundle` embedding channel drops these hits in the same way and reports `dropped_not_in_vocabulary` in its channel summary. The embedding tier of `concept_ground` drops them too, without reporting a count.
+The `concept_candidate_bundle` embedding channel and the embedding tier of `concept_ground` search the same way.
 
 ## `embedding_encode`
 

@@ -28,7 +28,6 @@ class EmbeddingSearchReply(ToolReply):
     results: list[dict[str, Any]]
     requested: int
     returned: int
-    dropped_not_in_vocabulary: int
 
 
 class EmbeddingBatchItem(BaseModel):
@@ -36,7 +35,6 @@ class EmbeddingBatchItem(BaseModel):
     results: list[dict[str, Any]]
     requested: int
     returned: int
-    dropped_not_in_vocabulary: int = 0
     error: dict[str, Any] | None = None
 
 
@@ -258,7 +256,6 @@ def register_embedding_tools(
                 limit,
                 len(result["results"]),
                 result.setdefault("warnings", []),
-                dropped_not_in_vocabulary=result.pop("dropped_not_in_vocabulary", 0),
             )
         )
         result["status"] = "ok" if result["results"] else "no_match"
@@ -330,10 +327,7 @@ def register_embedding_tools(
         except NotImplementedError as exc:
             raise GroundworkersError("BACKEND_UNAVAIL", str(exc)) from exc
         warnings = result.setdefault("warnings", [])
-        dropped = result.pop("dropped_not_in_vocabulary", None) or [0] * len(
-            valid_queries
-        )
-        rows_by_query = iter(zip(result["results"], dropped, strict=True))
+        rows_by_query = iter(result["results"])
         items = []
         for index, query in enumerate(queries):
             if not query.strip():
@@ -353,7 +347,7 @@ def register_embedding_tools(
                     }
                 )
                 continue
-            rows, count = next(rows_by_query)
+            rows = next(rows_by_query)
             items.append(
                 {
                     "status": "ok" if rows else "no_match",
@@ -363,7 +357,6 @@ def register_embedding_tools(
                         len(rows),
                         warnings,
                         label=f"Query {index + 1}",
-                        dropped_not_in_vocabulary=count,
                     ),
                 }
             )

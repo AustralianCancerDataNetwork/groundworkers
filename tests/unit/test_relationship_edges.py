@@ -2,11 +2,12 @@ from datetime import date
 
 import pytest
 from oa_configurator import CDMDatabaseConfig, ConnectionConfig, Resolver
-from omop_alchemy.cdm.model.vocabulary import Concept_Relationship
+from omop_alchemy.cdm.model.vocabulary import Concept, Concept_Relationship
 from omop_alchemy.config import create_cdm_engines
 from omop_alchemy.cross_database import cdm_sessionmaker
 
 from groundworkers.adapters.omop_graph import OmopGraphAdapter
+from tests.support.omop import seed_relationship_classification
 from tests.support.stack_config import build_cdm_stack
 
 
@@ -25,7 +26,9 @@ def test_relationship_edges_filters_orders_and_limits_active_outbound_rows(
     resolved = Resolver(stack).resolve_database("cdm_db")
     primary, vocab = create_cdm_engines(resolved, register_claims=False)
     try:
+        Concept.__table__.create(vocab)
         Concept_Relationship.__table__.create(vocab)
+        seed_relationship_classification(primary, ["Box of", "Tradename of", "Is a"])
         with vocab.begin() as connection:
             connection.execute(
                 Concept_Relationship.__table__.insert(),

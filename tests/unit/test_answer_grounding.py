@@ -109,11 +109,11 @@ def test_match_within_agrees_with_exact_resolvers(cdm, query, step, resolver, ex
         conn.exec_driver_sql(
             """create table terms.relationship_mapping (
             relationship_id text, predicate_kind text, predicate_subkind text,
-            direction text, generalises boolean)"""
+            direction text, generalises boolean, companion_of text)"""
         )
         conn.exec_driver_sql(
             """insert into terms.relationship_mapping values
-            ('Maps to', 'Identity', 'Exact equivalence', NULL, false)"""
+            ('Maps to', 'Identity', 'Exact equivalence', NULL, false, NULL)"""
         )
         conn.exec_driver_sql(
             """insert into terms.concept values

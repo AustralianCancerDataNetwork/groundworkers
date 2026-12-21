@@ -117,16 +117,16 @@
   ],
   "schema": "groundworkers.agent-surface/v1",
   "summary": {
-    "approx_model_visible_tokens": 8737,
+    "approx_model_visible_tokens": 8793,
     "instructions_chars": 961,
-    "model_visible_tool_chars": 34951,
+    "model_visible_tool_chars": 35172,
     "prompts": 4,
     "resources": 7,
     "tools": 40,
     "tools_exposing_model_name": 0,
     "tools_with_annotations": 40,
     "tools_with_typed_output_schema": 15,
-    "total_tool_chars": 73298,
+    "total_tool_chars": 73457,
     "unbounded_numeric_params": 15
   },
   "tool_metrics": {
@@ -366,14 +366,14 @@
       ]
     },
     "concept_resolve_mapping_expression": {
-      "chars": 3707,
-      "description_chars": 229,
+      "chars": 4072,
+      "description_chars": 321,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": true,
-      "input_schema_chars": 815,
-      "model_visible_chars": 1078,
-      "output_schema_chars": 2463,
+      "input_schema_chars": 944,
+      "model_visible_chars": 1299,
+      "output_schema_chars": 2606,
       "params": 3,
       "unbounded_numeric_params": []
     },
@@ -476,26 +476,26 @@
       ]
     },
     "embedding_search": {
-      "chars": 2735,
+      "chars": 2624,
       "description_chars": 317,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": true,
       "input_schema_chars": 657,
       "model_visible_chars": 990,
-      "output_schema_chars": 1578,
+      "output_schema_chars": 1467,
       "params": 6,
       "unbounded_numeric_params": []
     },
     "embedding_search_batch": {
-      "chars": 3303,
+      "chars": 3208,
       "description_chars": 334,
       "exposes_model_name": false,
       "has_annotations": true,
       "has_typed_output_schema": true,
       "input_schema_chars": 795,
       "model_visible_chars": 1151,
-      "output_schema_chars": 1985,
+      "output_schema_chars": 1890,
       "params": 7,
       "unbounded_numeric_params": []
     },
@@ -3116,7 +3116,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Resolve a concept set with descendant expansion and exclusions.\n\nExclusions always subtract from the deduplicated set. Check each input's status.\ncounts are exact; a broad set lists only its first concepts by ID (see truncation).",
+      "description": "Resolve a concept set with descendant and mapped expansion and exclusions.\n\nMembers are (expanded included - expanded excluded) plus every listed included concept,\nso an exclusion never removes a concept listed itself (ATLAS removes it). Counts are\nexact; a broad set lists only its first concepts by ID (see truncation).",
       "inputSchema": {
         "$defs": {
           "MappingExpressionItem": {
@@ -3135,6 +3135,11 @@
               "include_descendants": {
                 "default": false,
                 "description": "Include all stored descendants.",
+                "type": "boolean"
+              },
+              "include_mapped": {
+                "default": false,
+                "description": "Include the concepts that map to the item and its expansion.",
                 "type": "boolean"
               }
             },
@@ -3214,10 +3219,15 @@
                 "title": "Include Descendants",
                 "type": "boolean"
               },
+              "include_mapped": {
+                "default": false,
+                "description": "Include the concepts that map to the item and its expansion.",
+                "title": "Include Mapped",
+                "type": "boolean"
+              },
               "status": {
                 "enum": [
                   "ok",
-                  "no_match",
                   "error"
                 ],
                 "title": "Status",
@@ -4780,10 +4790,6 @@
         },
         "additionalProperties": true,
         "properties": {
-          "dropped_not_in_vocabulary": {
-            "title": "Dropped Not In Vocabulary",
-            "type": "integer"
-          },
           "effective_params": {
             "anyOf": [
               {
@@ -4864,8 +4870,7 @@
           "model_name",
           "results",
           "requested",
-          "returned",
-          "dropped_not_in_vocabulary"
+          "returned"
         ],
         "title": "EmbeddingSearchReply",
         "type": "object"
@@ -4949,11 +4954,6 @@
         "$defs": {
           "EmbeddingBatchItem": {
             "properties": {
-              "dropped_not_in_vocabulary": {
-                "default": 0,
-                "title": "Dropped Not In Vocabulary",
-                "type": "integer"
-              },
               "error": {
                 "anyOf": [
                   {

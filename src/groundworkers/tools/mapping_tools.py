@@ -102,7 +102,7 @@ class MapToValueReply(ToolReply):
 
 
 class MappingExpressionOutcome(MappingExpressionItem):
-    status: Literal["ok", "no_match", "error"]
+    status: Literal["ok", "error"]
     error: dict[str, Any] | None = None
 
 
@@ -441,7 +441,6 @@ def register_mapping_tools(
                             "available",
                             "requested",
                             "returned",
-                            "dropped_not_in_vocabulary",
                         )
                         if key in channel
                     }
@@ -717,10 +716,11 @@ def register_mapping_tools(
             bool, Field(description="Use Maps to targets when available.")
         ] = True,
     ) -> dict[str, Any]:
-        """Resolve a concept set with descendant expansion and exclusions.
+        """Resolve a concept set with descendant and mapped expansion and exclusions.
 
-        Exclusions always subtract from the deduplicated set. Check each input's status.
-        counts are exact; a broad set lists only its first concepts by ID (see truncation).
+        Members are (expanded included - expanded excluded) plus every listed included concept,
+        so an exclusion never removes a concept listed itself (ATLAS removes it). Counts are
+        exact; a broad set lists only its first concepts by ID (see truncation).
         """
         try:
             response = mapping_service.concept_resolve_mapping_expression(

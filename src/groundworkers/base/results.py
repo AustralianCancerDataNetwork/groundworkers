@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any, NotRequired, TypedDict
+from typing import Any, TypedDict
 
 from pydantic import BaseModel, Field
 from pydantic_core import to_json
@@ -135,7 +135,6 @@ class DatasetStatus(BaseModel):
 class EmbeddingResultCount(TypedDict):
     requested: int
     returned: int
-    dropped_not_in_vocabulary: NotRequired[int]
 
 
 def embedding_result_count(
@@ -144,21 +143,13 @@ def embedding_result_count(
     warnings: list[str] | None,
     *,
     label: str = "Embedding search",
-    dropped_not_in_vocabulary: int | None = None,
 ) -> EmbeddingResultCount:
-    """Count a search's hits against the request.
-
-    ``dropped_not_in_vocabulary`` counts embedding hits removed because the
-    served CDM has no ``concept`` row for them; it is reported when given.
-    """
+    """Count a search's hits against the request."""
     if returned < requested and warnings is not None:
         warnings.append(
             f"{label} returned {returned} of {requested} requested results."
         )
-    count: EmbeddingResultCount = {"requested": requested, "returned": returned}
-    if dropped_not_in_vocabulary is not None:
-        count["dropped_not_in_vocabulary"] = dropped_not_in_vocabulary
-    return count
+    return {"requested": requested, "returned": returned}
 
 
 def enum_value(value: object) -> str | None:

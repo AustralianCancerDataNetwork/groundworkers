@@ -236,7 +236,6 @@ def test_embedding_search_passes_bounded_limit_and_filters():
         "model_name": "demo-model",
         "requested": 50,
         "returned": 1,
-        "dropped_not_in_vocabulary": 0,
         "warnings": ["Embedding search returned 1 of 50 requested results."],
         "results": [
             {
@@ -302,7 +301,6 @@ def test_embedding_search_batch_passes_bounded_limit_and_filters():
                 "results": [],
                 "requested": 50,
                 "returned": 0,
-                "dropped_not_in_vocabulary": 0,
                 "error": None,
             }
         ]
@@ -476,9 +474,8 @@ def test_standard_embedding_batch_maps_once_and_aligns_each_query_warning():
         "Query 2 returned 1 of 25 requested results.",
     ]
     assert [
-        (row["requested"], row["returned"], row["dropped_not_in_vocabulary"])
-        for row in result["results"]
-    ] == [(25, 1, 0)] * 2
+        (row["requested"], row["returned"]) for row in result["results"]
+    ] == [(25, 1)] * 2
 
 
 def test_embedding_batch_reports_result_counts_in_query_order():
@@ -499,9 +496,8 @@ def test_embedding_batch_reports_result_counts_in_query_order():
     )
 
     assert [
-        (row["requested"], row["returned"], row["dropped_not_in_vocabulary"])
-        for row in result["results"]
-    ] == [(1, 0, 0), (1, 1, 0)]
+        (row["requested"], row["returned"]) for row in result["results"]
+    ] == [(1, 0), (1, 1)]
     assert result["warnings"] == ["Query 1 returned 0 of 1 requested results."]
     vocab.navigate_to_standard.assert_not_called()
 
